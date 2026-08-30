@@ -115,6 +115,13 @@
   }
 }
 
+/* Gold-soft chips keep curtain-black ink in light. In .dark, --brand-gold-soft
+   remaps to a dark wash while --brand-ink stays curtain black (fill for house
+   avatars). Chip text must follow foreground — do not remap --brand-ink itself. */
+.dark .text-brand-ink {
+  color: var(--foreground);
+}
+
 @layer base {
   * {
     @apply border-border;
@@ -128,7 +135,7 @@
 .font-display {
   font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
 }
 
 h1,
@@ -137,8 +144,8 @@ h3,
 h4 {
   font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
   font-weight: 600;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
 }
 
 /* Scrollbar */
@@ -1447,57 +1454,59 @@ h4 {
   position: relative;
   overflow: hidden;
   border-radius: 1rem;
-  border: 1px solid var(--border);
-  background: color-mix(in oklch, var(--card) 92%, var(--brand-ink));
+  border: 1px solid color-mix(in oklch, var(--brand-gold) 42%, var(--brand-ink));
+  background: color-mix(in oklch, var(--brand-ink) 94%, oklch(0.26 0.03 40));
 }
 
 .costume-stage-frame {
   background:
-    radial-gradient(ellipse 70% 65% at 50% 42%, oklch(0.99 0.01 60 / 0.55), transparent 62%),
-    color-mix(in oklch, var(--muted) 65%, var(--card));
-}
-
-.dark .costume-stage-frame {
-  background:
-    radial-gradient(ellipse 70% 65% at 50% 42%, oklch(0.28 0.02 30 / 0.7), transparent 62%),
-    color-mix(in oklch, var(--muted) 50%, var(--card));
+    radial-gradient(ellipse 58% 50% at 50% 40%, oklch(0.32 0.03 55 / 0.45), transparent 64%),
+    color-mix(in oklch, var(--brand-ink) 96%, oklch(0.22 0.02 30));
 }
 
 .costume-stage-spotlight {
+  pointer-events: none;
   background: radial-gradient(
-    circle at 50% 38%,
-    oklch(0.80 0.12 80 / 0.12) 0%,
-    transparent 52%
-  );
-}
-
-.dark .costume-stage-spotlight {
-  background: radial-gradient(
-    circle at 50% 38%,
-    oklch(0.68 0.16 28 / 0.14) 0%,
-    transparent 52%
+    ellipse 48% 44% at 50% 38%,
+    oklch(0.80 0.12 80 / 0.2) 0%,
+    transparent 58%
   );
 }
 
 .costume-stage-curtain {
-  opacity: 0.55;
+  opacity: 0.7;
   pointer-events: none;
 }
 
 .costume-stage-curtain--left {
   background: linear-gradient(
     90deg,
-    color-mix(in oklch, var(--foreground) 16%, transparent),
-    transparent
+    color-mix(in oklch, var(--brand-ink) 88%, transparent),
+    transparent 78%
   );
 }
 
 .costume-stage-curtain--right {
   background: linear-gradient(
     270deg,
-    color-mix(in oklch, var(--foreground) 16%, transparent),
-    transparent
+    color-mix(in oklch, var(--brand-ink) 88%, transparent),
+    transparent 78%
   );
+}
+
+.costume-inspect-shell {
+  background: color-mix(in oklch, var(--brand-ink) 96%, black);
+  color: oklch(0.94 0.012 60);
+  overscroll-behavior: contain;
+}
+
+.costume-inspect-filmstrip [data-selected="true"] {
+  border-color: var(--brand-coral);
+}
+
+.costume-filmstrip [data-selected="true"] {
+  border-color: var(--brand-coral);
+  opacity: 1;
 }
 
 .costume-stage-line {
