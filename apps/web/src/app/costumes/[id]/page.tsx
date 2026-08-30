@@ -3,10 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import {
-  ChevronRightIcon,
-  ExclamationTriangleIcon as AlertCircle
-} from "@radix-ui/react-icons";
+import { ExclamationTriangleIcon as AlertCircle } from "@radix-ui/react-icons";
 import { toast } from "sonner";
 
 import { CostumeCard } from "@/components/CostumeCard";
@@ -15,8 +12,7 @@ import { CostumeActSection } from "@/components/costume-detail/CostumeActSection
 import { CostumeMobileActionBar } from "@/components/costume-detail/CostumeMobileActionBar";
 import {
   CostumeCallSheet,
-  CostumePurchasePanel,
-  costumeCallSheetIcons
+  CostumePurchasePanel
 } from "@/components/costume-detail/CostumePurchasePanel";
 import { CostumeReviewsSection } from "@/components/costume-detail/CostumeReviewsSection";
 import { CostumeStageGallery } from "@/components/costume-detail/CostumeStageGallery";
@@ -25,12 +21,16 @@ import {
   type ReservationWizardIntent
 } from "@/components/ReservationWizard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { addCostumeToCart, getFulfillmentPreferences, listSavedLocations, myWishlist } from "../../../lib/account";
+import { getFulfillmentPreferences, listSavedLocations, myWishlist } from "../../../lib/account";
 import { ApiError } from "../../../lib/api";
 import { resolveApiAsset } from "../../../lib/assets";
 import { useAuth } from "../../../lib/auth";
-import { useCart } from "../../../lib/CartContext";
-import type { FulfillmentPreferences, SavedLocation } from "../../../lib/fulfillment";
+import {
+  FULFILLMENT_WINDOW_LABELS,
+  normalizeSavedLocationId,
+  type FulfillmentPreferences,
+  type SavedLocation
+} from "../../../lib/fulfillment";
 import {
   getCostume,
   listCostumeReviews,
@@ -39,7 +39,11 @@ import {
   type CostumeDetailResponse,
   type Review
 } from "../../../lib/costumes";
-import { getCostumePricingSummary } from "../../../lib/pricing";
+import {
+  calculateCostumePrice,
+  countRentalDaysInclusive,
+  getCostumePricingSummary
+} from "../../../lib/pricing";
 import {
   browseCategoryParam,
   displayCategory,
@@ -91,12 +95,37 @@ function computeStarDistribution(reviewList: Review[]) {
   return counts;
 }
 
+function costumeFulfillmentLine(
+  prefs: FulfillmentPreferences | null,
+  locations: SavedLocation[]
+): string {
+  if (!prefs) return "Delivery outbound · Delivery return";
+
+  const locationId = normalizeSavedLocationId(prefs.default_saved_location_id);
+  const location = locationId ? locations.find((item) => item.id === locationId) : undefined;
+  const city = location?.city?.trim();
+
+  const outbound = prefs.default_delivery_window_slot
+    ? `Delivery outbound · ${FULFILLMENT_WINDOW_LABELS[prefs.default_delivery_window_slot]}`
+    : "Delivery outbound";
+  const inbound = prefs.default_return_window_slot
+    ? `Delivery return · ${FULFILLMENT_WINDOW_LABELS[prefs.default_return_window_slot]}`
+    : "Delivery return";
+
+  return [outbound, inbound, city].filter(Boolean).join(" · ");
+}
+
+function ownerIsApprovedVendor(owner: Costume["owner"]): boolean {
+  if (!owner) return false;
+  const status = "vendor_status" in owner ? (owner as { vendor_status?: string | null }).vendor_status : undefined;
+  return status === "APPROVED";
+}
+
 export default function CostumeDetailPage() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
 
   const { user, isLoading: isAuthLoading } = useAuth();
-  const { openCart, triggerRefresh } = useCart();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -113,9 +142,8 @@ export default function CostumeDetailPage() {
 
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizardIntent, setWizardIntent] = useState<ReservationWizardIntent>("reserve");
-  const [isAddingToCart, setIsAddingToCart] = useState(false);
-  const [initialStartDate, setInitialStartDate] = useState<Date | undefined>();
-  const [initialEndDate, setInitialEndDate] = useState<Date | undefined>();
+  const [startDate, setStartDate] = useState<Date | undefined>();
+  const [endDate, setEndDate] = useState<Date | undefined>();
 
   useEffect(() => {
     if (isAuthLoading) return;
@@ -219,14 +247,14 @@ export default function CostumeDetailPage() {
     if (startDateParam) {
       const parsed = new Date(startDateParam);
       if (!Number.isNaN(parsed.getTime())) {
-        setInitialStartDate(parsed);
+        setStartDate(parsed);
       }
     }
 
     if (endDateParam) {
       const parsed = new Date(endDateParam);
       if (!Number.isNaN(parsed.getTime())) {
-        setInitialEndDate(parsed);
+        setEndDate(parsed);
       }
     }
   }, [searchParams]);
@@ -234,7 +262,8 @@ export default function CostumeDetailPage() {
   const images = data?.costume.CostumeImages ?? [];
   const galleryImages = images.map((image) => ({
     src: resolveApiAsset(image.image_url),
-    alt: data?.costume.name || "Costume image"
+    alt: data?.costume.name || "Costume image",
+    isPrimary: image.is_primary
   }));
   const isOwnCostume = Boolean(user && data?.costume.owner_id === user.id);
 
@@ -246,6 +275,8 @@ export default function CostumeDetailPage() {
     () => (data ? getCostumePricingSummary(data.costume) : null),
     [data]
   );
+  const rentalDayCount = startDate && endDate ? countRentalDaysInclusive(startDate, endDate) : 0;
+  const quote = data && rentalDayCount > 0 ? calculateCostumePrice(data.costume, rentalDayCount) : null;
 
   const starDistribution = useMemo(() => computeStarDistribution(reviews), [reviews]);
   const highRatingPercent = useMemo(() => {
@@ -263,8 +294,17 @@ export default function CostumeDetailPage() {
     );
   }, [data]);
 
+  function hasRentalDates() {
+    if (startDate && endDate) return true;
+    toast.message("Choose rental dates", {
+      description: "Pick a start and end date before reserving or adding to cart."
+    });
+    return false;
+  }
+
   function openWizard(intent: ReservationWizardIntent) {
     if (isOwnCostume) return;
+    if (!hasRentalDates()) return;
     if (!user) {
       const next = `/costumes/${id}`;
       toast.message(intent === "reserve" ? "Reserve this look" : "Add to cart", {
@@ -280,31 +320,8 @@ export default function CostumeDetailPage() {
     setWizardOpen(true);
   }
 
-  async function handleAddToCart() {
-    if (isOwnCostume || isAddingToCart) return;
-    if (!user) {
-      const next = `/costumes/${id}`;
-      toast.message("Add to cart", {
-        description: "Log in to save costumes to your cart.",
-        action: {
-          label: "Log in",
-          onClick: () => window.location.assign(`/login?next=${encodeURIComponent(next)}`)
-        }
-      });
-      return;
-    }
-
-    setIsAddingToCart(true);
-    try {
-      const result = await addCostumeToCart(id);
-      triggerRefresh();
-      toast.success(result.alreadyInCart ? "Already in your cart." : "Added to cart.");
-      openCart();
-    } catch (nextError: unknown) {
-      toast.error(nextError instanceof Error ? nextError.message : "Failed to add to cart");
-    } finally {
-      setIsAddingToCart(false);
-    }
+  function handleAddToCart() {
+    openWizard("cart");
   }
 
   if (user?.role === "ADMIN") {
@@ -346,37 +363,11 @@ export default function CostumeDetailPage() {
   const shownCategory = displayCategory(data.costume);
   const browseCategory = browseCategoryParam(data.costume.category);
 
-  const detailPills = [
-    shownCategory,
-    data.costume.theme,
-    data.costume.size ? `Size ${data.costume.size}` : null
-  ].filter(Boolean) as string[];
-
   const callSheetDetails = [
-    {
-      label: "Category",
-      value: shownCategory || "Not specified",
-      icon: costumeCallSheetIcons.category,
-      tone: "coral" as const
-    },
-    {
-      label: "Theme",
-      value: data.costume.theme || "Not specified",
-      icon: costumeCallSheetIcons.theme,
-      tone: "gold" as const
-    },
-    {
-      label: "Size",
-      value: data.costume.size || "Not specified",
-      icon: costumeCallSheetIcons.size,
-      tone: "coral" as const
-    },
-    {
-      label: "Audience",
-      value: data.costume.gender || "Flexible fit",
-      icon: costumeCallSheetIcons.audience,
-      tone: "gold" as const
-    }
+    { label: "Category", value: shownCategory || "Not specified" },
+    { label: "Theme", value: data.costume.theme || "Not specified" },
+    { label: "Size", value: data.costume.size || "Not specified" },
+    { label: "Audience", value: data.costume.gender || "Flexible fit" }
   ];
 
   const metaLine = [shownCategory, data.costume.size, data.costume.theme].filter(Boolean).join(" · ");
@@ -387,110 +378,98 @@ export default function CostumeDetailPage() {
   const pricingNote =
     data.costume.pricing_mode === "PACKAGE"
       ? `Includes ${data.costume.package_included_days} day${data.costume.package_included_days === 1 ? "" : "s"}. ${packagePricingNote}`
-      : "Delivery and return included. Choose dates and your address to see your full quote.";
+      : "Delivery and return included. Choose dates to see your quote.";
 
-  const pricingDescription =
-    data.costume.pricing_mode === "PACKAGE"
-      ? packagePricingNote ?? "Package pricing applies."
-      : "Pricing is calculated by rental day.";
+  const purchasePanelProps = {
+    name: data.costume.name,
+    metaLine,
+    priceAmount: pricingSummary?.amount ?? 0,
+    priceLabel: pricingSummary?.label ?? "",
+    pricingNote,
+    quoteAmount: quote?.subtotal ?? null,
+    rentalDayCount,
+    startDate,
+    endDate,
+    onStartDateChange: setStartDate,
+    onEndDateChange: setEndDate,
+    vendorDisplayName,
+    hasVendor: Boolean(data.costume.owner),
+    vendorVerified: ownerIsApprovedVendor(data.costume.owner),
+    fulfillmentLine: costumeFulfillmentLine(fulfillmentPreferences, savedLocations),
+    breadcrumb: (
+      <nav className="text-xs text-muted-foreground" aria-label="Breadcrumb">
+        <Link href="/" className="hover:text-primary">
+          Marketplace
+        </Link>
+        <span className="mx-1.5">/</span>
+        {shownCategory ? (
+          <Link href={categoryHref} className="hover:text-primary">
+            {shownCategory}
+          </Link>
+        ) : (
+          <span>Costume</span>
+        )}
+        <span className="mx-1.5">/</span>
+        <span className="text-foreground">{data.costume.name}</span>
+      </nav>
+    ),
+    isOwnCostume,
+    isAddingToCart: false,
+    onReserve: () => openWizard("reserve"),
+    onAddToCart: handleAddToCart,
+    formatMoney: fmtMoney
+  };
+
+  const stickyPriceAmount = fmtMoney(quote?.subtotal ?? pricingSummary?.amount ?? 0);
+  const stickyPriceLabel =
+    quote && rentalDayCount > 0
+      ? `${rentalDayCount} day${rentalDayCount === 1 ? "" : "s"}`
+      : pricingSummary?.label ?? "";
 
   return (
     <div className="costume-detail-shell marketplace-shell flex flex-1 flex-col">
       <div className="marketplace-content pb-28 xl:pb-16">
-        <nav aria-label="Breadcrumb" className="animate-fade-up mb-6 md:mb-8">
-          <ol className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-            <li>
-              <Link href="/" className="transition-colors hover:text-primary">
-                Marketplace
-              </Link>
-            </li>
-            {shownCategory ? (
-              <>
-                <li aria-hidden="true">
-                  <ChevronRightIcon className="size-3" />
-                </li>
-                <li>
-                  <Link href={categoryHref} className="transition-colors hover:text-primary">
-                    {shownCategory}
-                  </Link>
-                </li>
-              </>
-            ) : null}
-            <li aria-hidden="true">
-              <ChevronRightIcon className="size-3" />
-            </li>
-            <li className="text-foreground" aria-current="page">
-              {data.costume.name}
-            </li>
-          </ol>
-        </nav>
-
-        <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-10">
+        <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1.15fr)_minmax(19rem,23rem)] xl:gap-12">
           <div className="space-y-10 xl:space-y-12">
             <CostumeStageGallery
               images={galleryImages}
               selectedIndex={selectedImageIndex}
               onSelect={setSelectedImageIndex}
-              category={shownCategory}
               costumeId={id}
               ownerId={data.costume.owner_id}
               isWishlisted={isWishlisted}
               isOwnCostume={isOwnCostume}
             />
 
-            <CostumePurchasePanel
-              className="xl:hidden"
-              name={data.costume.name}
-              detailPills={detailPills}
-              metaLine={metaLine}
-              avgRating={data.avgRating}
-              ratingCount={data.ratingCount}
-              priceAmount={pricingSummary?.amount ?? 0}
-              priceLabel={pricingSummary?.label ?? ""}
-              pricingNote={pricingNote}
-              vendorDisplayName={vendorDisplayName}
-              hasVendor={Boolean(data.costume.owner)}
-              isOwnCostume={isOwnCostume}
-              isAddingToCart={isAddingToCart}
-              onReserve={() => openWizard("reserve")}
-              onAddToCart={() => void handleAddToCart()}
-              formatMoney={fmtMoney}
-              showActions={false}
-            />
+            <CostumePurchasePanel className="xl:hidden" showActions={false} {...purchasePanelProps} />
 
-            <CostumeActSection
-              act="Act I · The story"
-              title="About this costume"
-              headingId="costume-description"
-            >
-              <div className="panel-card max-w-3xl p-6 sm:p-7">
-                {data.costume.description ? (
-                  <p className="whitespace-pre-line text-base leading-8 text-muted-foreground">{data.costume.description}</p>
-                ) : (
-                  <p className="text-base leading-8 text-muted-foreground">
-                    No description has been added for this costume yet.
-                  </p>
-                )}
-              </div>
+            <CostumeActSection title="What’s in the look" headingId="costume-description">
+              {data.costume.description ? (
+                <p className="max-w-prose whitespace-pre-line text-base leading-7 text-muted-foreground">
+                  {data.costume.description}
+                </p>
+              ) : (
+                <p className="max-w-prose text-base leading-7 text-muted-foreground">
+                  No description has been added for this costume yet.
+                </p>
+              )}
             </CostumeActSection>
 
             <CostumeActSection
-              act="Act II · Call sheet"
-              title="Rental details"
-              subtitle="Everything you need before stepping into character."
+              title="Details"
+              subtitle="Fit and listing facts, once."
               headingId="costume-details"
             >
-              <CostumeCallSheet
-                details={callSheetDetails}
-                pricingLabel={pricingSummary?.label ?? "Pricing"}
-                pricingDescription={pricingDescription}
-              />
+              <CostumeCallSheet details={callSheetDetails} />
             </CostumeActSection>
 
             <CostumeActSection
-              act="Act III · Audience"
               title="Reviews"
-              subtitle={`Based on ${data.ratingCount} review${data.ratingCount === 1 ? "" : "s"}`}
+              subtitle={
+                data.ratingCount > 0
+                  ? `Based on ${data.ratingCount} review${data.ratingCount === 1 ? "" : "s"}`
+                  : undefined
+              }
               headingId="costume-reviews"
             >
               <CostumeReviewsSection
@@ -505,16 +484,12 @@ export default function CostumeDetailPage() {
             </CostumeActSection>
 
             {relatedItems.length > 0 ? (
-              <CostumeActSection
-                act="Encore"
-                title="You may also like"
-                headingId="costume-related"
-              >
+              <CostumeActSection title="You may also like" headingId="costume-related">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   {shownCategory ? (
                     <Link
                       href={categoryHref}
-                      className="text-xs font-semibold uppercase tracking-wider text-primary transition-colors hover:text-primary/80"
+                      className="text-sm font-medium text-primary transition-colors hover:text-primary/80"
                     >
                       More in {shownCategory}
                     </Link>
@@ -531,34 +506,17 @@ export default function CostumeDetailPage() {
             ) : null}
           </div>
 
-          <CostumePurchasePanel
-            className="hidden xl:block"
-            name={data.costume.name}
-            detailPills={detailPills}
-            metaLine={metaLine}
-            avgRating={data.avgRating}
-            ratingCount={data.ratingCount}
-            priceAmount={pricingSummary?.amount ?? 0}
-            priceLabel={pricingSummary?.label ?? ""}
-            pricingNote={pricingNote}
-            vendorDisplayName={vendorDisplayName}
-            hasVendor={Boolean(data.costume.owner)}
-            isOwnCostume={isOwnCostume}
-            isAddingToCart={isAddingToCart}
-            onReserve={() => openWizard("reserve")}
-            onAddToCart={() => void handleAddToCart()}
-            formatMoney={fmtMoney}
-          />
+          <CostumePurchasePanel className="hidden xl:block" {...purchasePanelProps} />
         </div>
       </div>
 
       {!isOwnCostume ? (
         <CostumeMobileActionBar
-          priceAmount={fmtMoney(pricingSummary?.amount ?? 0)}
-          priceLabel={pricingSummary?.label ?? ""}
-          isAddingToCart={isAddingToCart}
+          priceAmount={stickyPriceAmount}
+          priceLabel={stickyPriceLabel}
+          isAddingToCart={false}
           onReserve={() => openWizard("reserve")}
-          onAddToCart={() => void handleAddToCart()}
+          onAddToCart={handleAddToCart}
         />
       ) : null}
 
@@ -570,8 +528,8 @@ export default function CostumeDetailPage() {
         open={wizardOpen}
         onOpenChange={setWizardOpen}
         intent={wizardIntent}
-        initialStartDate={initialStartDate}
-        initialEndDate={initialEndDate}
+        initialStartDate={startDate}
+        initialEndDate={endDate}
       />
     </div>
   );

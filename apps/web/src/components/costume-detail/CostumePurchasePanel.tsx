@@ -1,46 +1,85 @@
 "use client";
 
-import {
-  ExclamationTriangleIcon as AlertCircle,
-  LayersIcon,
-  MagicWandIcon,
-  PersonIcon,
-  RulerSquareIcon,
-  StarFilledIcon
-} from "@radix-ui/react-icons";
+import { useState, type ReactNode } from "react";
+import { format } from "date-fns";
+import { CalendarIcon, ExclamationTriangleIcon as AlertCircle } from "@radix-ui/react-icons";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
-function StarRating({ rating, className }: { rating: number; className?: string }) {
-  const rounded = Math.round(rating);
+function startOfLocalDay(date: Date) {
+  const next = new Date(date);
+  next.setHours(0, 0, 0, 0);
+  return next;
+}
+
+function DateField({
+  label,
+  value,
+  onSelect,
+  disabledDate,
+  placeholder
+}: {
+  label: string;
+  value?: Date;
+  onSelect: (date: Date | undefined) => void;
+  disabledDate?: (date: Date) => boolean;
+  placeholder: string;
+}) {
+  const [open, setOpen] = useState(false);
 
   return (
-    <div className={cn("flex items-center gap-0.5", className)} aria-label={`${rating.toFixed(1)} out of 5 stars`}>
-      {[1, 2, 3, 4, 5].map((star) => (
-        <StarFilledIcon
-          key={star}
-          className={cn("size-3.5", star <= rounded ? "text-primary" : "text-muted-foreground/25")}
-          aria-hidden="true"
-        />
-      ))}
+    <div className="space-y-1.5">
+      <Label className="text-xs font-medium text-foreground">{label}</Label>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            className={cn("h-11 w-full justify-start rounded-md px-3 font-normal", !value && "text-muted-foreground")}
+          >
+            <CalendarIcon className="mr-2 size-4" />
+            {value ? format(value, "MMM d, yyyy") : placeholder}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-auto p-0" align="start">
+          <Calendar
+            mode="single"
+            selected={value}
+            onSelect={(next) => {
+              onSelect(next);
+              if (next) setOpen(false);
+            }}
+            disabled={disabledDate}
+            initialFocus
+          />
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }
 
 interface CostumePurchasePanelProps {
   name: string;
-  detailPills: string[];
   metaLine: string;
-  avgRating: number | null;
-  ratingCount: number;
   priceAmount: number;
   priceLabel: string;
   pricingNote: string;
+  quoteAmount?: number | null;
+  rentalDayCount?: number;
+  startDate?: Date;
+  endDate?: Date;
+  onStartDateChange: (date: Date | undefined) => void;
+  onEndDateChange: (date: Date | undefined) => void;
   vendorDisplayName: string;
   hasVendor: boolean;
+  vendorVerified?: boolean;
+  fulfillmentLine?: string;
+  breadcrumb?: ReactNode;
   isOwnCostume: boolean;
   isAddingToCart: boolean;
   onReserve: () => void;
@@ -52,15 +91,21 @@ interface CostumePurchasePanelProps {
 
 export function CostumePurchasePanel({
   name,
-  detailPills,
   metaLine,
-  avgRating,
-  ratingCount,
   priceAmount,
   priceLabel,
   pricingNote,
+  quoteAmount,
+  rentalDayCount = 0,
+  startDate,
+  endDate,
+  onStartDateChange,
+  onEndDateChange,
   vendorDisplayName,
   hasVendor,
+  vendorVerified = false,
+  fulfillmentLine,
+  breadcrumb,
   isOwnCostume,
   isAddingToCart,
   onReserve,
@@ -69,102 +114,93 @@ export function CostumePurchasePanel({
   showActions = true,
   className
 }: CostumePurchasePanelProps) {
+  const today = startOfLocalDay(new Date());
+  const displayedAmount = quoteAmount && rentalDayCount > 0 ? quoteAmount : priceAmount;
+  const displayedLabel =
+    quoteAmount && rentalDayCount > 0
+      ? `${rentalDayCount} day${rentalDayCount === 1 ? "" : "s"}`
+      : priceLabel;
+
   return (
-    <aside className={cn("animate-fade-up-delay-1 xl:sticky xl:top-[calc(var(--navbar-height)+1.25rem)] xl:self-start", className)}>
-      <div className="costume-ticket floating-panel relative p-6 sm:p-7">
-        <div className="pointer-events-none absolute inset-0 costume-ticket-glow" aria-hidden="true" />
+    <aside className={cn("xl:sticky xl:top-[calc(var(--navbar-height)+1.25rem)] xl:self-start", className)}>
+      <div className="space-y-6 xl:border-l xl:border-border/70 xl:pl-8">
+        <div className="space-y-2">
+          {breadcrumb}
 
-        <div className="relative space-y-5">
-          <div className="flex flex-wrap items-center gap-2">
-            {detailPills.map((pill, index) => (
-              <Badge
-                key={pill}
-                variant={index % 2 === 0 ? "coralSoft" : "goldSoft"}
-                className="rounded-md text-[10px] font-semibold uppercase tracking-wide"
-              >
-                {pill}
-              </Badge>
-            ))}
-            {isOwnCostume ? (
-              <Badge variant="goldSoft" className="rounded-md text-[10px] font-semibold uppercase tracking-wide">
-                Your listing
-              </Badge>
-            ) : null}
-          </div>
+          <h1 className="font-display text-[1.75rem] font-semibold leading-[1.15] tracking-tight text-foreground md:text-[2rem]">
+            {name}
+          </h1>
 
-          <div className="space-y-3 border-b border-border/80 pb-5">
-            <h1 className="font-display text-3xl font-semibold leading-[1.1] tracking-tight text-foreground md:text-[2.125rem]">
-              {name}
-            </h1>
-
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-muted-foreground">
-              {metaLine ? <span>{metaLine}</span> : null}
-              {metaLine ? <span aria-hidden="true" className="text-border">·</span> : null}
-              {avgRating ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-coral-soft px-2.5 py-0.5">
-                  <StarRating rating={avgRating} />
-                  <span className="font-semibold text-primary">{avgRating.toFixed(1)}</span>
-                </span>
-              ) : (
-                <Badge variant="goldSoft" className="rounded-md text-[10px] font-semibold uppercase tracking-wide">
-                  <StarFilledIcon className="mr-1 size-3 animate-sparkle" aria-hidden="true" />
-                  New listing
-                </Badge>
-              )}
-              <span aria-hidden="true" className="text-border">·</span>
-              <span>
-                {ratingCount} review{ratingCount === 1 ? "" : "s"}
-              </span>
-            </div>
-          </div>
-
-          <div className="costume-price-block rounded-xl px-5 py-5">
-            <div className="flex items-end justify-between gap-4">
-              <p className="font-display text-4xl font-semibold tracking-tight text-primary">
-                {formatMoney(priceAmount)}
-              </p>
-              <p className="max-w-[9.5rem] text-right text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                {priceLabel}
-              </p>
-            </div>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{pricingNote}</p>
-          </div>
-
-          {hasVendor ? (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/70 bg-muted/30 px-4 py-3 text-sm">
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Listed by</span>
-              <span className="font-semibold text-foreground">{vendorDisplayName}</span>
-              <Badge variant="goldSoft" className="rounded-md text-[10px] font-semibold uppercase tracking-wide">
-                Verified vendor
-              </Badge>
-            </div>
-          ) : null}
-
-          {isOwnCostume ? (
-            <Alert className="rounded-xl border-border bg-muted/30">
-              <AlertCircle className="h-4 w-4" />
-              <AlertTitle>Your listing</AlertTitle>
-              <AlertDescription>You cannot add your own costume to your cart.</AlertDescription>
-            </Alert>
-          ) : showActions ? (
-            <div className="grid gap-3 pt-1">
-              <Button className="h-12 text-base font-semibold hover-snap" onClick={onReserve}>
-                Reserve now
-              </Button>
-              <Button
-                variant="outline"
-                className="h-12 text-base font-semibold"
-                onClick={onAddToCart}
-                disabled={isAddingToCart}
-              >
-                {isAddingToCart ? "Adding..." : "Add to cart"}
-              </Button>
-            </div>
+          {metaLine ? (
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{metaLine}</p>
           ) : null}
         </div>
 
-        <div className="costume-ticket-notch costume-ticket-notch--left" aria-hidden="true" />
-        <div className="costume-ticket-notch costume-ticket-notch--right" aria-hidden="true" />
+        <div>
+          <p className="font-display text-3xl font-semibold text-primary">
+            {formatMoney(displayedAmount)}
+            <span className="ml-1 text-base font-normal text-muted-foreground"> / {displayedLabel}</span>
+          </p>
+          <p className="mt-2 max-w-prose text-sm leading-relaxed text-muted-foreground">{pricingNote}</p>
+        </div>
+
+        {!isOwnCostume ? (
+          <div className="space-y-2">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <DateField
+                label="Start"
+                value={startDate}
+                placeholder="Start date"
+                onSelect={(next) => {
+                  onStartDateChange(next);
+                  if (next && endDate && endDate < next) onEndDateChange(undefined);
+                }}
+                disabledDate={(date) => date < today}
+              />
+              <DateField
+                label="End"
+                value={endDate}
+                placeholder="End date"
+                onSelect={onEndDateChange}
+                disabledDate={(date) => date < (startDate ?? today)}
+              />
+            </div>
+            {fulfillmentLine ? <p className="text-sm text-muted-foreground">{fulfillmentLine}</p> : null}
+          </div>
+        ) : null}
+
+        {isOwnCostume ? (
+          <Alert className="rounded-md border-border bg-muted/30">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Your listing</AlertTitle>
+            <AlertDescription>You cannot add your own costume to your cart.</AlertDescription>
+          </Alert>
+        ) : showActions ? (
+          <div className="grid gap-2.5 pt-1">
+            <Button className="h-12 text-base font-semibold hover-snap" onClick={onReserve}>
+              Reserve this look
+            </Button>
+            <Button
+              variant="outline"
+              className="h-12 text-base font-semibold"
+              onClick={onAddToCart}
+              disabled={isAddingToCart}
+            >
+              {isAddingToCart ? "Adding..." : "Add to cart"}
+            </Button>
+          </div>
+        ) : null}
+
+        {hasVendor ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-medium text-foreground">{vendorDisplayName}</span>
+            {vendorVerified ? (
+              <span className="inline-flex items-center rounded-full border border-accent/30 bg-brand-gold-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-brand-ink">
+                Verified house
+              </span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </aside>
   );
@@ -174,48 +210,18 @@ interface CostumeCallSheetProps {
   details: Array<{
     label: string;
     value: string;
-    icon: React.ComponentType<{ className?: string }>;
-    tone: "coral" | "gold";
   }>;
-  pricingLabel: string;
-  pricingDescription: string;
 }
 
-export function CostumeCallSheet({ details, pricingLabel, pricingDescription }: CostumeCallSheetProps) {
+export function CostumeCallSheet({ details }: CostumeCallSheetProps) {
   return (
-    <div className="panel-card overflow-hidden">
-      <div className="grid divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-        {details.map((detail) => {
-          const Icon = detail.icon;
-          return (
-            <div key={detail.label} className="flex items-start gap-3 px-5 py-4 sm:px-6 sm:py-5">
-              <div
-                className={cn(
-                  "detail-chip-icon",
-                  detail.tone === "coral" ? "detail-chip-icon--coral" : "detail-chip-icon--gold"
-                )}
-              >
-                <Icon className="size-4" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{detail.label}</p>
-                <p className="mt-1 font-semibold text-foreground">{detail.value}</p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <div className="costume-pricing-callout border-t border-border px-5 py-4 sm:px-6 sm:py-5">
-        <p className="font-semibold text-foreground">{pricingLabel}</p>
-        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{pricingDescription}</p>
-      </div>
-    </div>
+    <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+      {details.map((detail) => (
+        <div key={detail.label} className="border-t border-border pt-3">
+          <dt className="text-xs text-muted-foreground">{detail.label}</dt>
+          <dd className="mt-1 font-medium text-foreground">{detail.value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
-
-export const costumeCallSheetIcons = {
-  category: LayersIcon,
-  theme: MagicWandIcon,
-  size: RulerSquareIcon,
-  audience: PersonIcon
-};
