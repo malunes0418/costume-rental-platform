@@ -91,7 +91,7 @@ function CategoryNav() {
 
   return (
     <nav
-      className="navbar-category-rail hidden overflow-x-auto border-t border-border/60 md:block"
+      className="navbar-category-rail overflow-x-auto border-t border-border/60"
       aria-label="Browse categories"
     >
       <div className="mx-auto flex max-w-[1400px] items-center gap-1.5 px-4 py-2.5 md:px-6">
@@ -126,7 +126,7 @@ function CategoryNav() {
 
 function NavbarInner() {
   const { user, logout } = useAuth();
-  const { openCart } = useCart();
+  const { openCart, cartCount } = useCart();
   const router = useRouter();
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
@@ -210,10 +210,17 @@ function NavbarInner() {
             {user && user.role !== "ADMIN" && (
               <button
                 onClick={() => openCart()}
-                aria-label="Open cart"
+                aria-label={cartCount > 0 ? `Open cart, ${cartCount} items` : "Open cart"}
                 className="navbar-utility-btn"
               >
-                <ShoppingBag className="size-4" />
+                <span className="relative">
+                  <ShoppingBag className="size-4" />
+                  {cartCount > 0 ? (
+                    <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">
+                      {cartCount > 9 ? "9+" : cartCount}
+                    </span>
+                  ) : null}
+                </span>
               </button>
             )}
             <ThemeToggle />

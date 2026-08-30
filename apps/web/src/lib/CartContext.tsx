@@ -1,6 +1,8 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback, ReactNode } from "react";
+import React, { createContext, useContext, useState, useCallback, useEffect, ReactNode } from "react";
+import { myReservations } from "./account";
+import { useAuth } from "./auth";
 
 export type CartOpenOptions = {
   vendorId?: number;
@@ -16,14 +18,17 @@ interface CartContextType {
   clearCartOpenOptions: () => void;
   refreshKey: number;
   triggerRefresh: () => void;
+  cartCount: number;
 }
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [cartOpenOptions, setCartOpenOptions] = useState<CartOpenOptions | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [cartCount, setCartCount] = useState(0);
 
   const openCart = useCallback((options?: CartOpenOptions) => {
     setCartOpenOptions(options ?? null);
@@ -33,9 +38,37 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const clearCartOpenOptions = useCallback(() => setCartOpenOptions(null), []);
   const triggerRefresh = useCallback(() => setRefreshKey((prev) => prev + 1), []);
 
+  useEffect(() => {
+    if (!user || user.role === "ADMIN") {
+      setCartCount(0);
+      return;
+    }
+    let cancelled = false;
+    myReservations()
+      .then((rows) => {
+        if (cancelled) return;
+        setCartCount(rows.filter((row) => row.status === "CART").length);
+      })
+      .catch(() => {
+        if (!cancelled) setCartCount(0);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, refreshKey]);
+
   return (
     <CartContext.Provider
-      value={{ isCartOpen, cartOpenOptions, openCart, closeCart, clearCartOpenOptions, refreshKey, triggerRefresh }}
+      value={{
+        isCartOpen,
+        cartOpenOptions,
+        openCart,
+        closeCart,
+        clearCartOpenOptions,
+        refreshKey,
+        triggerRefresh,
+        cartCount,
+      }}
     >
       {children}
     </CartContext.Provider>
