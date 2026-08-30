@@ -7,6 +7,7 @@ import {
   ArchiveIcon,
   CalendarIcon,
   CardStackIcon,
+  ChevronDownIcon,
   ExitIcon,
   GearIcon,
   HamburgerMenuIcon,
@@ -16,6 +17,7 @@ import {
 
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { Sparkle } from "@/components/brand/Sparkle";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
@@ -30,8 +32,8 @@ type NavItem = {
 const BASE_NAV: NavItem[] = [
   { href: "/vendor", label: "Overview", icon: StackIcon },
   { href: "/vendor/inventory", label: "Inventory", icon: ArchiveIcon },
-  { href: "/vendor/settings", label: "Settings", icon: GearIcon },
   { href: "/vendor/subscription", label: "Subscription", icon: StarIcon },
+  { href: "/vendor/settings", label: "Settings", icon: GearIcon },
 ];
 
 const OPERATIONAL_NAV: NavItem[] = [
@@ -93,30 +95,25 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
       return BASE_NAV;
     }
 
-    return [...BASE_NAV, ...OPERATIONAL_NAV];
+    const [overview, inventory, ...rest] = BASE_NAV;
+    return [overview, inventory, ...OPERATIONAL_NAV, ...rest];
   }, [profile?.canAcceptReservations]);
 
   if (loading || isAuthLoading) {
     return (
       <div className="flex h-screen overflow-hidden page-bg">
         <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-card md:flex">
-          <div className="flex h-20 items-center border-b border-border px-6">
-            <div className="space-y-2">
-              <Skeleton className="h-7 w-28 rounded-lg" />
-              <Skeleton className="h-2.5 w-20 rounded-full" />
-            </div>
-          </div>
-          <div className="space-y-3 border-b border-border bg-muted/30 px-6 py-5">
-            <Skeleton className="h-6 w-36 rounded-lg" />
-            <Skeleton className="h-3 w-44 rounded-full" />
-            <Skeleton className="h-5 w-16 rounded-full" />
+          <div className="space-y-3 border-b border-border px-4 py-5">
+            <Skeleton className="h-7 w-28 rounded-lg" />
+            <Skeleton className="h-11 w-full rounded-xl" />
           </div>
           <div className="flex flex-1 flex-col gap-2 px-3 py-4">
-            {Array.from({ length: 4 }).map((_, index) => (
+            {Array.from({ length: 6 }).map((_, index) => (
               <Skeleton key={index} className="h-10 w-full rounded-xl" />
             ))}
           </div>
           <div className="space-y-3 border-t border-border px-4 py-4">
+            <Skeleton className="h-9 w-full rounded-full" />
             <div className="flex items-center gap-3">
               <Skeleton className="size-8 rounded-full" />
               <div className="min-w-0 flex-1 space-y-2">
@@ -207,6 +204,12 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
     .join("")
     .slice(0, 2)
     .toUpperCase();
+  const houseInitials = storeName
+    .split(" ")
+    .map((segment) => segment[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
 
   async function handleLogout() {
     await logout();
@@ -215,31 +218,18 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
 
   const Sidebar = () => (
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-border bg-card">
-      <div className="flex h-20 items-center border-b border-border px-6">
-        <div className="space-y-2">
-          <BrandLogo size="md" />
-          <p className="pl-1 text-[9px] font-semibold uppercase tracking-[0.28em] text-muted-foreground">
-            Vendor House
-          </p>
-        </div>
-      </div>
-
-      <div className="space-y-4 border-b border-border bg-muted/30 px-6 py-5">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p className="truncate font-display text-xl font-semibold text-foreground">{storeName}</p>
-            <p className="mt-1 truncate text-xs text-muted-foreground">{user.email}</p>
-          </div>
-          <ThemeToggle />
-        </div>
-        <span
-          className={cn(
-            "inline-flex rounded-full border px-2.5 py-1 text-[9px] font-semibold uppercase tracking-widest",
-            statusMeta(vendorStatus)
-          )}
+      <div className="space-y-3 border-b border-border px-4 py-5">
+        <BrandLogo size="md" />
+        <div
+          className="flex items-center gap-2.5 rounded-xl border border-border bg-muted/40 px-2.5 py-2"
+          aria-label={`House: ${storeName}`}
         >
-          {vendorStatus}
-        </span>
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-ink text-[10px] font-bold uppercase text-primary-foreground">
+            {houseInitials}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{storeName}</span>
+          <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </div>
       </div>
 
       <nav className="flex flex-1 flex-col gap-1 px-3 py-4" aria-label="Vendor navigation">
@@ -265,14 +255,30 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
       </nav>
 
       <div className="space-y-3 border-t border-border px-4 py-4">
+        {vendorStatus === "APPROVED" ? (
+          <span className="inline-flex w-full items-center gap-2 rounded-full border border-accent/30 bg-brand-gold-soft px-3 py-2 text-xs font-semibold text-brand-ink">
+            <Sparkle size="sm" animated={false} />
+            House plan · Active
+          </span>
+        ) : (
+          <span
+            className={cn(
+              "inline-flex w-full items-center justify-center rounded-full border px-2.5 py-2 text-[9px] font-semibold uppercase tracking-widest",
+              statusMeta(vendorStatus)
+            )}
+          >
+            {vendorStatus}
+          </span>
+        )}
         <div className="flex items-center gap-3">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-[10px] font-bold uppercase text-foreground">
             {initials}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold leading-none text-foreground">{storeName}</p>
+            <p className="truncate text-xs font-semibold leading-none text-foreground">{user.name || storeName}</p>
             <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{user.email}</p>
           </div>
+          <ThemeToggle />
         </div>
         <div className="grid grid-cols-2 gap-2">
           <Link
@@ -356,7 +362,7 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
           <div className="text-center">
             <p className="font-display text-sm font-semibold text-foreground">{storeName}</p>
             <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-widest text-muted-foreground">
-              {vendorStatus}
+              {vendorStatus === "APPROVED" ? "House plan · Active" : vendorStatus}
             </p>
           </div>
           <ThemeToggle />
