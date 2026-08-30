@@ -47,7 +47,6 @@ const NAV: NavItem[] = [
 type BadgeCounts = Partial<Record<NonNullable<NavItem["badgeKey"]>, number>>;
 
 type AdminSidebarProps = {
-  email?: string;
   initials: string;
   name?: string;
   onLogout: () => void;
@@ -59,14 +58,13 @@ type AdminSidebarProps = {
 function NavBadge({ count }: { count?: number }) {
   if (!count || count <= 0) return null;
   return (
-    <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-lg bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold tabular-nums text-amber-700 dark:text-amber-400">
+    <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-lg bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-bold tabular-nums text-amber-300">
       {count > 99 ? "99+" : count}
     </span>
   );
 }
 
 function AdminSidebar({
-  email,
   initials,
   name,
   onLogout,
@@ -75,15 +73,18 @@ function AdminSidebar({
   badges,
 }: AdminSidebarProps) {
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-border bg-card">
-      <div className="flex h-20 items-center justify-between gap-3 border-b border-border px-6">
+    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-[oklch(0.30_0.015_30)] bg-[oklch(0.17_0.02_30)] text-[oklch(0.94_0.012_60)]">
+      <div className="flex h-20 items-center justify-between gap-3 border-b border-[oklch(0.30_0.015_30)] px-6">
         <div className="space-y-2">
-          <BrandLogo size="md" />
-          <p className="pl-1 text-[9px] font-semibold uppercase tracking-[0.28em] text-muted-foreground">
-            Admin Console
+          <BrandLogo
+            size="md"
+            className="[&_.text-foreground]:text-[oklch(0.94_0.012_60)]"
+          />
+          <p className="pl-1 text-[9px] font-semibold uppercase tracking-[0.28em] text-primary">
+            Ops console
           </p>
         </div>
-        <div className="flex size-8 items-center justify-center rounded-xl border border-border bg-muted text-foreground">
+        <div className="flex size-8 items-center justify-center rounded-xl border border-[oklch(0.30_0.015_30)] bg-[oklch(0.22_0.02_30)] text-[oklch(0.94_0.012_60)]">
           <LockClosedIcon className="size-3.5" />
         </div>
       </div>
@@ -106,25 +107,27 @@ function AdminSidebar({
                 "flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold uppercase tracking-widest transition-colors",
                 isActive
                   ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  : "text-[oklch(0.78_0.02_60)] hover:bg-white/5 hover:text-[oklch(0.94_0.012_60)]"
               )}
             >
               <Icon className="size-3.5 shrink-0" />
               <span className="truncate">{label}</span>
-              <NavBadge count={badgeCount} />
+              {!isActive ? <NavBadge count={badgeCount} /> : null}
             </Link>
           );
         })}
       </nav>
 
-      <div className="space-y-3 border-t border-border px-4 py-4">
+      <div className="space-y-3 border-t border-[oklch(0.30_0.015_30)] px-4 py-4">
         <div className="flex items-center gap-3">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-[10px] font-bold uppercase text-foreground">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-[oklch(0.30_0.015_30)] bg-[oklch(0.22_0.02_30)] text-[10px] font-bold uppercase text-[oklch(0.94_0.012_60)]">
             {initials}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold leading-none text-foreground">{name || "Admin"}</p>
-            <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{email}</p>
+            <p className="truncate text-xs font-semibold leading-none text-[oklch(0.94_0.012_60)]">
+              {name || "Admin"}
+            </p>
+            <p className="mt-0.5 truncate text-[10px] text-[oklch(0.72_0.02_60)]">Super admin</p>
           </div>
           <ThemeToggle />
         </div>
@@ -132,7 +135,7 @@ function AdminSidebar({
           <button
             type="button"
             onClick={onLogout}
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-destructive/30 px-3 py-2 text-[10px] font-semibold uppercase tracking-widest text-destructive transition-colors hover:bg-destructive/10"
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-destructive/40 px-3 py-2 text-[10px] font-semibold uppercase tracking-widest text-red-300 transition-colors hover:bg-destructive/15"
           >
             <ExitIcon className="size-3" /> Log out
           </button>
@@ -190,7 +193,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <div className="flex h-screen overflow-hidden page-bg">
       <div className="hidden md:flex">
         <AdminSidebar
-          email={user.email}
           initials={initials}
           name={user.name}
           onLogout={() => void handleLogout()}
@@ -208,7 +210,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           />
           <div className="relative z-10 flex h-full">
             <AdminSidebar
-              email={user.email}
               initials={initials}
               name={user.name}
               onLogout={() => void handleLogout()}

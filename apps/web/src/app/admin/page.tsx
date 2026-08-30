@@ -1,55 +1,117 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useAuth } from "@/lib/auth";
-import { adminGetOverview, type AdminOverviewResponse } from "@/lib/admin";
-import { getReservationStatusMeta, isReservationStatus } from "@/lib/reservationStatus";
-import { Skeleton } from "@/components/ui/skeleton";
-import { AdminPageHeader, AdminKpiStrip, AdminQueueBanner } from "@/components/admin";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
-  PersonIcon,
+  ArchiveIcon,
   CalendarIcon,
-  CardStackIcon,
   ExclamationTriangleIcon,
+  PersonIcon,
 } from "@radix-ui/react-icons";
 
-function fmt(d?: string) {
+import {
+  AdminDataTable,
+  AdminKpiStrip,
+  AdminPageHeader,
+  AdminQueueBanner,
+  type AdminDataTableColumn,
+} from "@/components/admin";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  adminGetModerationQueue,
+  adminGetOverview,
+  adminListPendingVendors,
+  type AdminInventoryItem,
+  type AdminOverviewResponse,
+  type PendingVendor,
+} from "@/lib/admin";
+import { useAuth } from "@/lib/auth";
+import { cn } from "@/lib/utils";
+
+function fmtSubmitted(d?: string) {
   if (!d) return "—";
-  return new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return new Date(d).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
-function currency(n: number | string) {
-  return `₱${Number(n).toLocaleString()}`;
+function relativeTime(iso?: string) {
+  if (!iso) return "";
+  const ms = Date.now() - new Date(iso).getTime();
+  if (!Number.isFinite(ms) || ms < 0) return "";
+  const mins = Math.floor(ms / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
+}
+
+function houseName(v: PendingVendor) {
+  return v.store_name || v.business_name || `House #${v.user_id}`;
+}
+
+function houseInitials(name: string) {
+  return name
+    .split(" ")
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+}
+
+function asVendorList(payload: PendingVendor[] | { data?: PendingVendor[] } | null) {
+  if (!payload) return [];
+  if (Array.isArray(payload)) return payload;
+  return payload.data ?? [];
 }
 
 function StatusChip({ status }: { status: string }) {
   const s = status?.toUpperCase();
-  const cls = isReservationStatus(s)
-    ? getReservationStatusMeta(s).className
-    : s === "APPROVED" || s === "ACTIVE" || s === "COMPLETED"
-      ? "border-emerald-400/30 bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400"
-      : s === "PENDING"
-        ? "border-amber-400/30 bg-amber-50 text-amber-700 dark:bg-amber-900/20 dark:text-amber-400"
-        : s === "REJECTED" || s === "CANCELLED"
-          ? "border-destructive/20 bg-destructive/5 text-destructive"
-          : "border-border bg-muted/50 text-muted-foreground";
-
   return (
-    <span className={`rounded-xl border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-widest ${cls}`}>
+    <span
+      className={cn(
+        "rounded-xl border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-widest",
+        s === "APPROVED" || s === "ACTIVE"
+          ? "border-emerald-400/30 bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400"
+          : s === "PENDING"
+            ? "border-primary/25 bg-brand-coral-soft text-primary"
+            : s === "REJECTED"
+              ? "border-destructive/20 bg-destructive/5 text-destructive"
+              : "border-border bg-muted/50 text-muted-foreground"
+      )}
+    >
       {status}
     </span>
   );
 }
 
+function last7DayLabels() {
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - (6 - i));
+    return d.toLocaleDateString("en-US", { weekday: "narrow" });
+  });
+}
+
 function MiniBarChart({ data, label }: { data: number[]; label: string }) {
   const max = Math.max(...data, 1);
-  const days = ["M", "T", "W", "T", "F", "S", "S"];
+  const days = last7DayLabels();
   return (
     <div>
       <p className="mb-3 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{label}</p>
-      <div className="flex h-16 items-end gap-1">
+      <div className="flex h-24 items-end gap-1.5">
         {data.map((v, i) => (
           <div key={i} className="flex flex-1 flex-col items-center gap-1">
+            <span className="text-[9px] font-semibold tabular-nums text-muted-foreground">
+              {v > 0 ? v : ""}
+            </span>
             <div
               className="w-full rounded-xl bg-primary/80 transition-all duration-300"
               style={{ height: `${(v / max) * 52}px`, minHeight: v > 0 ? "4px" : "0" }}
@@ -65,15 +127,92 @@ function MiniBarChart({ data, label }: { data: number[]; label: string }) {
 export default function AdminOverviewPage() {
   const { user } = useAuth();
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
+  const [pendingVendors, setPendingVendors] = useState<PendingVendor[]>([]);
+  const [flagged, setFlagged] = useState<AdminInventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!user || user.role !== "ADMIN") return;
-    adminGetOverview()
-      .then(setOverview)
-      .catch(() => setOverview(null))
-      .finally(() => setLoading(false));
+    let cancelled = false;
+
+    Promise.all([
+      adminGetOverview(),
+      adminListPendingVendors().catch(() => [] as PendingVendor[]),
+      adminGetModerationQueue({ tab: "flagged", page: 1, pageSize: 4 }).catch(() => null),
+    ])
+      .then(([nextOverview, vendors, queue]) => {
+        if (cancelled) return;
+        setOverview(nextOverview);
+        setPendingVendors(asVendorList(vendors));
+        setFlagged(((queue?.data as AdminInventoryItem[]) || []).slice(0, 4));
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setOverview(null);
+          setPendingVendors([]);
+          setFlagged([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [user]);
+
+  const vendorColumns: AdminDataTableColumn<PendingVendor>[] = useMemo(
+    () => [
+      {
+        key: "house",
+        header: "House",
+        cell: (row) => {
+          const name = houseName(row);
+          return (
+            <div className="flex items-center gap-3">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-[10px] font-bold uppercase text-foreground">
+                {houseInitials(name)}
+              </span>
+              <span className="font-semibold text-foreground">{name}</span>
+            </div>
+          );
+        },
+      },
+      {
+        key: "applicant",
+        header: "Applicant",
+        cell: (row) => (
+          <span className="text-sm text-foreground">{row.User?.name || row.User?.email || "—"}</span>
+        ),
+      },
+      {
+        key: "submitted",
+        header: "Submitted",
+        cell: (row) => (
+          <span className="text-xs text-muted-foreground">{fmtSubmitted(row.created_at)}</span>
+        ),
+      },
+      {
+        key: "status",
+        header: "Status",
+        cell: (row) => <StatusChip status={row.status || "PENDING"} />,
+      },
+      {
+        key: "review",
+        header: "Review",
+        cell: () => (
+          <Link
+            href="/admin/vendors"
+            className="text-[10px] font-semibold uppercase tracking-widest text-primary hover:underline"
+          >
+            Review
+          </Link>
+        ),
+      },
+    ],
+    []
+  );
 
   if (loading) {
     return (
@@ -82,6 +221,7 @@ export default function AdminOverviewPage() {
           <Skeleton className="h-3 w-24" />
           <Skeleton className="h-9 w-48" />
         </div>
+        <Skeleton className="h-24 rounded-xl" />
         <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => (
             <Skeleton key={i} className="h-36 rounded-xl" />
@@ -98,179 +238,141 @@ export default function AdminOverviewPage() {
   if (!overview) {
     return (
       <div className="p-6 md:p-10">
-        <AdminPageHeader title="Overview" description="Unable to load platform overview." />
+        <AdminPageHeader title="Housekeeping" description="Unable to load platform overview." />
       </div>
     );
   }
 
-  const { queues, kpis, series, statusBreakdown, recentActivity } = overview;
-  const actionCount =
-    queues.pendingVendors +
-    queues.flaggedCostumes +
-    (queues.openReports || 0) +
-    (queues.openDisputes || 0) +
-    (queues.pendingPayouts || 0);
+  const { queues, kpis, series } = overview;
 
   return (
-    <div className="space-y-10 p-6 md:p-10">
-      <AdminPageHeader eyebrow="Platform overview" title="Overview" />
+    <div className="space-y-8 p-6 md:p-10">
+      <AdminPageHeader
+        eyebrow="Platform"
+        title="Housekeeping"
+        description="Queues first. Metrics second."
+      />
+
+      <AdminQueueBanner
+        count={queues.pendingVendors}
+        title={`${queues.pendingVendors} vendor application${queues.pendingVendors === 1 ? "" : "s"} waiting for identity review`}
+        href="/admin/vendors"
+        ctaLabel="Open vendor queue"
+      />
 
       <AdminKpiStrip
         items={[
           {
-            key: "active",
-            label: "Active bookings",
+            key: "pending-vendors",
+            label: "Pending vendors",
+            value: queues.pendingVendors,
+            icon: PersonIcon,
+            sub: "Requires review",
+            tone: "coral",
+          },
+          {
+            key: "flagged-looks",
+            label: "Flagged looks",
+            value: queues.flaggedCostumes,
+            icon: ExclamationTriangleIcon,
+            sub: "Needs attention",
+            tone: "amber",
+          },
+          {
+            key: "live-reservations",
+            label: "Live reservations",
             value: kpis.activeReservations,
             icon: CalendarIcon,
-            sub: "in progress",
+            sub: "Active bookings",
           },
           {
-            key: "reservations",
-            label: "Reservations",
-            value: kpis.totalReservations,
-            icon: CalendarIcon,
-            sub: "all time",
-          },
-          {
-            key: "users",
-            label: "Users",
-            value: kpis.totalUsers,
-            icon: PersonIcon,
-            sub: "registered accounts",
-          },
-          {
-            key: "action",
-            label: "Action required",
-            value: actionCount,
-            icon: CardStackIcon,
-            sub: `${queues.pendingVendors} vendors · ${queues.flaggedCostumes + (queues.openReports || 0)} mod · ${queues.openDisputes || 0} disputes`,
-            trend: actionCount > 0 ? { dir: "up", text: "needs review" } : undefined,
+            key: "pending-payouts",
+            label: "Pending payouts",
+            value: queues.pendingPayouts,
+            icon: ArchiveIcon,
+            sub: "In queue",
           },
         ]}
       />
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <div className="space-y-6 rounded-xl border border-border bg-card p-6 xl:col-span-2">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-              7-day activity
-            </p>
-            <p className="mt-1 font-display text-2xl font-semibold text-foreground">
-              Reservations vs Quoted Value
-            </p>
+        <div className="space-y-3 xl:col-span-2">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                Applications
+              </p>
+              <h2 className="mt-0.5 font-display text-xl font-semibold text-foreground">
+                Recent vendor applications
+              </h2>
+            </div>
+            <Link
+              href="/admin/vendors"
+              className="text-[10px] font-semibold uppercase tracking-widest text-primary hover:underline"
+            >
+              View all
+            </Link>
           </div>
-          <div className="grid grid-cols-2 gap-6">
-            <MiniBarChart data={series.reservationsLast7Days} label="Reservations" />
-            <MiniBarChart data={series.quotedValueLast7Days} label="Quoted value (PHP)" />
-          </div>
+          <AdminDataTable
+            columns={vendorColumns}
+            rows={pendingVendors}
+            rowKey={(row) => row.user_id || row.id}
+            emptyTitle="No pending applications"
+            emptyDescription="Vendor identity reviews will show up here."
+          />
         </div>
 
-        <div className="rounded-xl border border-border bg-card p-6">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Reservation status
-          </p>
-          <p className="mb-6 mt-1 font-display text-2xl font-semibold text-foreground">Breakdown</p>
-          {Object.keys(statusBreakdown).length === 0 ? (
-            <p className="text-sm text-muted-foreground">No data.</p>
-          ) : (
-            <div className="space-y-3">
-              {Object.entries(statusBreakdown).map(([status, count]) => {
-                const pct = Math.round((count / Math.max(kpis.totalReservations, 1)) * 100);
-                return (
-                  <div key={status}>
-                    <div className="mb-1 flex items-center justify-between">
-                      <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                        {status}
+        <div className="space-y-4">
+          <div className="rounded-xl border border-border bg-card p-6">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                  Moderation
+                </p>
+                <h2 className="mt-0.5 font-display text-xl font-semibold text-foreground">Needs attention</h2>
+              </div>
+              <Link
+                href="/admin/moderation"
+                className="text-[10px] font-semibold uppercase tracking-widest text-primary hover:underline"
+              >
+                Open drawer
+              </Link>
+            </div>
+            {flagged.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No flagged looks right now.</p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {flagged.map((item) => {
+                  const when = relativeTime(item.updated_at || item.created_at);
+                  return (
+                    <li key={item.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-[10px] font-bold uppercase text-muted-foreground">
+                        {houseInitials(item.name)}
                       </span>
-                      <span className="text-xs font-semibold text-foreground">{pct}%</span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                      <div
-                        className="h-full rounded-full bg-primary transition-all duration-500"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[11px] text-muted-foreground">
+                          {item.vendor?.business_name || item.vendor?.name || "House"}
+                        </p>
+                        <p className="truncate text-sm font-semibold text-foreground">{item.name}</p>
+                        <p className="truncate text-[11px] text-muted-foreground">
+                          Flagged listing{when ? ` · ${when}` : ""}
+                        </p>
+                      </div>
+                      <ExclamationTriangleIcon className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-border bg-card p-6">
+            <p className="font-display text-xl font-semibold text-foreground">Reservations this week</p>
+            <div className="mt-4">
+              <MiniBarChart data={series.reservationsLast7Days} label="Last 7 days" />
             </div>
-          )}
+          </div>
         </div>
-      </div>
-
-      <div className="rounded-xl border border-border bg-card">
-        <div className="border-b border-border px-6 py-4">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Recent activity
-          </p>
-          <p className="mt-0.5 font-display text-xl font-semibold text-foreground">Latest transactions</p>
-        </div>
-        <div className="divide-y divide-border">
-          {recentActivity.length === 0 && (
-            <p className="px-6 py-10 text-center text-sm text-muted-foreground">No activity yet.</p>
-          )}
-          {recentActivity.map((item) => (
-            <div key={item.id} className="flex items-center justify-between gap-4 px-6 py-4">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-foreground">{item.label}</p>
-                <p className="text-[11px] text-muted-foreground">{item.sub}</p>
-              </div>
-              <div className="flex shrink-0 items-center gap-4">
-                <span className="font-display text-sm font-semibold text-foreground">
-                  {currency(item.amount)}
-                </span>
-                <StatusChip status={item.status} />
-                <span className="hidden text-[10px] text-muted-foreground sm:block">{fmt(item.date)}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="space-y-4">
-        {queues.pendingVendors > 0 && (
-          <AdminQueueBanner
-            count={queues.pendingVendors}
-            title={`${queues.pendingVendors} vendor application${queues.pendingVendors !== 1 ? "s" : ""} need review`}
-            href="/admin/vendors"
-            ctaLabel={`Review ${queues.pendingVendors} vendor${queues.pendingVendors !== 1 ? "s" : ""}`}
-          />
-        )}
-
-        {(queues.flaggedCostumes > 0 || (queues.openReports || 0) > 0) && (
-          <AdminQueueBanner
-            count={queues.flaggedCostumes + (queues.openReports || 0)}
-            title={`${queues.flaggedCostumes} flagged · ${queues.openReports || 0} open report${(queues.openReports || 0) !== 1 ? "s" : ""}`}
-            description="Review moderation queues for listings and content reports."
-            href="/admin/moderation"
-            ctaLabel="Open moderation"
-          >
-            <span className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-400/40 px-4 text-[10px] font-semibold uppercase tracking-widest text-amber-700 dark:text-amber-400">
-              <ExclamationTriangleIcon className="size-3" />
-              {queues.flaggedCostumes + (queues.openReports || 0)} items
-            </span>
-          </AdminQueueBanner>
-        )}
-
-        {(queues.openDisputes || 0) > 0 && (
-          <AdminQueueBanner
-            count={queues.openDisputes}
-            title={`${queues.openDisputes} open dispute${queues.openDisputes !== 1 ? "s" : ""}`}
-            description="Support cases awaiting review or resolution."
-            href="/admin/disputes"
-            ctaLabel="Open disputes"
-          />
-        )}
-
-        {(queues.pendingPayouts || 0) > 0 && (
-          <AdminQueueBanner
-            count={queues.pendingPayouts}
-            title={`${queues.pendingPayouts} pending payout${queues.pendingPayouts !== 1 ? "s" : ""}`}
-            description="Mark settlements paid or failed after manual transfer."
-            href="/admin/payouts"
-            ctaLabel="Open payouts"
-          />
-        )}
       </div>
     </div>
   );

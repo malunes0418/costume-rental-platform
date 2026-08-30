@@ -26,21 +26,23 @@ export function AdminQueueBanner({
   return (
     <div
       className={cn(
-        "rounded-xl border border-amber-400/30 bg-amber-50/50 p-6 dark:bg-amber-900/10",
+        "flex flex-col gap-4 rounded-xl border border-amber-400/30 bg-amber-50/50 p-6 sm:flex-row sm:items-center sm:justify-between dark:bg-amber-900/10",
         className
       )}
     >
-      <p className="text-[10px] font-semibold uppercase tracking-widest text-amber-700 dark:text-amber-400">
-        Action required
-      </p>
-      <p className="mt-1 font-display text-xl font-semibold text-foreground">{title}</p>
-      {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
+      <div className="min-w-0">
+        <p className="text-[10px] font-semibold uppercase tracking-widest text-amber-700 dark:text-amber-400">
+          Action required
+        </p>
+        <p className="mt-1 font-display text-xl font-semibold text-foreground">{title}</p>
+        {description ? <p className="mt-1 text-sm text-muted-foreground">{description}</p> : null}
+      </div>
       {(href && ctaLabel) || children ? (
-        <div className="mt-4 flex flex-wrap gap-3">
+        <div className="flex shrink-0 flex-wrap gap-3">
           {href && ctaLabel ? (
             <Link
               href={href}
-              className="inline-flex h-9 items-center rounded-xl border border-foreground bg-primary px-5 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground transition-colors hover:bg-primary/90"
+              className="inline-flex h-9 items-center rounded-xl bg-primary px-5 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground transition-colors hover:bg-primary/90"
             >
               {ctaLabel}
             </Link>
