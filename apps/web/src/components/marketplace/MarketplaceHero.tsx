@@ -34,8 +34,9 @@ interface MarketplaceHeroProps {
 }
 
 export function MarketplaceHero({ variant, total, filteredCount, query, category }: MarketplaceHeroProps) {
-  const displayTotal = filteredCount ?? total;
   const hasFilters = Boolean(query || category);
+  const matchingCount = filteredCount ?? total;
+  const showMatching = hasFilters && matchingCount !== total;
   const browseTitle = query
     ? `Results for “${query}”`
     : category
@@ -61,8 +62,8 @@ export function MarketplaceHero({ variant, total, filteredCount, query, category
           {total > 0 && (
             <div className="animate-fade-up-delay-3 flex flex-wrap gap-3" role="list" aria-label="Catalog summary">
               <StatChip label="Available" value={total} tone="coral" />
-              {hasFilters && displayTotal !== total ? (
-                <StatChip label="Matching" value={displayTotal} tone="gold" />
+              {showMatching ? (
+                <StatChip label="Matching" value={matchingCount} tone="gold" />
               ) : null}
             </div>
           )}
@@ -97,11 +98,11 @@ export function MarketplaceHero({ variant, total, filteredCount, query, category
           {total > 0 && (
             <div className="animate-fade-up-delay-3 flex flex-wrap gap-3" role="list" aria-label="Browse summary">
               <StatChip
-                label={hasFilters && displayTotal !== total ? "Matching" : "Available"}
-                value={displayTotal}
+                label={showMatching ? "Matching" : "Available"}
+                value={showMatching ? matchingCount : total}
                 tone="coral"
               />
-              {hasFilters && displayTotal !== total ? (
+              {showMatching ? (
                 <StatChip label="In catalog" value={total} tone="default" />
               ) : null}
             </div>

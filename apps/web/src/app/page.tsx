@@ -221,7 +221,6 @@ function MarketplacePageInner() {
       <MarketplaceHero
         variant="browse"
         total={total}
-        filteredCount={filteredItems.length}
         query={q}
         category={category}
       />
