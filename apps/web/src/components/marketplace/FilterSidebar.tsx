@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckIcon } from "@radix-ui/react-icons";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,14 @@ export type MarketplaceFacets = {
   themes: string[];
 };
 
+export type FilterSectionId = "size" | "gender" | "theme" | "price";
+
+/** Desktop sidebar: Size → Gender → Theme → Price (category lives in the top nav). */
+export const DESKTOP_FILTER_SECTIONS: FilterSectionId[] = ["size", "gender", "theme", "price"];
+
+/** Mobile sheet: Size and Price range first. */
+export const MOBILE_FILTER_SECTIONS: FilterSectionId[] = ["size", "price", "gender", "theme"];
+
 interface FilterFieldsProps {
   filters: MarketplaceFilters;
   facets: MarketplaceFacets;
@@ -28,6 +37,7 @@ interface FilterFieldsProps {
   loading?: boolean;
   idPrefix?: string;
   className?: string;
+  sectionOrder?: FilterSectionId[];
 }
 
 function FilterSection({ title, children }: { title: string; children: React.ReactNode }) {
@@ -96,113 +106,119 @@ export function MarketplaceFilterFields({
   loading = false,
   idPrefix = "filter",
   className,
+  sectionOrder = DESKTOP_FILTER_SECTIONS,
 }: FilterFieldsProps) {
   const priceMin = filters.priceMin ?? priceBounds.min;
   const priceMax = filters.priceMax ?? priceBounds.max;
 
+  function renderSection(id: FilterSectionId) {
+    switch (id) {
+      case "size":
+        if (loading) return <FacetSectionSkeleton key="size" title="Size" rows={3} />;
+        if (facets.sizes.length === 0) return null;
+        return (
+          <FilterSection key="size" title="Size">
+            <div className="space-y-0.5">
+              {facets.sizes.map((size) => (
+                <CheckboxOption
+                  key={size}
+                  id={`${idPrefix}-size-${size}`}
+                  label={size}
+                  checked={filters.size === size}
+                  onChange={(checked) => onChange({ size: checked ? size : undefined })}
+                />
+              ))}
+            </div>
+          </FilterSection>
+        );
+      case "gender":
+        if (loading) return <FacetSectionSkeleton key="gender" title="Gender" rows={3} />;
+        if (facets.genders.length === 0) return null;
+        return (
+          <FilterSection key="gender" title="Gender">
+            <div className="space-y-0.5">
+              {facets.genders.map((gender) => (
+                <CheckboxOption
+                  key={gender}
+                  id={`${idPrefix}-gender-${gender}`}
+                  label={gender}
+                  checked={filters.gender === gender}
+                  onChange={(checked) => onChange({ gender: checked ? gender : undefined })}
+                />
+              ))}
+            </div>
+          </FilterSection>
+        );
+      case "theme":
+        if (loading) return <FacetSectionSkeleton key="theme" title="Theme" rows={5} />;
+        if (facets.themes.length === 0) return null;
+        return (
+          <FilterSection key="theme" title="Theme">
+            <div className="max-h-40 space-y-0.5 overflow-y-auto pr-1">
+              {facets.themes.map((theme) => (
+                <CheckboxOption
+                  key={theme}
+                  id={`${idPrefix}-theme-${theme}`}
+                  label={theme}
+                  checked={filters.theme === theme}
+                  onChange={(checked) => onChange({ theme: checked ? theme : undefined })}
+                />
+              ))}
+            </div>
+          </FilterSection>
+        );
+      case "price":
+        return (
+          <FilterSection key="price" title="Price range">
+            <div className="flex items-center gap-2">
+              <Input
+                type="number"
+                min={priceBounds.min}
+                max={priceMax}
+                value={priceMin}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  if (!Number.isFinite(val)) return;
+                  onChange({ priceMin: Math.min(Math.max(val, priceBounds.min), priceMax) });
+                }}
+                className="h-9 rounded-lg text-sm"
+                aria-label="Minimum price"
+              />
+              <span className="text-muted-foreground">–</span>
+              <Input
+                type="number"
+                min={priceMin}
+                max={priceBounds.max}
+                value={priceMax}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  if (!Number.isFinite(val)) return;
+                  onChange({ priceMax: Math.max(Math.min(val, priceBounds.max), priceMin) });
+                }}
+                className="h-9 rounded-lg text-sm"
+                aria-label="Maximum price"
+              />
+            </div>
+            <div className="mt-4 px-1">
+              <RangeSlider
+                min={priceBounds.min}
+                max={priceBounds.max}
+                valueMin={priceMin}
+                valueMax={priceMax}
+                onChange={(lo, hi) => onChange({ priceMin: lo, priceMax: hi })}
+              />
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              ₱{priceMin.toLocaleString()} – ₱{priceMax.toLocaleString()}
+            </p>
+          </FilterSection>
+        );
+    }
+  }
+
   return (
     <div className={cn("space-y-5", className)}>
-      {loading ? (
-        <>
-          <FacetSectionSkeleton title="Size" rows={3} />
-          <FacetSectionSkeleton title="Gender" rows={3} />
-          <FacetSectionSkeleton title="Theme" rows={5} />
-        </>
-      ) : (
-        <>
-          {facets.sizes.length > 0 && (
-            <FilterSection title="Size">
-              <div className="space-y-0.5">
-                {facets.sizes.map((size) => (
-                  <CheckboxOption
-                    key={size}
-                    id={`${idPrefix}-size-${size}`}
-                    label={size}
-                    checked={filters.size === size}
-                    onChange={(checked) => onChange({ size: checked ? size : undefined })}
-                  />
-                ))}
-              </div>
-            </FilterSection>
-          )}
-
-          {facets.genders.length > 0 && (
-            <FilterSection title="Gender">
-              <div className="space-y-0.5">
-                {facets.genders.map((gender) => (
-                  <CheckboxOption
-                    key={gender}
-                    id={`${idPrefix}-gender-${gender}`}
-                    label={gender}
-                    checked={filters.gender === gender}
-                    onChange={(checked) => onChange({ gender: checked ? gender : undefined })}
-                  />
-                ))}
-              </div>
-            </FilterSection>
-          )}
-
-          {facets.themes.length > 0 && (
-            <FilterSection title="Theme">
-              <div className="max-h-40 space-y-0.5 overflow-y-auto pr-1">
-                {facets.themes.map((theme) => (
-                  <CheckboxOption
-                    key={theme}
-                    id={`${idPrefix}-theme-${theme}`}
-                    label={theme}
-                    checked={filters.theme === theme}
-                    onChange={(checked) => onChange({ theme: checked ? theme : undefined })}
-                  />
-                ))}
-              </div>
-            </FilterSection>
-          )}
-        </>
-      )}
-
-      <FilterSection title="Price range">
-        <div className="flex items-center gap-2">
-          <Input
-            type="number"
-            min={priceBounds.min}
-            max={priceMax}
-            value={priceMin}
-            onChange={(e) => {
-              const val = Number(e.target.value);
-              if (!Number.isFinite(val)) return;
-              onChange({ priceMin: Math.min(Math.max(val, priceBounds.min), priceMax) });
-            }}
-            className="h-9 rounded-lg text-sm"
-            aria-label="Minimum price"
-          />
-          <span className="text-muted-foreground">–</span>
-          <Input
-            type="number"
-            min={priceMin}
-            max={priceBounds.max}
-            value={priceMax}
-            onChange={(e) => {
-              const val = Number(e.target.value);
-              if (!Number.isFinite(val)) return;
-              onChange({ priceMax: Math.max(Math.min(val, priceBounds.max), priceMin) });
-            }}
-            className="h-9 rounded-lg text-sm"
-            aria-label="Maximum price"
-          />
-        </div>
-        <div className="mt-4 px-1">
-          <RangeSlider
-            min={priceBounds.min}
-            max={priceBounds.max}
-            valueMin={priceMin}
-            valueMax={priceMax}
-            onChange={(lo, hi) => onChange({ priceMin: lo, priceMax: hi })}
-          />
-        </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          ₱{priceMin.toLocaleString()} – ₱{priceMax.toLocaleString()}
-        </p>
-      </FilterSection>
+      {sectionOrder.map((id) => renderSection(id))}
     </div>
   );
 }
@@ -224,6 +240,8 @@ export function FilterSidebar({
   loading = false,
   className,
 }: FilterSidebarProps) {
+  const hasApplied = countActiveFacets(filters, priceBounds) > 0 || Boolean(filters.category);
+
   return (
     <aside
       className={cn(
@@ -234,6 +252,12 @@ export function FilterSidebar({
     >
       <div className="mb-5 flex items-center justify-between gap-2">
         <h2 className="font-display text-lg font-semibold text-foreground">Filters</h2>
+        {hasApplied ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-brand-coral-soft px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest text-primary">
+            <CheckIcon className="size-3" aria-hidden="true" />
+            Applied
+          </span>
+        ) : null}
       </div>
 
       <MarketplaceFilterFields
@@ -243,6 +267,7 @@ export function FilterSidebar({
         onChange={onChange}
         loading={loading}
         idPrefix="sidebar-filter"
+        sectionOrder={DESKTOP_FILTER_SECTIONS}
       />
     </aside>
   );

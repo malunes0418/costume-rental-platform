@@ -171,13 +171,6 @@ function MarketplacePageInner() {
   const canPrev = page > 1;
   const canNext = page * PAGE_SIZE < total;
 
-  const hasActiveBrowse =
-    Boolean(q || category || size || gender || theme || sort) ||
-    view !== "grid" ||
-    page !== 1 ||
-    priceMin !== undefined ||
-    priceMax !== undefined;
-
   function handleFilterChange(next: Partial<MarketplaceFilters>) {
     const updates: Record<string, string | null> = {};
     const keys = ["category", "size", "gender", "theme"] as const;
@@ -225,15 +218,13 @@ function MarketplacePageInner() {
 
   return (
     <div className="marketplace-shell flex flex-1 flex-col">
-      {hasActiveBrowse ? (
-        <MarketplaceHero
-          variant="browse"
-          total={total}
-          filteredCount={filteredItems.length}
-          query={q}
-          category={category}
-        />
-      ) : null}
+      <MarketplaceHero
+        variant="browse"
+        total={total}
+        filteredCount={filteredItems.length}
+        query={q}
+        category={category}
+      />
 
       <div
         id="marketplace"

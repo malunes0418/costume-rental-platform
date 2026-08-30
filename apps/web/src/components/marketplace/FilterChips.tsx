@@ -30,7 +30,7 @@ function buildChips(
     chips.push({ key: "category", label: categoryLabel(filters.category) });
   }
   if (filters.size) {
-    chips.push({ key: "size", label: filters.size });
+    chips.push({ key: "size", label: `Size ${filters.size}` });
   }
   if (filters.gender) {
     chips.push({ key: "gender", label: filters.gender });

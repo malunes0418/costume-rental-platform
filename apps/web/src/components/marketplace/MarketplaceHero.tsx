@@ -74,19 +74,24 @@ export function MarketplaceHero({ variant, total, filteredCount, query, category
   return (
     <header className="relative overflow-hidden border-b border-border bg-card">
       <div className="pointer-events-none absolute inset-0 marketplace-hero-glow" aria-hidden="true" />
-      <div className="marketplace-content relative py-8 sm:py-10">
+      <div className="marketplace-content relative py-6 sm:py-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl space-y-2">
             <p className="animate-fade-up text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              {hasFilters ? "Filtered browse" : "Costume catalog"}
+              {hasFilters ? "Filtered browse" : "THE CATALOG · FRONT OF HOUSE"}
             </p>
-            <h1 className="animate-fade-up-delay-1 font-display text-3xl font-semibold tracking-tight text-foreground md:text-4xl lg:text-5xl">
+            <h1
+              className={cn(
+                "animate-fade-up-delay-1 font-display font-semibold tracking-tight text-foreground",
+                hasFilters ? "text-2xl md:text-3xl lg:text-4xl" : "text-3xl md:text-4xl lg:text-5xl"
+              )}
+            >
               {browseTitle}
             </h1>
             <p className="animate-fade-up-delay-2 max-w-lg text-sm leading-relaxed text-muted-foreground md:text-base">
               {hasFilters
                 ? "Refine with filters or sort — every listing shows real pricing from verified vendors."
-                : "Browse curated costumes for parties, shoots, and theatre."}
+                : "Filter by character, size, and budget — then snap into the look that fits the scene."}
             </p>
           </div>
           {total > 0 && (
