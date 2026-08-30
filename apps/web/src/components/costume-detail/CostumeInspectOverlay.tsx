@@ -49,7 +49,9 @@ export function CostumeInspectOverlay({
     null
   );
   const pinchRef = useRef<{ distance: number; scale: number } | null>(null);
+  const scaleRef = useRef(scale);
   const selectedThumbRef = useRef<HTMLButtonElement>(null);
+  scaleRef.current = scale;
 
   const selectedImage = images[selectedIndex] ?? null;
   const canNavigate = images.length > 1;
@@ -107,8 +109,46 @@ export function CostumeInspectOverlay({
       setScale((current) => clamp(current + -event.deltaY * 0.0025, MIN_SCALE, MAX_SCALE));
     }
 
+    function onNativeTouchStart(event: TouchEvent) {
+      if (event.touches.length !== 2) return;
+      const [a, b] = [event.touches[0], event.touches[1]];
+      pinchRef.current = {
+        distance: Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY),
+        scale: scaleRef.current
+      };
+    }
+
+    function onNativeTouchMove(event: TouchEvent) {
+      if (event.touches.length !== 2 || !pinchRef.current) return;
+      event.preventDefault();
+      const [a, b] = [event.touches[0], event.touches[1]];
+      const distance = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
+      const nextScale = clamp(
+        pinchRef.current.scale * (distance / pinchRef.current.distance),
+        MIN_SCALE,
+        MAX_SCALE
+      );
+      setScale(nextScale);
+      if (nextScale === MIN_SCALE) setOffset({ x: 0, y: 0 });
+    }
+
+    function onNativeTouchEnd() {
+      if (!pinchRef.current) return;
+      pinchRef.current = null;
+    }
+
     stageNode.addEventListener("wheel", onWheel, { passive: false });
-    return () => stageNode.removeEventListener("wheel", onWheel);
+    stageNode.addEventListener("touchstart", onNativeTouchStart, { passive: true });
+    stageNode.addEventListener("touchmove", onNativeTouchMove, { passive: false });
+    stageNode.addEventListener("touchend", onNativeTouchEnd);
+    stageNode.addEventListener("touchcancel", onNativeTouchEnd);
+    return () => {
+      stageNode.removeEventListener("wheel", onWheel);
+      stageNode.removeEventListener("touchstart", onNativeTouchStart);
+      stageNode.removeEventListener("touchmove", onNativeTouchMove);
+      stageNode.removeEventListener("touchend", onNativeTouchEnd);
+      stageNode.removeEventListener("touchcancel", onNativeTouchEnd);
+    };
   }, [open, stageNode]);
 
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
@@ -136,29 +176,6 @@ export function CostumeInspectOverlay({
     if (dragRef.current?.pointerId === event.pointerId) {
       dragRef.current = null;
     }
-  }
-
-  function onTouchStart(event: React.TouchEvent<HTMLDivElement>) {
-    if (event.touches.length !== 2) return;
-    const [a, b] = [event.touches[0], event.touches[1]];
-    pinchRef.current = {
-      distance: Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY),
-      scale
-    };
-  }
-
-  function onTouchMove(event: React.TouchEvent<HTMLDivElement>) {
-    if (event.touches.length !== 2 || !pinchRef.current) return;
-    event.preventDefault();
-    const [a, b] = [event.touches[0], event.touches[1]];
-    const distance = Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
-    const nextScale = clamp(
-      pinchRef.current.scale * (distance / pinchRef.current.distance),
-      MIN_SCALE,
-      MAX_SCALE
-    );
-    setScale(nextScale);
-    if (nextScale === MIN_SCALE) setOffset({ x: 0, y: 0 });
   }
 
   function onDoubleClick() {
@@ -206,7 +223,7 @@ export function CostumeInspectOverlay({
               <button
                 type="button"
                 onClick={() => stepLook(-1)}
-                className="absolute left-2 top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full text-[oklch(0.94_0.012_60)] transition-colors hover:bg-white/10 sm:left-4"
+                className="absolute left-2 top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full text-[oklch(0.94_0.012_60)] transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold sm:left-4"
                 aria-label="Previous look"
               >
                 <ChevronLeftIcon className="size-6" />
@@ -223,8 +240,6 @@ export function CostumeInspectOverlay({
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerCancel={onPointerUp}
-              onTouchStart={onTouchStart}
-              onTouchMove={onTouchMove}
               onDoubleClick={onDoubleClick}
             >
               <img
@@ -243,7 +258,7 @@ export function CostumeInspectOverlay({
               <button
                 type="button"
                 onClick={() => stepLook(1)}
-                className="absolute right-2 top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full text-[oklch(0.94_0.012_60)] transition-colors hover:bg-white/10 sm:right-4"
+                className="absolute right-2 top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full text-[oklch(0.94_0.012_60)] transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold sm:right-4"
                 aria-label="Next look"
               >
                 <ChevronRightIcon className="size-6" />
@@ -272,7 +287,7 @@ export function CostumeInspectOverlay({
                   onClick={() => onSelect(index)}
                   className={cn(
                     "relative shrink-0 overflow-hidden rounded-md border-2 bg-black/30 transition-opacity",
-                    "aspect-[3/4] w-14 sm:w-16",
+                    "aspect-[3/4] w-14 sm:w-16 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold",
                     index === selectedIndex
                       ? "border-primary opacity-100"
                       : "border-transparent opacity-55 hover:opacity-90"

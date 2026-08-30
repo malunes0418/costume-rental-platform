@@ -21,10 +21,11 @@ import {
   type ReservationWizardIntent
 } from "@/components/ReservationWizard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { getFulfillmentPreferences, listSavedLocations, myWishlist } from "../../../lib/account";
+import { addCostumeToCart, getFulfillmentPreferences, listSavedLocations, myWishlist } from "../../../lib/account";
 import { ApiError } from "../../../lib/api";
 import { resolveApiAsset } from "../../../lib/assets";
 import { useAuth } from "../../../lib/auth";
+import { useCart } from "../../../lib/CartContext";
 import {
   FULFILLMENT_WINDOW_LABELS,
   normalizeSavedLocationId,
@@ -126,6 +127,7 @@ export default function CostumeDetailPage() {
   const id = Number(params.id);
 
   const { user, isLoading: isAuthLoading } = useAuth();
+  const { openCart, triggerRefresh } = useCart();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -142,6 +144,7 @@ export default function CostumeDetailPage() {
 
   const [wizardOpen, setWizardOpen] = useState(false);
   const [wizardIntent, setWizardIntent] = useState<ReservationWizardIntent>("reserve");
+  const [isAddingToCart, setIsAddingToCart] = useState(false);
   const [startDate, setStartDate] = useState<Date | undefined>();
   const [endDate, setEndDate] = useState<Date | undefined>();
 
@@ -297,14 +300,14 @@ export default function CostumeDetailPage() {
   function hasRentalDates() {
     if (startDate && endDate) return true;
     toast.message("Choose rental dates", {
-      description: "Pick a start and end date before reserving or adding to cart."
+      description: "Pick a start and end date before reserving this look."
     });
     return false;
   }
 
   function openWizard(intent: ReservationWizardIntent) {
     if (isOwnCostume) return;
-    if (!hasRentalDates()) return;
+    if (intent === "reserve" && !hasRentalDates()) return;
     if (!user) {
       const next = `/costumes/${id}`;
       toast.message(intent === "reserve" ? "Reserve this look" : "Add to cart", {
@@ -320,8 +323,31 @@ export default function CostumeDetailPage() {
     setWizardOpen(true);
   }
 
-  function handleAddToCart() {
-    openWizard("cart");
+  async function handleAddToCart() {
+    if (isOwnCostume || isAddingToCart) return;
+    if (!user) {
+      const next = `/costumes/${id}`;
+      toast.message("Add to cart", {
+        description: "Log in to save costumes to your cart.",
+        action: {
+          label: "Log in",
+          onClick: () => window.location.assign(`/login?next=${encodeURIComponent(next)}`)
+        }
+      });
+      return;
+    }
+
+    setIsAddingToCart(true);
+    try {
+      const result = await addCostumeToCart(id);
+      triggerRefresh();
+      toast.success(result.alreadyInCart ? "Already in your cart." : "Added to cart.");
+      openCart();
+    } catch (nextError: unknown) {
+      toast.error(nextError instanceof Error ? nextError.message : "Failed to add to cart");
+    } finally {
+      setIsAddingToCart(false);
+    }
   }
 
   if (user?.role === "ADMIN") {
@@ -414,9 +440,9 @@ export default function CostumeDetailPage() {
       </nav>
     ),
     isOwnCostume,
-    isAddingToCart: false,
+    isAddingToCart,
     onReserve: () => openWizard("reserve"),
-    onAddToCart: handleAddToCart,
+    onAddToCart: () => void handleAddToCart(),
     formatMoney: fmtMoney
   };
 
@@ -514,9 +540,9 @@ export default function CostumeDetailPage() {
         <CostumeMobileActionBar
           priceAmount={stickyPriceAmount}
           priceLabel={stickyPriceLabel}
-          isAddingToCart={false}
+          isAddingToCart={isAddingToCart}
           onReserve={() => openWizard("reserve")}
-          onAddToCart={handleAddToCart}
+          onAddToCart={() => void handleAddToCart()}
         />
       ) : null}
 
