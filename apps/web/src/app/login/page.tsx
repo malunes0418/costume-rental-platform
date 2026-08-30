@@ -26,7 +26,7 @@ import { useAuth } from "../../lib/auth";
 const BACKSTAGE_PERKS = [
   { label: "Saved costumes", detail: "Wishlist and favorites, synced across devices" },
   { label: "Reservations", detail: "Upcoming rentals, receipts, and delivery details" },
-  { label: "Vendor tools", detail: "One login for renting and listing" },
+  { label: "Vendor tools", detail: "List looks and manage your house from the same account" },
 ] as const;
 
 const FLOATING_TAGS = [
@@ -115,37 +115,30 @@ export default function LoginPage() {
           </div>
 
           <div className="login-backstage-content">
-            <p className="costume-act-label flex items-center gap-2">
-              <Sparkle size="sm" animated={false} />
-              Act I — House lights down
-            </p>
-
-            <h2 className="mt-5 font-display text-[clamp(2.25rem,4vw,3.25rem)] font-semibold leading-[1.05] tracking-tight text-foreground">
+            <h2 className="font-display text-[clamp(2.25rem,4vw,3.25rem)] font-semibold leading-[1.05] tracking-tight text-foreground">
               Snap into
               <br />
               <span className="hero-character-word inline-block text-primary">character.</span>
             </h2>
 
-            <p className="mt-5 max-w-[22rem] text-base leading-relaxed text-muted-foreground">
-              Your backstage pass to reservations, saved looks, and everything you have booked.
-            </p>
+            <div className="mt-10 flex items-center gap-3" aria-hidden="true">
+              <div className="h-px flex-1 bg-accent/50" />
+              <Sparkle size="sm" className="text-accent" animated={false} />
+              <div className="h-px flex-1 bg-accent/50" />
+            </div>
 
-            <ul className="mt-10 space-y-5">
+            <ul className="mt-6 flex flex-wrap gap-x-8 gap-y-5">
               {BACKSTAGE_PERKS.map((perk, i) => (
                 <li
                   key={perk.label}
-                  className={cn("login-perk", i > 0 && "animate-fade-up")}
+                  className={cn("login-perk flex-col items-center text-center", i > 0 && "animate-fade-up")}
                   style={i > 0 ? { animationDelay: `${i * 80}ms` } : undefined}
                 >
                   <span className="login-perk-icon" aria-hidden="true">
                     <Sparkle size="sm" animated={false} />
                   </span>
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">{perk.label}</p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                      {perk.detail}
-                    </p>
-                  </div>
+                  <p className="mt-2 text-sm font-semibold text-primary">{perk.label}</p>
+                  <span className="sr-only">{perk.detail}</span>
                 </li>
               ))}
             </ul>
@@ -159,16 +152,6 @@ export default function LoginPage() {
 
         <main className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8 lg:py-14">
           <div className="w-full max-w-[26rem]">
-            <div className="mb-8 text-center lg:hidden">
-              <p className="costume-act-label flex items-center justify-center gap-2">
-                <Sparkle size="sm" animated={false} />
-                Backstage entrance
-              </p>
-              <p className="mt-3 font-display text-2xl font-semibold text-foreground">
-                Welcome back
-              </p>
-            </div>
-
             <div className="login-ticket-panel animate-fade-up">
               <div
                 className="costume-ticket-notch costume-ticket-notch--left hidden sm:block"
@@ -179,19 +162,16 @@ export default function LoginPage() {
                 aria-hidden="true"
               />
 
-              <div className="hidden space-y-2 lg:block">
-                <p className="costume-act-label">Sign in</p>
+              <div className="space-y-2 text-center lg:text-left">
+                <BrandLogo size="sm" className="mx-auto lg:mx-0" />
+                <p className="costume-act-label mt-5">BACKSTAGE</p>
                 <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
-                  Welcome back
+                  Log in
                 </h1>
                 <p className="text-sm text-muted-foreground">
-                  Log in to pick up where you left off.
+                  One account for renting and listing.
                 </p>
               </div>
-
-              <p className="text-center text-sm text-muted-foreground lg:hidden">
-                Log in to your account to continue.
-              </p>
 
               {oauthError ? (
                 <Alert variant="destructive" className="mt-6 border-destructive/40">
@@ -201,22 +181,7 @@ export default function LoginPage() {
                 </Alert>
               ) : null}
 
-              <GoogleAuthLink
-                id="google-login-btn"
-                intent="login"
-                label="Continue with Google"
-                className={cn("login-google-btn", oauthError ? "mt-4" : "mt-6 lg:mt-8")}
-              />
-
-              <div className="relative my-7 flex items-center gap-4">
-                <div className="h-px flex-1 bg-border" />
-                <span className="text-[0.625rem] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-                  or email
-                </span>
-                <div className="h-px flex-1 bg-border" />
-              </div>
-
-              <form onSubmit={onSubmit} className="flex flex-col gap-5">
+              <form onSubmit={onSubmit} className={cn("flex flex-col gap-5", oauthError ? "mt-4" : "mt-6 lg:mt-8")}>
                 <div className="space-y-2">
                   <Label
                     htmlFor="login-email"
@@ -274,16 +239,30 @@ export default function LoginPage() {
                   {isSubmitting ? (
                     <>
                       <Loader className="size-3.5 animate-spin" />
-                      Logging in...
+                      Entering...
                     </>
                   ) : (
-                    "Log in"
+                    "Enter the house"
                   )}
                 </Button>
               </form>
 
+              <div className="relative my-7 flex items-center gap-4">
+                <div className="h-px flex-1 bg-border" />
+                <span className="text-[0.625rem] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+                  or
+                </span>
+                <div className="h-px flex-1 bg-border" />
+              </div>
+
+              <GoogleAuthLink
+                id="google-login-btn"
+                intent="login"
+                label="Continue with Google"
+                className="login-google-btn"
+              />
+
               <p className="mt-7 text-center text-xs text-muted-foreground">
-                New here?{" "}
                 <Link
                   href="/register"
                   className="font-semibold text-primary underline underline-offset-4 transition-opacity hover:opacity-70"
