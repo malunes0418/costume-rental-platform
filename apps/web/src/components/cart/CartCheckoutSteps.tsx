@@ -3,9 +3,9 @@
 import { cn } from "@/lib/utils";
 
 const STEPS = [
-  { id: "CART", act: "Act I", label: "Curation" },
-  { id: "UPLOAD", act: "Act II", label: "Payment" },
-  { id: "SUCCESS", act: "Act III", label: "Confirmed" },
+  { id: "CART", label: "Dates" },
+  { id: "UPLOAD", label: "Delivery" },
+  { id: "SUCCESS", label: "Pay house" },
 ] as const;
 
 type CartStep = (typeof STEPS)[number]["id"];
@@ -24,31 +24,26 @@ export function CartCheckoutSteps({ step }: CartCheckoutStepsProps) {
         const isComplete = index < currentIndex;
 
         return (
-          <li key={entry.id} className="flex min-w-0 flex-1 items-center gap-2">
+          <li key={entry.id} className="flex min-w-0 flex-1 items-center gap-2" aria-current={isCurrent ? "step" : undefined}>
             <span
               className={cn(
-                "flex size-6 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold",
+                "flex size-6 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold tabular-nums",
                 isCurrent && "border-primary bg-primary text-primary-foreground shadow-coral",
                 !isCurrent && isComplete && "border-primary/40 bg-brand-coral-soft text-primary",
                 !isCurrent && !isComplete && "border-border bg-muted text-muted-foreground"
               )}
               aria-hidden="true"
             >
-              {index + 1}
+              {String(index + 1).padStart(2, "0")}
             </span>
-            <div className="min-w-0 hidden sm:block">
-              <p
-                className={cn(
-                  "truncate text-[8px] font-semibold uppercase tracking-[0.2em]",
-                  isCurrent ? "text-primary" : "text-muted-foreground"
-                )}
-              >
-                {entry.act}
-              </p>
-              <p className={cn("truncate text-[11px] font-medium", isCurrent ? "text-foreground" : "text-muted-foreground")}>
-                {entry.label}
-              </p>
-            </div>
+            <p
+              className={cn(
+                "hidden min-w-0 truncate text-[11px] font-medium sm:block",
+                isCurrent ? "text-foreground" : "text-muted-foreground"
+              )}
+            >
+              {entry.label}
+            </p>
             {index < STEPS.length - 1 ? (
               <span
                 className={cn("mx-1 hidden h-px flex-1 sm:block", isComplete ? "bg-primary/40" : "bg-border")}

@@ -4,10 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import {
-  CalendarIcon as CalendarDays,
-  IdCardIcon as CreditCard
-} from "@radix-ui/react-icons";
+import { CalendarIcon as CalendarDays } from "@radix-ui/react-icons";
 
 import { ActiveReservationCard } from "@/components/reservations/ActiveReservationCard";
 import { CartWorkflowActs } from "@/components/reservations/CartWorkflowActs";
@@ -42,7 +39,7 @@ import {
   type ReservationWithItems
 } from "../../lib/account";
 import { groupCartReservationsByVendor, getCartDraftStatusMeta, getCartWorkflowStep, isCartReservationReadyToPay, isCartReservationSelectable } from "../../lib/cart";
-import type { ReservationAdjustment, SavedLocation } from "@/lib/fulfillment";
+import { FULFILLMENT_METHOD_LABELS, type ReservationAdjustment, type SavedLocation } from "@/lib/fulfillment";
 import { countRentalDaysInclusive } from "../../lib/pricing";
 import { paginateSlice, resolvePageSize } from "../../lib/paginate";
 import {
@@ -76,6 +73,55 @@ function writeLayoutHint(variant: ReservationsSkeletonVariant) {
   } catch {
     // Ignore storage failures (private mode, quota, etc.).
   }
+}
+
+function peso(amount: number) {
+  return `₱${amount.toLocaleString()}`;
+}
+
+function looksReadyCopy(count: number) {
+  return count === 1 ? "1 look ready" : `${count} looks ready`;
+}
+
+function lookNeedsDatesCopy(count: number) {
+  return count === 1 ? "1 look needs dates" : `${count} looks need dates`;
+}
+
+function cartVendorIsVerified(items: ReservationWithItems[]) {
+  const owner = items[0]?.items?.[0]?.Costume?.owner as { vendor_status?: string | null } | undefined;
+  return owner?.vendor_status === "APPROVED";
+}
+
+function cartItemDeliveryLine(reservation: ReservationWithItems) {
+  const fulfillment = reservation.fulfillment;
+  if (!fulfillment) return null;
+  const method =
+    fulfillment.delivery_provider === "LALAMOVE"
+      ? "Lalamove"
+      : FULFILLMENT_METHOD_LABELS[fulfillment.outbound_method];
+  const city = fulfillment.outbound_location_snapshot?.city;
+  return city ? `${method}, ${city}` : method;
+}
+
+function housePayTotals(reservations: ReservationWithItems[]) {
+  let costumeSubtotal = 0;
+  let delivery = 0;
+  let total = 0;
+  let hasDeliveryPayload = false;
+
+  for (const reservation of reservations) {
+    const fees = reservation.fulfillment
+      ? Number(reservation.fulfillment.outbound_fee || 0) + Number(reservation.fulfillment.return_fee || 0)
+      : 0;
+    if (reservation.fulfillment) hasDeliveryPayload = true;
+    delivery += fees;
+    total += Number(reservation.total_price || 0);
+    const itemSubtotal =
+      reservation.items?.reduce((sum, item) => sum + Number(item.subtotal || 0), 0) ?? 0;
+    costumeSubtotal += itemSubtotal > 0 ? itemSubtotal : Math.max(0, Number(reservation.total_price || 0) - fees);
+  }
+
+  return { costumeSubtotal, delivery, total, hasDeliveryPayload };
 }
 
 export default function ReservationsPage() {
@@ -133,6 +179,20 @@ export default function ReservationsPage() {
   );
 
   const cartWorkflowStep = useMemo(() => getCartWorkflowStep(reservations), [reservations]);
+
+  const payByHouseTarget = useMemo(() => {
+    if (cartVendorGroups.length === 0) return null;
+
+    for (const [vendorId, group] of cartVendorGroups) {
+      const selectedItems = group.items.filter((reservation) => selectedCartIds.has(reservation.id));
+      if (selectedItems.length > 0) {
+        return { vendorId, group, selectedItems, totals: housePayTotals(selectedItems) };
+      }
+    }
+
+    const [vendorId, group] = cartVendorGroups[0];
+    return { vendorId, group, selectedItems: [] as ReservationWithItems[], totals: housePayTotals([]) };
+  }, [cartVendorGroups, selectedCartIds]);
 
   useEffect(() => {
     const selectableIds = reservations
@@ -441,48 +501,49 @@ export default function ReservationsPage() {
     <div className="min-h-screen reservations-shell">
       <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-10">
         <ReservationsHero
+          compact={cartVendorGroups.length > 0}
           savedCount={totalCartItems}
           activeCount={activeReservations.length}
           pendingPaymentCount={pendingPaymentReservations.length}
           readyToPayCount={readyToPayCartCount}
         />
 
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
-          <div className="flex flex-col gap-12 lg:col-span-7 xl:col-span-8">
-          {cartVendorGroups.length > 0 ? (
-            <section className="space-y-6 animate-fade-up">
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">Saved cart</p>
-                  <h2 className="section-heading">Finish your bookings</h2>
-                  <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                    Costumes saved from the marketplace live here until payment. Choose dates for each look, set delivery
-                    once per vendor, then pay in your cart.
-                  </p>
-                </div>
-
-                <div className="workflow-bar">
-                  <CartWorkflowActs currentStep={cartWorkflowStep} />
-                </div>
+        {cartVendorGroups.length > 0 ? (
+          <section className="mb-12 space-y-6 animate-fade-up">
+            <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+              <div className="space-y-2">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">Saved cart</p>
+                <h2 className="font-display text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
+                  Pay by house
+                </h2>
+                <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                  Configure dates and delivery per vendor, then pay once per house.
+                </p>
               </div>
 
-              <CollectionToolbar
-                noun="saved costume"
-                total={totalCartItems}
-                pageSize={cartPageSize}
-                view={cartView}
-                showViewToggle
-                onPageSizeChange={handleCartPageSizeChange}
-                onViewChange={setCartView}
-              />
+              <div className="workflow-bar w-full lg:max-w-md">
+                <CartWorkflowActs currentStep={cartWorkflowStep} />
+              </div>
+            </div>
 
-              <div className="flex flex-col gap-5">
+            <CollectionToolbar
+              noun="saved costume"
+              total={totalCartItems}
+              pageSize={cartPageSize}
+              view={cartView}
+              showViewToggle
+              onPageSizeChange={handleCartPageSizeChange}
+              onViewChange={setCartView}
+            />
+
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
+              <div className="flex flex-col gap-5 lg:col-span-8">
                 {cartVendorGroups.map(([vendorId, group]) => {
                   const vendorPage = cartVendorPages[vendorId] ?? 0;
                   const paginatedGroup = paginateSlice(group.items, vendorPage, resolvedCartPageSize);
                   const groupReadyToPay = group.items.every((reservation) => isCartReservationReadyToPay(reservation));
                   const groupHasDrafts = group.items.some((reservation) => isCartReservationDraft(reservation));
-                  const groupReadyCount = group.items.filter((reservation) => isCartReservationReadyToPay(reservation)).length;
+                  const draftCount = group.items.filter((reservation) => isCartReservationDraft(reservation)).length;
                   const selectableIds = group.items
                     .filter((reservation) => isCartReservationSelectable(reservation))
                     .map((reservation) => reservation.id);
@@ -495,27 +556,32 @@ export default function ReservationsPage() {
                     : someSelectableSelected
                       ? "indeterminate"
                       : false;
+                  const houseVerified = cartVendorIsVerified(group.items);
 
                   return (
                     <div key={vendorId} className="panel-card shadow-coral-hover overflow-hidden p-5 sm:p-6">
                       <div className="mb-5 flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-start sm:justify-between">
                         <div className="space-y-1">
-                          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-primary">
-                            Vendor · {group.vendorName}
-                          </p>
-                          <p className="font-display text-xl font-semibold text-foreground">
-                            {group.items.length} costume{group.items.length !== 1 ? "s" : ""} saved
-                            {selectedInGroup.length > 0 && selectedInGroup.length < group.items.length
-                              ? ` · ${selectedInGroup.length} selected for checkout`
-                              : ""}
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                            {groupReadyToPay
-                              ? "Every costume is configured. Select which ones to pay for, then open the cart."
-                              : groupReadyCount > 0
-                                ? `${groupReadyCount} ready for checkout · finish the rest before paying together.`
-                                : "Add rental dates and delivery before checkout unlocks."}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-display text-xl font-semibold text-foreground">{group.vendorName}</p>
+                            {houseVerified ? (
+                              <span className="inline-flex items-center rounded-full border border-accent/30 bg-brand-gold-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-brand-ink">
+                                Verified
+                              </span>
+                            ) : null}
+                            {groupReadyToPay ? (
+                              <span className="text-sm text-muted-foreground">{looksReadyCopy(group.items.length)}</span>
+                            ) : groupHasDrafts ? (
+                              <span className="rounded-full border border-amber-400/40 bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                                {lookNeedsDatesCopy(draftCount)}
+                              </span>
+                            ) : null}
+                          </div>
+                          {selectedInGroup.length > 0 && selectedInGroup.length < group.items.length ? (
+                            <p className="text-sm text-muted-foreground">
+                              {selectedInGroup.length} selected for checkout
+                            </p>
+                          ) : null}
                           {selectableIds.length > 0 ? (
                             <div className="mt-3 flex items-center gap-2">
                               <Checkbox
@@ -533,34 +599,17 @@ export default function ReservationsPage() {
                           ) : null}
                         </div>
 
-                        <div className="flex shrink-0 flex-col gap-2 sm:items-end">
-                          {groupHasDrafts ? (
-                            <Button
-                              type="button"
-                              size="lg"
-                              className={cn("h-10 px-5", actionLabelClass)}
-                              onClick={() => setVendorSetup({ vendorName: group.vendorName, reservations: group.items })}
-                            >
-                              <CalendarDays data-icon="inline-start" />
-                              Complete booking details
-                            </Button>
-                          ) : null}
-                          {groupReadyCount > 0 ? (
-                            <Button
-                              type="button"
-                              variant={groupHasDrafts ? "outline" : "default"}
-                              size="lg"
-                              className={cn("h-10 px-5", actionLabelClass)}
-                              onClick={() => openCartForVendorGroup(vendorId, group, true)}
-                              disabled={selectedInGroup.length === 0}
-                            >
-                              <CreditCard data-icon="inline-start" />
-                              {selectedInGroup.length > 0 && selectedInGroup.length < groupReadyCount
-                                ? `Pay selected (${selectedInGroup.length})`
-                                : "Pay in cart"}
-                            </Button>
-                          ) : null}
-                        </div>
+                        {groupHasDrafts ? (
+                          <Button
+                            type="button"
+                            size="lg"
+                            className={cn("h-10 shrink-0 px-5", actionLabelClass)}
+                            onClick={() => setVendorSetup({ vendorName: group.vendorName, reservations: group.items })}
+                          >
+                            <CalendarDays data-icon="inline-start" />
+                            Complete booking details
+                          </Button>
+                        ) : null}
                       </div>
 
                       <div
@@ -582,10 +631,12 @@ export default function ReservationsPage() {
                             reservation.start_date && reservation.end_date
                               ? countRentalDaysInclusive(reservation.start_date, reservation.end_date)
                               : 0;
-                          const dateLabel =
+                          const dateRange =
                             reservation.start_date && reservation.end_date
                               ? `${formatReservationDate(reservation.start_date)} to ${formatReservationDate(reservation.end_date)}`
                               : "Rental dates not chosen";
+                          const deliveryLine = cartItemDeliveryLine(reservation);
+                          const dateLabel = deliveryLine ? `${dateRange} · ${deliveryLine}` : dateRange;
                           const missingSummary =
                             draftStatus.missing.length > 0
                               ? `Still needed: ${draftStatus.missing
@@ -635,11 +686,72 @@ export default function ReservationsPage() {
                   );
                 })}
               </div>
-            </section>
-          ) : null}
 
-          {activeReservations.length > 0 || cartVendorGroups.length > 0 ? (
-            activeReservations.length > 0 ? (
+              {payByHouseTarget ? (
+                <aside className="lg:col-span-4">
+                  <div className="sticky top-24 space-y-5 rounded-xl border border-border bg-card p-6">
+                    <p className="font-display text-xl font-semibold text-foreground">
+                      {payByHouseTarget.group.vendorName}
+                    </p>
+                    <dl className="space-y-2 text-sm">
+                      <div className="flex items-baseline justify-between gap-4">
+                        <dt className="text-muted-foreground">
+                          Subtotal ({payByHouseTarget.selectedItems.length}{" "}
+                          {payByHouseTarget.selectedItems.length === 1 ? "item" : "items"})
+                        </dt>
+                        <dd className="tabular-nums text-foreground">{peso(payByHouseTarget.totals.costumeSubtotal)}</dd>
+                      </div>
+                      {payByHouseTarget.totals.hasDeliveryPayload ? (
+                        <div className="flex items-baseline justify-between gap-4">
+                          <dt className="text-muted-foreground">Delivery</dt>
+                          <dd className="tabular-nums text-foreground">{peso(payByHouseTarget.totals.delivery)}</dd>
+                        </div>
+                      ) : null}
+                      <div className="flex items-baseline justify-between gap-4 border-t border-border pt-3">
+                        <dt className="font-medium text-foreground">Total</dt>
+                        <dd className="font-display text-3xl text-primary tabular-nums">
+                          {peso(payByHouseTarget.totals.total)}
+                        </dd>
+                      </div>
+                    </dl>
+                    <div className="flex flex-col gap-2">
+                      <Button
+                        type="button"
+                        size="lg"
+                        className="h-11 w-full rounded-xl text-sm font-semibold hover-snap"
+                        disabled={payByHouseTarget.selectedItems.length === 0}
+                        onClick={() =>
+                          openCartForVendorGroup(payByHouseTarget.vendorId, payByHouseTarget.group, true)
+                        }
+                      >
+                        Pay {payByHouseTarget.group.vendorName}
+                      </Button>
+                      <Link
+                        href="/"
+                        className={cn(
+                          buttonVariants({ variant: "ghost", size: "lg" }),
+                          "h-10 w-full rounded-xl text-sm font-medium"
+                        )}
+                      >
+                        Keep shopping
+                      </Link>
+                    </div>
+                  </div>
+                </aside>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
+
+        {(activeReservations.length > 0 || cartVendorGroups.length === 0) ? (
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+          <div
+            className={cn(
+              "flex flex-col gap-12",
+              cartVendorGroups.length > 0 ? "lg:col-span-12" : "lg:col-span-7 xl:col-span-8"
+            )}
+          >
+          {activeReservations.length > 0 ? (
             <section className="space-y-6 animate-fade-up-delay-1">
               <div className="space-y-2">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">
@@ -693,8 +805,7 @@ export default function ReservationsPage() {
                 })}
               </div>
             </section>
-            ) : null
-          ) : (
+          ) : cartVendorGroups.length === 0 ? (
             <div className="panel-card flex flex-col items-center gap-6 px-8 py-20 text-center sm:px-12 animate-fade-up">
               <div className="rounded-full border border-border bg-muted/40 p-5 text-muted-foreground/25">
                 <CalendarDays className="size-10" />
@@ -713,18 +824,21 @@ export default function ReservationsPage() {
                 Browse costumes
               </Link>
             </div>
-          )}
+          ) : null}
         </div>
 
-        <div className="lg:col-span-5 xl:col-span-4 animate-fade-up-delay-2">
-          <ReservationsSidebar
-            pendingPaymentCount={pendingPaymentReservations.length}
-            readyToPayCount={readyToPayCartCount}
-            incompleteDraftCount={incompleteDraftCount}
-            onOpenCart={() => openCart()}
-          />
-        </div>
+        {cartVendorGroups.length === 0 ? (
+          <div className="lg:col-span-5 xl:col-span-4 animate-fade-up-delay-2">
+            <ReservationsSidebar
+              pendingPaymentCount={pendingPaymentReservations.length}
+              readyToPayCount={readyToPayCartCount}
+              incompleteDraftCount={incompleteDraftCount}
+              onOpenCart={() => openCart()}
+            />
+          </div>
+        ) : null}
       </div>
+        ) : null}
 
       {vendorSetup ? (
         <VendorCartSetupModal

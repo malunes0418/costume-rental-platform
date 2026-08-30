@@ -29,15 +29,22 @@ interface ReservationsHeroProps {
   activeCount: number;
   pendingPaymentCount: number;
   readyToPayCount: number;
+  /** When the saved-cart “Pay by house” header is on stage, skip this banner. */
+  compact?: boolean;
 }
 
 export function ReservationsHero({
   savedCount,
   activeCount,
   pendingPaymentCount,
-  readyToPayCount
+  readyToPayCount,
+  compact = false
 }: ReservationsHeroProps) {
   const hasUrgency = pendingPaymentCount > 0 || readyToPayCount > 0;
+
+  if (compact) {
+    return null;
+  }
 
   return (
     <header className="relative mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">

@@ -3,9 +3,9 @@
 import { cn } from "@/lib/utils";
 
 const ACTS = [
-  { step: 1, act: "Act I", label: "Dates per costume" },
-  { step: 2, act: "Act II", label: "Delivery per vendor" },
-  { step: 3, act: "Act III", label: "Pay in cart" }
+  { id: "CART", step: 1, label: "Dates" },
+  { id: "UPLOAD", step: 2, label: "Delivery" },
+  { id: "SUCCESS", step: 3, label: "Pay house" }
 ] as const;
 
 interface CartWorkflowActsProps {
@@ -15,14 +15,15 @@ interface CartWorkflowActsProps {
 export function CartWorkflowActs({ currentStep }: CartWorkflowActsProps) {
   return (
     <ol className="workflow-act-track" aria-label="Checkout workflow">
-      {ACTS.map(({ step, act, label }, index) => {
+      {ACTS.map(({ id, step, label }, index) => {
         const isCurrent = currentStep === step;
         const isComplete = currentStep > step;
         const isLast = index === ACTS.length - 1;
 
         return (
           <li
-            key={step}
+            key={id}
+            aria-current={isCurrent ? "step" : undefined}
             className={cn(
               "workflow-act-step flex flex-1 flex-col gap-2 px-4 py-4 first:pl-0 last:pr-0 sm:px-5",
               !isLast && "workflow-act-step--connected"
@@ -38,34 +39,17 @@ export function CartWorkflowActs({ currentStep }: CartWorkflowActsProps) {
                 )}
                 aria-hidden="true"
               >
-                {step}
+                {String(step).padStart(2, "0")}
               </span>
-              <div className="min-w-0">
-                <p
-                  className={cn(
-                    "text-[9px] font-semibold uppercase tracking-[0.22em]",
-                    isCurrent && "text-primary",
-                    !isCurrent && isComplete && "text-muted-foreground",
-                    !isCurrent && !isComplete && "text-muted-foreground/60"
-                  )}
-                >
-                  {act}
-                </p>
-                <p
-                  className={cn(
-                    "truncate text-xs font-medium",
-                    isCurrent && "text-foreground",
-                    !isCurrent && "text-muted-foreground"
-                  )}
-                >
-                  {label}
-                </p>
-              </div>
-              {isCurrent ? (
-                <span className="ml-auto hidden shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-widest text-primary sm:inline">
-                  Now
-                </span>
-              ) : null}
+              <p
+                className={cn(
+                  "truncate text-xs font-medium",
+                  isCurrent && "text-foreground",
+                  !isCurrent && "text-muted-foreground"
+                )}
+              >
+                {label}
+              </p>
             </div>
           </li>
         );
