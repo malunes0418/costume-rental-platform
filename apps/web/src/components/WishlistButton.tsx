@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { addWishlist, removeWishlist } from "@/lib/account";
 import { HeartIcon } from "@radix-ui/react-icons";
 import { toast } from "sonner";
+import { Sparkle } from "@/components/brand/Sparkle";
 import { cn } from "@/lib/utils";
 
 interface WishlistButtonProps {
@@ -13,6 +14,7 @@ interface WishlistButtonProps {
   initialSaved?: boolean;
   /** Size variant; defaults to "md" */
   size?: "sm" | "md";
+  variant?: "heart" | "sparkle";
   className?: string;
   onSavedChange?: (saved: boolean) => void;
 }
@@ -22,6 +24,7 @@ export function WishlistButton({
   ownerId,
   initialSaved = false,
   size = "md",
+  variant = "heart",
   className,
   onSavedChange,
 }: WishlistButtonProps) {
@@ -78,6 +81,7 @@ export function WishlistButton({
   }
 
   const isSmall = size === "sm";
+  const isSparkle = variant === "sparkle";
 
   return (
     <button
@@ -87,23 +91,41 @@ export function WishlistButton({
       onClick={toggle}
       disabled={loading}
       className={cn(
-        "flex items-center justify-center rounded-sm border backdrop-blur-sm",
+        "flex items-center justify-center border backdrop-blur-sm",
         "transition-all duration-200 disabled:cursor-wait",
-        isSmall ? "size-7" : "size-9",
-        !saved && "border-border/60 bg-background/80 text-muted-foreground hover:border-primary/30 hover:text-primary",
-        saved && "border-transparent bg-primary text-primary-foreground",
         "active:scale-90",
+        isSparkle
+          ? cn(
+              "size-10 rounded-full",
+              !saved &&
+                "border-card/80 bg-card/90 text-brand-gold hover:border-brand-gold hover:bg-card",
+              saved && "border-brand-gold bg-primary text-brand-gold"
+            )
+          : cn(
+              "rounded-sm",
+              isSmall ? "size-7" : "size-9",
+              !saved && "border-border/60 bg-background/80 text-muted-foreground hover:border-primary/30 hover:text-primary",
+              saved && "border-transparent bg-primary text-primary-foreground"
+            ),
         className
       )}
     >
-      <HeartIcon
-        className={cn(
-          "transition-transform duration-200",
-          isSmall ? "size-3" : "size-4",
-          loading && "animate-pulse",
-          saved && "scale-110"
-        )}
-      />
+      {isSparkle ? (
+        <Sparkle
+          size={isSmall ? "sm" : "md"}
+          animated={saved}
+          className={cn(loading && "animate-pulse", saved && "scale-110")}
+        />
+      ) : (
+        <HeartIcon
+          className={cn(
+            "transition-transform duration-200",
+            isSmall ? "size-3" : "size-4",
+            loading && "animate-pulse",
+            saved && "scale-110"
+          )}
+        />
+      )}
     </button>
   );
 }
