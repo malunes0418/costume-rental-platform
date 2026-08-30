@@ -11,6 +11,7 @@ import {
 import { toast } from "sonner";
 
 import { AddCostumeModal } from "@/components/AddCostumeModal";
+import { CostumeCard, CostumeCardSkeleton } from "@/components/CostumeCard";
 import { EditCostumeModal } from "@/components/EditCostumeModal";
 import { VendorFulfillmentStudio } from "@/components/VendorFulfillmentStudio";
 import { ResultsToolbar, type ViewMode } from "@/components/marketplace/ResultsToolbar";
@@ -70,8 +71,14 @@ function statusPill(status: VendorCostume["status"]) {
   );
 }
 
-function resolveFulfillmentLine(_costume: VendorCostume, _vendorSettings: VendorFulfillmentSettings | null) {
-  return "Delivery outbound · Delivery return";
+function costumeStatusMeta(status: VendorCostume["status"]): {
+  label: string;
+  tone: "live" | "draft" | "flagged" | "hidden";
+} {
+  if (status === "ACTIVE") return { label: "Live", tone: "live" };
+  if (status === "DRAFT") return { label: "Draft", tone: "draft" };
+  if (status === "FLAGGED") return { label: "Flagged", tone: "flagged" };
+  return { label: "Hidden", tone: "hidden" };
 }
 
 function ListingActions({
@@ -90,13 +97,13 @@ function ListingActions({
   onUnpublish: (costumeId: number) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-1.5">
       <button
         type="button"
         onClick={() => onEdit(costume)}
-        className="inline-flex h-9 items-center gap-2 rounded-xl border border-border px-4 text-[10px] font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-muted"
+        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-[10px] font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-muted"
       >
-        <Pencil className="size-3.5" />
+        <Pencil className="size-3" />
         Edit
       </button>
 
@@ -104,7 +111,7 @@ function ListingActions({
         <button
           type="button"
           onClick={() => onPublish(costume.id)}
-          className="hover-snap inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground shadow-coral transition-colors hover:bg-primary/90"
+          className="hover-snap inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground shadow-coral transition-colors hover:bg-primary/90"
         >
           Publish
         </button>
@@ -114,7 +121,7 @@ function ListingActions({
         <button
           type="button"
           onClick={() => onUnpublish(costume.id)}
-          className="inline-flex h-9 items-center gap-2 rounded-xl border border-border px-4 text-[10px] font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-muted"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-3 text-[10px] font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-muted"
         >
           Return to draft
         </button>
@@ -123,20 +130,19 @@ function ListingActions({
       <button
         type="button"
         onClick={() => onDelete(costume.id)}
-        className="inline-flex h-9 items-center gap-2 rounded-xl border border-destructive/30 px-4 text-[10px] font-semibold uppercase tracking-widest text-destructive transition-colors hover:bg-destructive/10"
+        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-destructive/30 px-3 text-[10px] font-semibold uppercase tracking-widest text-destructive transition-colors hover:bg-destructive/10"
       >
-        <Trash className="size-3.5" />
+        <Trash className="size-3" />
         Delete
       </button>
     </div>
   );
 }
 
-function ListingCard({
+function InventoryLook({
   costume,
   view,
   canPublish,
-  vendorSettings,
   onEdit,
   onDelete,
   onPublish,
@@ -145,195 +151,38 @@ function ListingCard({
   costume: VendorCostume;
   view: ViewMode;
   canPublish: boolean;
-  vendorSettings: VendorFulfillmentSettings | null;
   onEdit: (costume: VendorCostume) => void;
   onDelete: (costumeId: number) => void;
   onPublish: (costumeId: number) => void;
   onUnpublish: (costumeId: number) => void;
 }) {
-  const image = resolveImage(costume);
-  const pricingSummary = getCostumePricingSummary(costume);
-  const meta = [costume.category, costume.size].filter(Boolean).join(" · ") || "Curated piece";
+  const status = costumeStatusMeta(costume.status);
   const moderated = costume.status === "FLAGGED" || costume.status === "HIDDEN";
 
-  if (view === "list") {
-    return (
-      <article className="inventory-listing-card flex overflow-hidden rounded-xl border border-border bg-card">
-        <div className="relative w-28 shrink-0 overflow-hidden bg-muted/40 sm:w-36">
-          {image ? (
-            <img src={image} alt={costume.name} className="h-full w-full object-cover" />
-          ) : (
-            <div className="flex aspect-[3/4] h-full min-h-[140px] items-center justify-center text-muted-foreground/30">
-              <ImageIcon className="size-8" />
-            </div>
-          )}
-        </div>
-
-        <div className="flex min-w-0 flex-1 flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center sm:gap-6 sm:p-5">
-          <div className="min-w-0 space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              {statusPill(costume.status)}
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                Stock {costume.stock}
-              </p>
-            </div>
-            <p className="truncate font-display text-2xl font-semibold text-foreground">{costume.name}</p>
-            <p className="truncate text-xs text-muted-foreground">{meta}</p>
-            <p className="text-xs leading-6 text-muted-foreground">
-              {resolveFulfillmentLine(costume, vendorSettings)}
-            </p>
-            {moderated ? (
-              <p className="text-xs leading-6 text-amber-700 dark:text-amber-400">
-                Under moderation — refine freely; only admin can restore publishability.
-              </p>
-            ) : null}
-          </div>
-
-          <div className="flex shrink-0 flex-col items-start gap-3 sm:items-end">
-            <div className="text-left sm:text-right">
-              <p className="font-display text-2xl font-semibold text-primary">
-                ₱{pricingSummary.amount.toLocaleString()}
-              </p>
-              <p className="mt-0.5 text-[10px] uppercase tracking-widest text-muted-foreground">
-                {pricingSummary.label}
-              </p>
-            </div>
-            <ListingActions
-              costume={costume}
-              canPublish={canPublish}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              onPublish={onPublish}
-              onUnpublish={onUnpublish}
-            />
-          </div>
-        </div>
-      </article>
-    );
-  }
-
   return (
-    <article className="inventory-listing-card overflow-hidden rounded-xl border border-border bg-card">
-      <div className="relative aspect-[3/4] border-b border-border bg-muted/40">
-        {image ? (
-          <img src={image} alt={costume.name} className="h-full w-full object-cover" />
-        ) : (
-          <div className="flex h-full items-center justify-center text-muted-foreground/30">
-            <ImageIcon className="size-12" />
-          </div>
-        )}
-        <div className="absolute left-3 top-3">{statusPill(costume.status)}</div>
-      </div>
+    <div className={cn("flex flex-col gap-2.5", view === "list" && "rounded-xl border border-border bg-card p-3 sm:p-4")}>
+      <CostumeCard
+        costume={costume}
+        variant={view}
+        statusLabel={status.label}
+        statusTone={status.tone}
+      />
 
-      <div className="space-y-4 p-4 sm:p-5">
-        <div className="min-w-0 space-y-1">
-          <p className="truncate font-display text-xl font-semibold text-foreground sm:text-2xl">
-            {costume.name}
-          </p>
-          <p className="truncate text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-            {meta}
-          </p>
-          <p className="text-xs leading-6 text-muted-foreground">
-            {resolveFulfillmentLine(costume, vendorSettings)}
-          </p>
-        </div>
-
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <p className="font-display text-2xl font-semibold text-primary">
-              ₱{pricingSummary.amount.toLocaleString()}
-            </p>
-            <p className="mt-0.5 text-[10px] uppercase tracking-widest text-muted-foreground">
-              {pricingSummary.label}
-            </p>
-          </div>
-          <div className="text-right">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Stock</p>
-            <p className="mt-1 font-display text-lg font-semibold text-foreground">{costume.stock}</p>
-          </div>
-        </div>
-
-        {moderated ? (
-          <div className="rounded-xl border border-amber-400/30 bg-amber-50/40 px-3 py-3 text-xs leading-6 text-muted-foreground dark:bg-amber-950/20">
-            Under moderation. You can refine content; only admin can restore publishability.
-          </div>
-        ) : null}
-
-        <ListingActions
-          costume={costume}
-          canPublish={canPublish}
-          onEdit={onEdit}
-          onDelete={onDelete}
-          onPublish={onPublish}
-          onUnpublish={onUnpublish}
-        />
-      </div>
-    </article>
-  );
-}
-
-function Section({
-  label,
-  title,
-  description,
-  items,
-  view,
-  canPublish,
-  onEdit,
-  onDelete,
-  onPublish,
-  onUnpublish,
-  vendorSettings,
-}: {
-  label: string;
-  title: string;
-  description: string;
-  items: VendorCostume[];
-  view: ViewMode;
-  canPublish: boolean;
-  onEdit: (costume: VendorCostume) => void;
-  onDelete: (costumeId: number) => void;
-  onPublish: (costumeId: number) => void;
-  onUnpublish: (costumeId: number) => void;
-  vendorSettings: VendorFulfillmentSettings | null;
-}) {
-  if (items.length === 0) return null;
-
-  return (
-    <section className="space-y-4">
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{label}</p>
-          <p className="mt-1 font-display text-2xl font-semibold text-foreground">{title}</p>
-          <p className="mt-1 max-w-prose text-sm leading-6 text-muted-foreground">{description}</p>
-        </div>
-        <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-          {items.length} listing{items.length === 1 ? "" : "s"}
+      {moderated ? (
+        <p className="text-xs leading-5 text-amber-700 dark:text-amber-400">
+          Under moderation — refine freely; only admin can restore publishability.
         </p>
-      </div>
+      ) : null}
 
-      <div
-        className={cn(
-          view === "list"
-            ? "flex flex-col gap-3"
-            : "grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 sm:gap-5"
-        )}
-      >
-        {items.map((costume) => (
-          <ListingCard
-            key={costume.id}
-            costume={costume}
-            view={view}
-            canPublish={canPublish}
-            vendorSettings={vendorSettings}
-            onEdit={onEdit}
-            onDelete={onDelete}
-            onPublish={onPublish}
-            onUnpublish={onUnpublish}
-          />
-        ))}
-      </div>
-    </section>
+      <ListingActions
+        costume={costume}
+        canPublish={canPublish}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        onPublish={onPublish}
+        onUnpublish={onUnpublish}
+      />
+    </div>
   );
 }
 
@@ -347,6 +196,7 @@ export default function VendorInventoryPage() {
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [view, setView] = useState<ViewMode>("grid");
+  const [sort, setSort] = useState("_newest");
   const [fulfillmentOpen, setFulfillmentOpen] = useState(false);
 
   const refresh = useCallback(async () => {
@@ -391,12 +241,30 @@ export default function VendorInventoryPage() {
     };
   }, [costumes]);
 
-  const visibleCount = useMemo(() => {
-    if (statusFilter === "draft") return grouped.drafts.length;
-    if (statusFilter === "active") return grouped.active.length;
-    if (statusFilter === "moderated") return grouped.moderated.length;
-    return costumes.length;
-  }, [statusFilter, grouped, costumes.length]);
+  const visibleCostumes = useMemo(() => {
+    const list =
+      statusFilter === "draft"
+        ? grouped.drafts
+        : statusFilter === "active"
+          ? grouped.active
+          : statusFilter === "moderated"
+            ? grouped.moderated
+            : costumes;
+
+    const ranked = [...list];
+    if (sort === "price_asc") {
+      ranked.sort((a, b) => getCostumePricingSummary(a).amount - getCostumePricingSummary(b).amount);
+    } else if (sort === "price_desc") {
+      ranked.sort((a, b) => getCostumePricingSummary(b).amount - getCostumePricingSummary(a).amount);
+    } else {
+      ranked.sort(
+        (a, b) => new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime()
+      );
+    }
+    return ranked;
+  }, [statusFilter, grouped, costumes, sort]);
+
+  const visibleCount = visibleCostumes.length;
 
   function handleDeleteRequest(costumeId: number) {
     const costume = costumes.find((item) => item.id === costumeId) ?? null;
@@ -442,38 +310,26 @@ export default function VendorInventoryPage() {
   if (loading) {
     return (
       <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
-        <div className="mb-8 space-y-3">
-          <Skeleton className="h-3 w-28 rounded-full" />
-          <Skeleton className="h-10 w-64 rounded-xl" />
-          <Skeleton className="h-4 w-full max-w-md rounded-full" />
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Skeleton className="h-11 w-40 rounded-md" />
-            <Skeleton className="h-11 w-44 rounded-xl" />
+        <div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+          <div className="space-y-3">
+            <Skeleton className="h-3 w-28 rounded-full" />
+            <Skeleton className="h-10 w-64 rounded-xl" />
+            <Skeleton className="h-4 w-full max-w-md rounded-full" />
           </div>
+          <Skeleton className="h-11 w-36 rounded-md" />
         </div>
 
-        <div className="space-y-4">
-          <Skeleton className="h-12 w-full rounded-xl" />
-          <div className="flex flex-wrap gap-2">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <Skeleton key={index} className="h-8 w-24 rounded-full" />
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-8 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 sm:gap-5">
+        <div className="flex flex-wrap gap-2">
           {Array.from({ length: 4 }).map((_, index) => (
-            <div key={index} className="overflow-hidden rounded-xl border border-border bg-card">
-              <Skeleton className="aspect-[3/4] w-full rounded-none" />
-              <div className="space-y-3 p-4 sm:p-5">
-                <Skeleton className="h-6 w-3/4 rounded-lg" />
-                <Skeleton className="h-3 w-1/2 rounded-full" />
-                <div className="flex items-end justify-between pt-2">
-                  <Skeleton className="h-7 w-20 rounded-lg" />
-                  <Skeleton className="h-6 w-10 rounded-lg" />
-                </div>
-              </div>
-            </div>
+            <Skeleton key={index} className="h-8 w-24 rounded-full" />
+          ))}
+        </div>
+
+        <Skeleton className="mt-4 h-12 w-full rounded-xl" />
+
+        <div className="marketplace-card-grid mt-8 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <CostumeCardSkeleton key={index} />
           ))}
         </div>
       </div>
@@ -484,8 +340,8 @@ export default function VendorInventoryPage() {
     return (
       <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
         <div className="max-w-xl space-y-4">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Inventory
+          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
+            Collection
           </p>
           <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
             Inventory opens after you apply
@@ -505,63 +361,64 @@ export default function VendorInventoryPage() {
   }
 
   const needsPayment = profile.blockingReasons.includes("PAYMENT_DETAILS_REQUIRED");
-  const storeName = profile.profile?.business_name || "Your atelier";
+
+  const statusChips = [
+    {
+      value: "all" as const,
+      label: "All",
+      count: costumes.length,
+      idle: "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground",
+    },
+    {
+      value: "active" as const,
+      label: "Live",
+      count: grouped.active.length,
+      idle: "border-emerald-400/40 text-emerald-700 hover:bg-emerald-50/50 dark:text-emerald-400 dark:hover:bg-emerald-950/20",
+    },
+    {
+      value: "draft" as const,
+      label: "Draft",
+      count: grouped.drafts.length,
+      idle: "border-accent/40 text-foreground hover:bg-brand-gold-soft",
+    },
+    {
+      value: "moderated" as const,
+      label: "Moderated",
+      count: grouped.moderated.length,
+      idle: "border-amber-400/40 text-amber-700 hover:bg-amber-50/50 dark:text-amber-400 dark:hover:bg-amber-950/20",
+    },
+  ];
 
   return (
     <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
-      <header className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+      <header className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-xl space-y-3">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Inventory
-          </p>
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
             Collection
+          </p>
+          <h1 className="font-display text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
+            Looks on the floor
           </h1>
           <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-            {storeName}: drafts stay private, live pieces are rentable, and moderated looks wait until cleared.
+            Drafts stay private. Live looks appear in the marketplace.
           </p>
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <AddCostumeModal
-              onSuccess={refresh}
-              disabled={!profile.canManageDrafts}
-              vendorSettings={fulfillmentSettings}
-            />
-            <button
-              type="button"
-              onClick={() => setFulfillmentOpen(true)}
-              className="inline-flex h-11 items-center justify-center rounded-xl border border-border px-6 text-xs font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-muted"
-            >
-              Fulfillment settings
-            </button>
-          </div>
         </div>
 
-        <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm" aria-label="Collection counts">
-          <div className="flex items-baseline gap-2">
-            <dt className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Drafts</dt>
-            <dd className="font-display text-xl font-semibold tabular-nums text-foreground">
-              {grouped.drafts.length}
-            </dd>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <dt className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Live</dt>
-            <dd className="font-display text-xl font-semibold tabular-nums text-primary">
-              {grouped.active.length}
-            </dd>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <dt className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Moderated</dt>
-            <dd className="font-display text-xl font-semibold tabular-nums text-foreground">
-              {grouped.moderated.length}
-            </dd>
-          </div>
-          <div className="flex items-baseline gap-2">
-            <dt className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Total</dt>
-            <dd className="font-display text-xl font-semibold tabular-nums text-foreground">
-              {costumes.length}
-            </dd>
-          </div>
-        </dl>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setFulfillmentOpen(true)}
+            className="inline-flex h-11 items-center justify-center rounded-xl border border-border px-6 text-xs font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-muted"
+          >
+            Fulfillment settings
+          </button>
+          <AddCostumeModal
+            triggerLabel="Add a look"
+            onSuccess={refresh}
+            disabled={!profile.canManageDrafts}
+            vendorSettings={fulfillmentSettings}
+          />
+        </div>
       </header>
 
       {!profile.canPublish && needsPayment ? (
@@ -592,110 +449,82 @@ export default function VendorInventoryPage() {
         </div>
       ) : null}
 
-      <div className="mt-8 space-y-8">
+      <div className="mt-8 space-y-4">
         {costumes.length > 0 ? (
-          <div className="space-y-3">
+          <>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Status filter">
+              {statusChips.map(({ value, label, count, idle }) => {
+                const selected = statusFilter === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setStatusFilter(value)}
+                    aria-pressed={selected}
+                    className={cn(
+                      "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest transition-colors",
+                      selected
+                        ? "border-primary bg-brand-coral-soft text-primary shadow-coral ring-2 ring-primary/30"
+                        : idle
+                    )}
+                  >
+                    {label}
+                    <span className={cn("tabular-nums", selected ? "text-primary" : "opacity-80")}>
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
             <ResultsToolbar
               count={visibleCount}
               total={costumes.length}
-              sort="_newest"
+              sort={sort}
               view={view}
-              showSort={false}
-              onSortChange={() => {}}
+              onSortChange={setSort}
               onViewChange={setView}
             />
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Status filter">
-              {(
-                [
-                  { value: "all", label: "All", count: costumes.length },
-                  { value: "draft", label: "Drafts", count: grouped.drafts.length },
-                  { value: "active", label: "Live", count: grouped.active.length },
-                  { value: "moderated", label: "Moderated", count: grouped.moderated.length },
-                ] as const
-              ).map(({ value, label, count }) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setStatusFilter(value)}
-                  className={cn(
-                    "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest transition-colors",
-                    statusFilter === value
-                      ? "border-primary bg-primary text-primary-foreground shadow-coral"
-                      : "border-border text-muted-foreground hover:border-primary/40 hover:text-foreground"
-                  )}
-                >
-                  {label}
-                  <span
-                    className={cn(
-                      "tabular-nums",
-                      statusFilter === value ? "text-primary-foreground/80" : "text-muted-foreground"
-                    )}
-                  >
-                    {count}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+          </>
         ) : null}
 
         {costumes.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border bg-card px-8 py-14 text-center">
             <p className="font-display text-2xl font-semibold text-foreground md:text-3xl">
-              No listings yet
+              No looks on the floor yet
             </p>
             <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">
               Start with a private draft. Add photography and details, then publish when it feels ready.
             </p>
           </div>
-        ) : null}
-
-        {(statusFilter === "all" || statusFilter === "draft") && (
-          <Section
-            label="Drafts"
-            title="Private drafts"
-            description="Invisible to shoppers until you publish them."
-            items={grouped.drafts}
-            view={view}
-            canPublish={profile.canPublish}
-            onEdit={setSelectedCostume}
-            onDelete={handleDeleteRequest}
-            onPublish={handlePublish}
-            onUnpublish={handleUnpublish}
-            vendorSettings={fulfillmentSettings}
-          />
-        )}
-
-        {(statusFilter === "all" || statusFilter === "active") && (
-          <Section
-            label="Live"
-            title="Live listings"
-            description="Public pieces that can move through the reservation flow."
-            items={grouped.active}
-            view={view}
-            canPublish={profile.canPublish}
-            onEdit={setSelectedCostume}
-            onDelete={handleDeleteRequest}
-            onPublish={handlePublish}
-            onUnpublish={handleUnpublish}
-            vendorSettings={fulfillmentSettings}
-          />
-        )}
-
-        {(statusFilter === "all" || statusFilter === "moderated") && (
-          <Section
-            label="Moderated"
-            title="Moderated listings"
-            description="Held back from shoppers until the admin team clears them."
-            items={grouped.moderated}
-            view={view}
-            canPublish={profile.canPublish}
-            onEdit={setSelectedCostume}
-            onDelete={handleDeleteRequest}
-            onPublish={handlePublish}
-            onUnpublish={handleUnpublish}
-            vendorSettings={fulfillmentSettings}
-          />
+        ) : visibleCostumes.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border bg-card px-8 py-14 text-center">
+            <p className="font-display text-2xl font-semibold text-foreground">No looks in this filter</p>
+            <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">
+              Try another status chip — drafts stay private, live looks stay on the floor.
+            </p>
+          </div>
+        ) : (
+          <div
+            className={cn(
+              view === "list"
+                ? "flex flex-col gap-3"
+                : "marketplace-card-grid grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5"
+            )}
+          >
+            {visibleCostumes.map((costume) => (
+              <InventoryLook
+                key={costume.id}
+                costume={costume}
+                view={view}
+                canPublish={profile.canPublish}
+                onEdit={setSelectedCostume}
+                onDelete={handleDeleteRequest}
+                onPublish={handlePublish}
+                onUnpublish={handleUnpublish}
+              />
+            ))}
+          </div>
         )}
       </div>
 

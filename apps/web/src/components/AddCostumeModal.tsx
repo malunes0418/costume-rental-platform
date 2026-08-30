@@ -36,6 +36,7 @@ interface AddCostumeModalProps {
   onSuccess: () => void;
   disabled?: boolean;
   vendorSettings: VendorFulfillmentSettings | null;
+  triggerLabel?: string;
 }
 
 function buildOverridePayload(
@@ -58,7 +59,12 @@ function buildOverridePayload(
   };
 }
 
-export function AddCostumeModal({ onSuccess, disabled, vendorSettings }: AddCostumeModalProps) {
+export function AddCostumeModal({
+  onSuccess,
+  disabled,
+  vendorSettings,
+  triggerLabel = "Add costume",
+}: AddCostumeModalProps) {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -186,7 +192,7 @@ export function AddCostumeModal({ onSuccess, disabled, vendorSettings }: AddCost
           className="h-11 gap-2 rounded-md px-6 text-xs font-semibold uppercase tracking-widest shadow-coral"
         >
           <Plus className="size-3.5" />
-          Add costume
+          {triggerLabel}
         </Button>
       </DialogTrigger>
 
