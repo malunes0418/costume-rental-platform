@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChangeEvent, useEffect, useMemo, useState } from "react";
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeftIcon,
   CheckIcon,
+  Cross2Icon,
   ExclamationTriangleIcon,
   FileTextIcon,
   UploadIcon,
@@ -18,7 +19,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth";
-import { cn } from "@/lib/utils";
 import { applyForVendor, getVendorProfile, type VendorProfile } from "@/lib/vendor";
 
 const AUDITION_CUES = [
@@ -39,6 +39,13 @@ const AUDITION_CUES = [
   },
 ] as const;
 
+function houseInitials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "YH";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
 export default function VendorApply() {
   const { user, refreshUser } = useAuth();
   const router = useRouter();
@@ -49,6 +56,7 @@ export default function VendorApply() {
   const [bio, setBio] = useState("");
   const [documentFile, setDocumentFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!user) {
@@ -74,18 +82,25 @@ export default function VendorApply() {
 
   const documentLabel = useMemo(() => {
     if (!documentFile) return "Drop a government ID or PDF";
-    return `${documentFile.name} — ${(documentFile.size / 1024 / 1024).toFixed(2)} MB`;
+    return documentFile.name;
   }, [documentFile]);
 
+  const documentSize = useMemo(() => {
+    if (!documentFile) return null;
+    return `${(documentFile.size / 1024 / 1024).toFixed(2)} MB`;
+  }, [documentFile]);
+
+  const previewName = businessName.trim() || "Your house";
+  const previewInitials = houseInitials(businessName);
+  const previewBio = bio.trim() || "Your boutique story will appear here.";
   const isRejected = profile?.vendorStatus === "REJECTED";
 
   if (profileLoading) {
     return (
       <div className="mx-auto max-w-[1200px] px-6 py-12">
-        <div className="space-y-4">
-          <Skeleton className="h-4 w-40 rounded-xl" />
-          <Skeleton className="h-40 w-full rounded-2xl" />
-          <Skeleton className="h-64 w-full rounded-xl" />
+        <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr]">
+          <Skeleton className="h-[32rem] w-full rounded-2xl" />
+          <Skeleton className="h-[28rem] w-full rounded-2xl" />
         </div>
       </div>
     );
@@ -103,6 +118,13 @@ export default function VendorApply() {
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
     setDocumentFile(file);
+  }
+
+  function handleClearFile(event: React.MouseEvent<HTMLButtonElement>) {
+    event.preventDefault();
+    event.stopPropagation();
+    setDocumentFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
   }
 
   async function handleSubmit(event: React.FormEvent) {
@@ -138,84 +160,6 @@ export default function VendorApply() {
 
   return (
     <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
-      <Link
-        href="/vendor"
-        className="mb-6 inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeftIcon className="size-3" />
-        Back to vendor house
-      </Link>
-
-      <header className="relative mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
-        <div className="apply-hero-glow pointer-events-none absolute inset-0" aria-hidden="true" />
-        <Sparkle
-          size="md"
-          className="pointer-events-none absolute right-[10%] top-[16%] opacity-80 max-sm:hidden"
-        />
-        <Sparkle
-          size="sm"
-          animated={false}
-          className="pointer-events-none absolute bottom-[20%] left-[6%] opacity-55 max-sm:hidden"
-        />
-
-        <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-xl space-y-4">
-            <p className="animate-fade-up flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              <Sparkle size="sm" animated={false} />
-              {isRejected ? "Vendor House · Second take" : "Vendor House · Audition"}
-            </p>
-            <h1 className="animate-fade-up-delay-1 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-6xl">
-              {isRejected ? (
-                <>
-                  Another{" "}
-                  <span className="italic text-primary">pass</span>.
-                </>
-              ) : (
-                <>
-                  Audition for the{" "}
-                  <span className="italic text-primary">house</span>.
-                </>
-              )}
-            </h1>
-            <p className="animate-fade-up-delay-2 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
-              {isRejected
-                ? "Read the note, refresh your identity document if needed, and resubmit when the story is ready for the stage."
-                : "Share the world behind your wardrobe, attach a real identity document, and start shaping private drafts while we review."}
-            </p>
-          </div>
-
-          <div className="animate-fade-up-delay-3 flex flex-wrap gap-3" role="list" aria-label="Application status">
-            <div
-              className={cn(
-                "flex min-w-[8rem] flex-col gap-0.5 rounded-xl border px-4 py-3",
-                isRejected
-                  ? "border-destructive/30 bg-destructive/5"
-                  : "border-primary/25 bg-brand-coral-soft"
-              )}
-            >
-              <span className="font-display text-2xl font-semibold text-foreground">
-                {isRejected ? "Revise" : "Open"}
-              </span>
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                Application
-              </span>
-            </div>
-            <div className="flex min-w-[8rem] flex-col gap-0.5 rounded-xl border border-accent/30 bg-brand-gold-soft px-4 py-3">
-              <span className="font-display text-2xl font-semibold text-foreground">Human</span>
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                Review
-              </span>
-            </div>
-            <div className="flex min-w-[8rem] flex-col gap-0.5 rounded-xl border border-border bg-card px-4 py-3">
-              <span className="font-display text-2xl font-semibold text-foreground">Drafts</span>
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                While you wait
-              </span>
-            </div>
-          </div>
-        </div>
-      </header>
-
       {isRejected && profile?.profile?.review_note ? (
         <div className="mb-8 max-w-3xl animate-fade-up rounded-2xl border border-destructive/25 bg-destructive/5 p-5 sm:p-6">
           <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-widest text-destructive">
@@ -226,65 +170,22 @@ export default function VendorApply() {
         </div>
       ) : null}
 
-      <div className="grid gap-8 lg:grid-cols-[0.95fr_1.05fr]">
-        <div className="animate-fade-up space-y-5">
-          <div className="rounded-xl border border-border bg-muted/30 p-6">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-              Call sheet
-            </p>
-            <p className="mt-3 font-display text-3xl font-semibold text-foreground">
-              Three cues to opening night.
-            </p>
-            <p className="mt-3 max-w-prose text-sm leading-7 text-muted-foreground">
-              Trust leads. Momentum stays. Even during review, the house invites a meaningful next step.
-            </p>
-          </div>
-
-          <ol className="space-y-3">
-            {AUDITION_CUES.map((cue, index) => (
-              <li
-                key={cue.step}
-                className="subscription-cue flex gap-4 rounded-xl border border-border bg-card p-5"
-                style={{ animationDelay: `${index * 50}ms` }}
-              >
-                <span className="font-display text-3xl font-semibold leading-none text-primary/80">
-                  {cue.step}
-                </span>
-                <div className="min-w-0">
-                  <p className="font-display text-xl font-semibold text-foreground">{cue.title}</p>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">{cue.copy}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-
-          <div className="rounded-xl border border-border bg-card p-5">
-            <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-widest text-primary">
-              <Sparkle size="sm" animated={false} />
-              Also worth knowing
-            </p>
-            <p className="mt-3 text-sm leading-7 text-muted-foreground">
-              Membership is separate from this audition. You can{" "}
-              <Link href="/vendor/subscription" className="font-medium text-foreground underline underline-offset-4 hover:text-primary">
-                view Pro Vendor plans
-              </Link>{" "}
-              anytime — application and subscription do not block each other.
-            </p>
-          </div>
-        </div>
-
-        <section className="animate-fade-up-delay-1 apply-form-stage relative overflow-hidden rounded-2xl p-6 sm:p-8 lg:sticky lg:top-6 lg:self-start">
+      <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr]">
+        <section className="animate-fade-up apply-form-stage relative overflow-hidden rounded-2xl p-6 sm:p-8">
           <Sparkle size="sm" className="absolute right-6 top-6 opacity-90" />
-          <div className="border-b border-primary/15 pb-6">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              Boutique profile
+
+          <header className="max-w-xl space-y-4 pr-8">
+            <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
+              <Sparkle size="sm" animated={false} />
+              Audition
             </p>
-            <p className="mt-3 font-display text-3xl font-semibold text-foreground">
-              {isRejected
-                ? "Refresh the story. Resubmit the take."
-                : "Who are you, and what wardrobe are you bringing?"}
+            <h1 className="font-display text-4xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-5xl">
+              Open a house
+            </h1>
+            <p className="max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
+              Share your boutique and a real identity document. Listings stay private until we approve you.
             </p>
-          </div>
+          </header>
 
           <form onSubmit={handleSubmit} className="mt-8 space-y-7">
             <div className="space-y-2">
@@ -292,13 +193,13 @@ export default function VendorApply() {
                 htmlFor="business-name"
                 className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground"
               >
-                Business name
+                House name
               </Label>
               <Input
                 id="business-name"
                 value={businessName}
                 onChange={(event) => setBusinessName(event.target.value)}
-                placeholder="Maison Masquerade"
+                placeholder="Studio Closet"
                 required
                 className="h-12 rounded-xl border-border bg-card/60 text-base text-foreground shadow-none focus-visible:border-primary/40 focus-visible:ring-0"
               />
@@ -309,14 +210,14 @@ export default function VendorApply() {
                 htmlFor="business-bio"
                 className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground"
               >
-                Boutique story
+                Bio
               </Label>
               <textarea
                 id="business-bio"
                 value={bio}
                 onChange={(event) => setBio(event.target.value)}
-                rows={6}
-                placeholder="Describe the world your costumes belong to, the quality of the collection, and the occasions they are best suited for."
+                rows={5}
+                placeholder="We curate elegant Filipiniana and theatrical rentals for stage, screen, and special productions."
                 className="w-full resize-y rounded-xl border border-border bg-card/60 px-4 py-3 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-primary/40"
               />
             </div>
@@ -328,6 +229,9 @@ export default function VendorApply() {
               >
                 Identity document
               </Label>
+              <p className="text-sm text-muted-foreground">
+                Upload a clear, government-issued ID. We accept JPG, PNG, or PDF.
+              </p>
               <label
                 htmlFor="id-document"
                 data-filled={documentFile ? "true" : "false"}
@@ -335,22 +239,34 @@ export default function VendorApply() {
               >
                 <div className="flex items-start gap-4">
                   <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-brand-coral-soft text-primary">
-                    {documentFile ? <CheckIcon className="size-4" /> : <UploadIcon className="size-4" />}
+                    {documentFile ? <FileTextIcon className="size-4" /> : <UploadIcon className="size-4" />}
                   </span>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-foreground">{documentLabel}</p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      Image or PDF, up to 8MB. Used only for manual review.
+                      {documentSize ?? "Image or PDF, up to 8MB. Used only for manual review."}
                     </p>
                   </div>
-                </div>
-                <div className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                  <FileTextIcon className="size-3.5" />
-                  Trust gate — not public
+                  {documentFile ? (
+                    <span className="flex items-center gap-2">
+                      <span className="flex size-7 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                        <CheckIcon className="size-3.5" />
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleClearFile}
+                        className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        aria-label="Remove identity document"
+                      >
+                        <Cross2Icon className="size-3.5" />
+                      </button>
+                    </span>
+                  ) : null}
                 </div>
               </label>
               <input
                 id="id-document"
+                ref={fileInputRef}
                 type="file"
                 accept="image/*,application/pdf"
                 className="hidden"
@@ -364,18 +280,70 @@ export default function VendorApply() {
                 disabled={loading || !businessName.trim() || !documentFile}
                 className="hover-snap flex h-12 w-full items-center justify-center rounded-md bg-primary text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-coral transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {loading
-                  ? "Submitting for review…"
-                  : isRejected
-                    ? "Resubmit application"
-                    : "Submit application"}
+                {loading ? "Submitting for review…" : "Submit for review"}
               </button>
-              <p className="text-center text-xs leading-6 text-muted-foreground">
-                After submission, start shaping private drafts while the audition is under review.
-              </p>
+              <Link
+                href="/"
+                className="inline-flex h-12 w-full items-center justify-center rounded-xl border border-border bg-card text-xs font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-muted"
+              >
+                Back to marketplace
+              </Link>
             </div>
           </form>
         </section>
+
+        <aside className="animate-fade-up-delay-1 space-y-8 rounded-2xl bg-muted/40 p-6 sm:p-8 lg:sticky lg:top-6 lg:self-start">
+          <div className="space-y-5">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-foreground">
+              What happens next
+            </p>
+            <ol className="space-y-4">
+              {AUDITION_CUES.map((cue) => (
+                <li key={cue.step} className="flex gap-4">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary font-display text-xs font-semibold text-primary-foreground">
+                    {cue.step}
+                  </span>
+                  <div className="min-w-0 pt-0.5">
+                    <p className="font-display text-lg font-semibold text-foreground">{cue.title}</p>
+                    <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{cue.copy}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          <div className="space-y-4 border-t border-border pt-8">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-foreground">
+              How your house will appear
+            </p>
+            <div className="rounded-xl border border-border bg-card p-5">
+              <div className="flex items-start gap-4">
+                <div className="relative flex size-14 shrink-0 items-center justify-center rounded-full bg-brand-ink">
+                  <Sparkle
+                    size="sm"
+                    animated={false}
+                    className="absolute -right-0.5 -top-0.5 text-brand-gold"
+                  />
+                  <span className="font-display text-xs font-semibold tracking-[0.14em] text-primary-foreground">
+                    {previewInitials}
+                  </span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-display text-lg font-semibold leading-tight text-foreground">
+                      {previewName}
+                    </p>
+                    <span className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-brand-gold-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-brand-ink">
+                      <Sparkle size="sm" animated={false} />
+                      Verified pending
+                    </span>
+                  </div>
+                  <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">{previewBio}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>
       </div>
     </div>
   );
@@ -398,74 +366,19 @@ function ReadOnlyApplication({
         Back to vendor house
       </Link>
 
-      <header className="relative mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
-        <div className="apply-hero-glow pointer-events-none absolute inset-0" aria-hidden="true" />
-        <Sparkle
-          size="md"
-          className="pointer-events-none absolute right-[12%] top-[18%] opacity-80 max-sm:hidden"
-        />
-
-        <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-xl space-y-4">
-            <p className="animate-fade-up flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              <Sparkle size="sm" animated={false} />
-              Vendor House · Submission
-            </p>
-            <h1 className="animate-fade-up-delay-1 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-6xl">
-              {isApproved ? (
-                <>
-                  You&apos;re in the{" "}
-                  <span className="italic text-primary">cast</span>.
-                </>
-              ) : (
-                <>
-                  Under{" "}
-                  <span className="italic text-primary">review</span>.
-                </>
-              )}
-            </h1>
-            <p className="animate-fade-up-delay-2 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
-              {isApproved
-                ? "This page is read-only — your vendor house is approved. Publish your strongest pieces from inventory."
-                : "This page is read-only while the team reviews the submission on file. Keep shaping private drafts."}
-            </p>
-          </div>
-
-          <div className="animate-fade-up-delay-3 flex flex-wrap gap-3">
-            <div
-              className={cn(
-                "flex min-w-[8rem] flex-col gap-0.5 rounded-xl border px-4 py-3",
-                isApproved
-                  ? "border-emerald-400/40 bg-emerald-50/50 dark:bg-emerald-950/20"
-                  : "border-amber-400/40 bg-amber-50/50 dark:bg-amber-950/20"
-              )}
-            >
-              <span className="font-display text-2xl font-semibold text-foreground">
-                {isApproved ? "Live" : "Queued"}
-              </span>
-              <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                {isApproved ? "Approved" : "Pending"}
-              </span>
-            </div>
-          </div>
-        </div>
-      </header>
-
       <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr]">
         <aside className="animate-fade-up space-y-4 rounded-2xl border border-border bg-muted/30 p-6 lg:sticky lg:top-6 lg:self-start">
-          <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-widest text-primary">
+          <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
             <Sparkle size="sm" animated={false} />
-            Next cue
+            Audition
           </p>
-          <p className="font-display text-3xl font-semibold text-foreground">
-            {isApproved
-              ? "Publish your strongest pieces."
-              : "Prepare private drafts while you wait."}
-          </p>
+          <h1 className="font-display text-4xl font-semibold tracking-tight text-foreground">
+            {isApproved ? "You're in the cast." : "Under review."}
+          </h1>
           <p className="text-sm leading-7 text-muted-foreground">
             {isApproved
-              ? "Head to inventory to publish and manage listings."
-              : "Customers only see published active listings after approval."}
+              ? "This page is read-only — your vendor house is approved. Publish your strongest pieces from inventory."
+              : "This page is read-only while the team reviews the submission on file. Keep shaping private drafts."}
           </p>
           <div className="flex flex-wrap gap-3 pt-2">
             <Link
