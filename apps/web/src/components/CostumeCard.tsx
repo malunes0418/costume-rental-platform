@@ -19,7 +19,16 @@ function primaryImage(costume: Costume) {
   return imgs.find((i) => i.is_primary)?.image_url || imgs[0]?.image_url || "";
 }
 
+const STATUS_TONE_CLASSES = {
+  live: "border-emerald-400/40 bg-emerald-50/50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400",
+  draft: "border-accent/30 bg-brand-gold-soft text-foreground",
+  flagged: "border-amber-400/40 bg-amber-50/50 text-amber-700 dark:bg-amber-950/20 dark:text-amber-400",
+  hidden: "border-destructive/30 bg-destructive/5 text-destructive",
+} as const;
+
 interface CostumeCardProps {
+  statusLabel?: string;
+  statusTone?: "live" | "draft" | "flagged" | "hidden";
   costume: Costume;
   savedIds?: Set<number>;
   variant?: "grid" | "list";
@@ -28,6 +37,8 @@ interface CostumeCardProps {
 }
 
 export function CostumeCard({
+  statusLabel,
+  statusTone = "live",
   costume,
   savedIds,
   variant = "grid",
@@ -41,6 +52,17 @@ export function CostumeCard({
   const meta = [shownCategory, costume.size, costume.theme].filter(Boolean);
   const initialSaved = savedIds ? savedIds.has(costume.id) : false;
   const isOwnCostume = !!user && costume.owner_id === user.id;
+
+  const statusOverlay = statusLabel ? (
+    <span
+      className={cn(
+        "pointer-events-none absolute left-3 top-3 inline-flex rounded-xl border px-2 py-1 text-[9px] font-semibold uppercase tracking-widest",
+        STATUS_TONE_CLASSES[statusTone]
+      )}
+    >
+      {statusLabel}
+    </span>
+  ) : null;
 
   if (variant === "list") {
     return (
@@ -62,34 +84,30 @@ export function CostumeCard({
               <ImageIcon className="size-8" />
             </div>
           )}
+          {statusOverlay}
         </Link>
 
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
-            <div className="mb-1 flex flex-wrap items-center gap-2">
-              {shownCategory && (
-                <Badge variant="coralSoft" className="rounded-md text-[10px] font-medium">
-                  {shownCategory}
-                </Badge>
-              )}
-              {isOwnCostume && (
+            {isOwnCostume && (
+              <div className="mb-1">
                 <Badge variant="goldSoft" className="rounded-md text-[10px] font-medium">
                   Your listing
                 </Badge>
-              )}
-            </div>
+              </div>
+            )}
+            <p className="font-display text-xl font-semibold text-primary">
+              ₱{pricingSummary.amount.toLocaleString()}
+              <span className="ml-1 text-xs font-normal text-muted-foreground">{pricingSummary.label}</span>
+            </p>
             <Link href={`/costumes/${costume.id}`}>
-              <h3 className="line-clamp-2 font-display text-lg font-semibold text-foreground transition-colors group-hover:text-primary">
+              <h3 className="mt-1 line-clamp-2 font-display text-lg font-semibold text-foreground transition-colors group-hover:text-primary">
                 {costume.name}
               </h3>
             </Link>
             {meta.length > 0 && (
               <p className="mt-1 truncate text-xs text-muted-foreground">{meta.join(" · ")}</p>
             )}
-            <p className="mt-2 font-display text-xl font-semibold text-primary">
-              ₱{pricingSummary.amount.toLocaleString()}
-              <span className="ml-1 text-xs font-normal text-muted-foreground">{pricingSummary.label}</span>
-            </p>
           </div>
 
           <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
@@ -143,19 +161,7 @@ export function CostumeCard({
           )}
         </Link>
 
-        {shownCategory && (
-          <Badge
-            variant="coralSoft"
-            className={cn(
-              "pointer-events-none absolute rounded-md border-0 font-medium backdrop-blur-sm",
-              compact
-                ? "left-2 top-2 text-[9px]"
-                : "left-3 top-3 text-[10px]"
-            )}
-          >
-            {shownCategory}
-          </Badge>
-        )}
+        {statusOverlay}
 
         {isOwnCostume ? (
           <Badge
@@ -182,7 +188,7 @@ export function CostumeCard({
         {!compact ? (
           <Link
             href={`/costumes/${costume.id}`}
-            className="absolute bottom-3 right-3 flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground opacity-0 shadow-md transition-all group-hover:opacity-100 hover:scale-105 active:scale-95"
+            className="absolute bottom-3 right-3 flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition-transform hover:scale-105 active:scale-95"
             aria-label={`View ${costume.name}`}
           >
             <ArrowRightIcon className="size-4" />
@@ -191,6 +197,10 @@ export function CostumeCard({
       </div>
 
       <div className={compact ? "mt-2 space-y-0.5" : "mt-3 space-y-1"}>
+        <p className={cn("costume-card-price font-display text-primary", compact ? "text-sm" : "text-lg")}>
+          ₱{pricingSummary.amount.toLocaleString()}
+          <span className="ml-1 text-[10px] font-normal text-muted-foreground">{pricingSummary.label}</span>
+        </p>
         <Link href={`/costumes/${costume.id}`} tabIndex={-1} aria-hidden="true">
           <p
             className={cn(
@@ -204,10 +214,6 @@ export function CostumeCard({
         {meta.length > 0 && (
           <p className="truncate text-[11px] text-muted-foreground">{meta.join(" · ")}</p>
         )}
-        <p className={cn("costume-card-price font-display text-primary", compact ? "text-sm" : "text-lg")}>
-          ₱{pricingSummary.amount.toLocaleString()}
-          <span className="ml-1 text-[10px] font-normal text-muted-foreground">{pricingSummary.label}</span>
-        </p>
       </div>
     </article>
   );
@@ -220,13 +226,12 @@ export function CostumeCardSkeleton({ variant = "grid" }: { variant?: "grid" | "
         <div className="costume-loading-shimmer w-32 shrink-0 self-stretch min-h-28 sm:w-40" />
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
-            <Skeleton className="mb-1 h-4 w-20 rounded-md" />
-            <Skeleton className="h-6 w-3/4" />
-            <Skeleton className="mt-1 h-3 w-1/2" />
-            <div className="mt-2 flex items-baseline gap-1">
+            <div className="flex items-baseline gap-1">
               <Skeleton className="h-6 w-14" />
               <Skeleton className="h-2.5 w-14" />
             </div>
+            <Skeleton className="mt-1 h-6 w-3/4" />
+            <Skeleton className="mt-1 h-3 w-1/2" />
           </div>
           <div className="flex shrink-0 items-center gap-2 self-end sm:self-center">
             <Skeleton className="size-10 rounded-sm" />
@@ -241,16 +246,16 @@ export function CostumeCardSkeleton({ variant = "grid" }: { variant?: "grid" | "
     <article className="flex flex-col" aria-hidden="true">
       <div className="costume-card-frame relative aspect-[3/4] w-full overflow-hidden bg-muted">
         <div className="costume-loading-shimmer absolute inset-0" />
-        <Skeleton className="absolute left-3 top-3 h-[18px] w-[4.5rem] rounded-md bg-secondary" />
         <Skeleton className="absolute right-3 top-3 size-9 rounded-sm bg-secondary" />
+        <Skeleton className="absolute bottom-3 right-3 size-9 rounded-full bg-primary/80" />
       </div>
       <div className="mt-3 space-y-1">
-        <Skeleton className="h-5 w-[90%]" />
-        <Skeleton className="h-[11px] w-[70%]" />
         <div className="costume-card-price flex items-baseline gap-1">
           <Skeleton className="h-[1.375rem] w-14" />
           <Skeleton className="h-2.5 w-14" />
         </div>
+        <Skeleton className="h-5 w-[90%]" />
+        <Skeleton className="h-[11px] w-[70%]" />
       </div>
     </article>
   );
