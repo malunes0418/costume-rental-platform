@@ -147,6 +147,7 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (isLoading) return;
     if (!isMessengerEligible(user)) return;
+    if (socketConnected) return;
 
     const startPoll = () => {
       return window.setInterval(() => {
@@ -170,7 +171,7 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [isLoading, user?.id, user?.role, refreshInbox]);
+  }, [isLoading, user?.id, user?.role, refreshInbox, socketConnected]);
 
   const openThread = useCallback(
     async (body: OpenConversationRequest, counterpartName: string) => {
