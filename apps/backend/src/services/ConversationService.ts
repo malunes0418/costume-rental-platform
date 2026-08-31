@@ -26,6 +26,13 @@ function asNumberOrNull(value: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+function toPlainRecord(value: object): Record<string, unknown> {
+  if (typeof (value as { toJSON?: () => unknown }).toJSON === "function") {
+    return { ...(value as { toJSON: () => Record<string, unknown> }).toJSON() };
+  }
+  return { ...value };
+}
+
 export type ConversationOpened = {
   conversation: Conversation;
   costume_id: number | null;
@@ -73,15 +80,15 @@ export class ConversationService {
       if (!parsed.vendor_user_id) {
         throw new Error("vendor_user_id is required");
       }
-      renterUserId = userId;
-      vendorUserId = parsed.vendor_user_id;
+      renterUserId = asNumber(userId);
+      vendorUserId = asNumber(parsed.vendor_user_id);
       counterpartUserId = vendorUserId;
     } else {
       if (!parsed.renter_user_id) {
         throw new Error("renter_user_id is required");
       }
-      vendorUserId = userId;
-      renterUserId = parsed.renter_user_id;
+      vendorUserId = asNumber(userId);
+      renterUserId = asNumber(parsed.renter_user_id);
       counterpartUserId = renterUserId;
     }
 
@@ -135,17 +142,17 @@ export class ConversationService {
       const last = messages[messages.length - 1] ?? null;
 
       rows.push({
-        id: conversation.id,
+        id: asNumber(conversation.id),
         counterpart: {
-          id: counterpart?.id ?? counterpartId,
+          id: asNumber(counterpart?.id ?? counterpartId),
           name: counterpart?.name ?? null
         },
         last_message: last
           ? {
-              id: last.id,
+              id: asNumber(last.id),
               content: last.content,
               created_at: last.created_at,
-              sender_id: last.sender_id
+              sender_id: asNumber(last.sender_id)
             }
           : null,
         unread_count: unreadCount(
@@ -225,15 +232,21 @@ export class ConversationService {
 
     if (this.onMessageCreated) {
       const recipientUserId =
-        Number(conversation.renter_user_id) === Number(userId)
+        asNumber(conversation.renter_user_id) === asNumber(userId)
           ? conversation.vendor_user_id
           : conversation.renter_user_id;
+      const plain = toPlainRecord(message);
       this.onMessageCreated({
-        conversationId: conversation.id,
-        renterUserId: conversation.renter_user_id,
-        vendorUserId: conversation.vendor_user_id,
-        message,
-        recipientUserId
+        conversationId: asNumber(conversation.id),
+        renterUserId: asNumber(conversation.renter_user_id),
+        vendorUserId: asNumber(conversation.vendor_user_id),
+        message: {
+          ...plain,
+          id: asNumber(plain.id ?? message.id),
+          sender_id: asNumber(plain.sender_id ?? message.sender_id),
+          conversation_id: asNumber(plain.conversation_id ?? message.conversation_id)
+        } as Message,
+        recipientUserId: asNumber(recipientUserId)
       });
     }
 

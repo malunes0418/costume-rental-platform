@@ -52,6 +52,13 @@ describe("ConversationService", () => {
     await expect(service.open(9, { as: "renter", vendor_user_id: 9 })).rejects.toThrow(/yourself/);
   });
 
+  it("rejects messaging yourself when caller id is a string BIGINT", async () => {
+    const service = new ConversationService();
+    await expect(
+      service.open("9" as unknown as number, { as: "renter", vendor_user_id: 9 })
+    ).rejects.toThrow(/yourself/);
+  });
+
   it("hides conversations from non-participants", async () => {
     vi.mocked(Conversation.findByPk).mockResolvedValue({
       id: 1,
@@ -135,9 +142,9 @@ describe("ConversationService", () => {
 
   it("does not count own messages as unread when sender_id is a string", async () => {
     vi.mocked(Conversation.findAll).mockResolvedValue([
-      { id: 1, renter_user_id: "4", vendor_user_id: "7", updated_at: new Date() }
+      { id: "1", renter_user_id: "4", vendor_user_id: "7", updated_at: new Date() }
     ] as never);
-    vi.mocked(User.findByPk).mockResolvedValue({ id: 7, name: "Vendor" } as never);
+    vi.mocked(User.findByPk).mockResolvedValue({ id: "7", name: "Vendor" } as never);
     vi.mocked(Message.findAll).mockResolvedValue([
       { id: "10", sender_id: "4", content: "Hi", created_at: new Date() },
       { id: "11", sender_id: "7", content: "Hello", created_at: new Date() }
@@ -146,6 +153,42 @@ describe("ConversationService", () => {
     const service = new ConversationService();
     const rows = await service.listInbox(4);
     expect(rows[0].unread_count).toBe(1);
+    expect(rows[0].id).toBe(1);
+    expect(rows[0].counterpart.id).toBe(7);
+    expect(rows[0].last_message).toEqual(
+      expect.objectContaining({ id: 11, sender_id: 7 })
+    );
+  });
+
+  it("emits numeric ids on onMessageCreated", async () => {
+    vi.mocked(Conversation.findByPk).mockResolvedValue({
+      id: "1",
+      renter_user_id: "4",
+      vendor_user_id: "7",
+      save: vi.fn(),
+      updated_at: new Date()
+    } as never);
+    vi.mocked(Message.create).mockResolvedValue({
+      id: "50",
+      conversation_id: "1",
+      sender_id: "4",
+      content: "Hi",
+      costume_id: null,
+      reservation_id: null
+    } as never);
+    const service = new ConversationService();
+    const onMessageCreated = vi.fn();
+    service.onMessageCreated = onMessageCreated;
+    await service.send(1, 4, { content: "Hi" });
+    expect(onMessageCreated).toHaveBeenCalledWith(
+      expect.objectContaining({
+        conversationId: 1,
+        renterUserId: 4,
+        vendorUserId: 7,
+        recipientUserId: 7,
+        message: expect.objectContaining({ id: 50, sender_id: 4 })
+      })
+    );
   });
 
   it("stores last read message id", async () => {
