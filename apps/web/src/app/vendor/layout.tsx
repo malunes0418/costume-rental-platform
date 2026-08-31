@@ -7,6 +7,7 @@ import {
   ArchiveIcon,
   CalendarIcon,
   CardStackIcon,
+  ChatBubbleIcon,
   ChevronDownIcon,
   ExitIcon,
   GearIcon,
@@ -20,6 +21,7 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Sparkle } from "@/components/brand/Sparkle";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth";
+import { useMessenger } from "@/lib/MessengerContext";
 import { cn } from "@/lib/utils";
 import { getVendorProfile, type VendorProfile } from "@/lib/vendor";
 
@@ -37,6 +39,7 @@ const BASE_NAV: NavItem[] = [
 ];
 
 const OPERATIONAL_NAV: NavItem[] = [
+  { href: "/vendor/messages", label: "Messages", icon: ChatBubbleIcon },
   { href: "/vendor/reservations", label: "Reservations", icon: CalendarIcon },
   { href: "/vendor/earnings", label: "Earnings", icon: CardStackIcon },
 ];
@@ -56,6 +59,7 @@ function statusMeta(status: VendorProfile["vendorStatus"]) {
 
 export default function VendorLayout({ children }: { children: React.ReactNode }) {
   const { user, logout, isLoading: isAuthLoading } = useAuth();
+  const { totalUnread } = useMessenger();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -235,6 +239,7 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
       <nav className="flex flex-1 flex-col gap-1 px-3 py-4" aria-label="Vendor navigation">
         {navItems.map(({ href, label, icon: Icon }) => {
           const isActive = href === "/vendor" ? pathname === href : pathname.startsWith(href);
+          const showUnread = href === "/vendor/messages" && totalUnread > 0;
           return (
             <Link
               key={href}
@@ -249,6 +254,18 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
             >
               <Icon className="size-3.5 shrink-0" />
               {label}
+              {showUnread ? (
+                <span
+                  className={cn(
+                    "ml-auto flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold tabular-nums",
+                    isActive
+                      ? "bg-primary-foreground text-primary"
+                      : "bg-primary text-primary-foreground"
+                  )}
+                >
+                  {totalUnread > 9 ? "9+" : totalUnread}
+                </span>
+              ) : null}
             </Link>
           );
         })}
