@@ -107,21 +107,28 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
     openedReservationRef.current = reservationId;
     setOpening(true);
 
+    function failOpen() {
+      openedReservationRef.current = null;
+      toast.error("Unable to open this conversation.");
+      router.replace(basePath);
+    }
+
     async function openFromReservation() {
       try {
         if (isVendor) {
           const rows = await listVendorReservations();
           if (cancelled) return;
-          const reservation = rows.find((row) => row.id === reservationId);
-          if (!reservation?.user_id) {
-            toast.error("Unable to open this conversation.");
-            router.replace(basePath);
+          const reservation = rows.find((row) => Number(row.id) === reservationId);
+          const renterUserId = Number(reservation?.user_id);
+          const bookingId = Number(reservation?.id);
+          if (!reservation || !Number.isFinite(renterUserId) || renterUserId <= 0 || !Number.isFinite(bookingId) || bookingId <= 0) {
+            failOpen();
             return;
           }
           const opened = await openConversation({
             as: "vendor",
-            renter_user_id: reservation.user_id,
-            reservation_id: reservation.id
+            renter_user_id: renterUserId,
+            reservation_id: bookingId
           });
           if (cancelled) return;
           await refreshInbox();
@@ -132,17 +139,17 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
 
         const rows = await myReservations();
         if (cancelled) return;
-        const reservation = rows.find((row) => row.id === reservationId);
+        const reservation = rows.find((row) => Number(row.id) === reservationId);
         const vendorUserId = reservation ? vendorUserIdFromReservation(reservation) : null;
-        if (!reservation || !vendorUserId) {
-          toast.error("Unable to open this conversation.");
-          router.replace(basePath);
+        const bookingId = Number(reservation?.id);
+        if (!reservation || !vendorUserId || !Number.isFinite(bookingId) || bookingId <= 0) {
+          failOpen();
           return;
         }
         const opened = await openConversation({
           as: "renter",
           vendor_user_id: vendorUserId,
-          reservation_id: reservation.id
+          reservation_id: bookingId
         });
         if (cancelled) return;
         await refreshInbox();
@@ -150,9 +157,7 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
         router.replace(`${basePath}?c=${opened.conversation.id}`);
       } catch {
         if (cancelled) return;
-        openedReservationRef.current = null;
-        toast.error("Unable to open this conversation.");
-        router.replace(basePath);
+        failOpen();
       } finally {
         if (!cancelled) setOpening(false);
       }
@@ -161,11 +166,12 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
     void openFromReservation();
     return () => {
       cancelled = true;
+      openedReservationRef.current = null;
     };
   }, [basePath, isVendor, refreshInbox, reservationId, router, user]);
 
   const selectedRow = useMemo(
-    () => (conversationId ? inbox.find((row) => row.id === conversationId) ?? null : null),
+    () => (conversationId ? inbox.find((row) => Number(row.id) === conversationId) ?? null : null),
     [conversationId, inbox]
   );
 
@@ -198,7 +204,7 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
           </div>
         </header>
 
-        {(opening || !inboxReady) && inbox.length === 0 ? (
+        {(opening || !inboxReady) && inbox.length === 0 && !conversationId ? (
           <div className="grid gap-6 lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)]">
             <div className="panel-card divide-y divide-border overflow-hidden">
               {Array.from({ length: 5 }).map((_, index) => (
@@ -210,7 +216,7 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
             </div>
             <Skeleton className="h-[70vh] w-full rounded-xl" />
           </div>
-        ) : inbox.length === 0 ? (
+        ) : inbox.length === 0 && !conversationId ? (
           <div className="panel-card flex flex-col items-center gap-6 px-8 py-20 text-center animate-fade-up">
             <div className="rounded-full border border-border bg-brand-gold-soft/50 p-5 text-accent-foreground/40">
               <ChatBubbleIcon className="size-10" />
@@ -247,7 +253,7 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
               <div className="divide-y divide-border" role="list">
                 {inbox.map((row) => {
                   const unread = row.unread_count > 0;
-                  const isActive = row.id === conversationId;
+                  const isActive = Number(row.id) === conversationId;
                   const name = row.counterpart.name ?? "Conversation";
                   const preview = previewText(row.last_message?.content);
                   const when = relativeNotificationTime(row.last_message?.created_at ?? row.updated_at);
