@@ -16,6 +16,16 @@ import { User } from "../models/User";
 
 const MESSAGE_MAX_LENGTH = 2000;
 
+function asNumber(value: unknown): number {
+  return Number(value);
+}
+
+function asNumberOrNull(value: unknown): number | null {
+  if (value == null || value === "") return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
 export type ConversationOpened = {
   conversation: Conversation;
   costume_id: number | null;
@@ -138,7 +148,14 @@ export class ConversationService {
               sender_id: last.sender_id
             }
           : null,
-        unread_count: unreadCount(messages, userId, read?.last_read_message_id ?? null),
+        unread_count: unreadCount(
+          messages.map((message) => ({
+            id: asNumber(message.id),
+            sender_id: asNumber(message.sender_id)
+          })),
+          asNumber(userId),
+          asNumberOrNull(read?.last_read_message_id)
+        ),
         updated_at: conversation.updated_at
       });
     }
@@ -148,7 +165,16 @@ export class ConversationService {
 
   async getForUser(conversationId: number, userId: number): Promise<Conversation> {
     const conversation = await Conversation.findByPk(conversationId);
-    if (!conversation || !isParticipant(conversation, userId)) {
+    if (
+      !conversation ||
+      !isParticipant(
+        {
+          renter_user_id: asNumber(conversation.renter_user_id),
+          vendor_user_id: asNumber(conversation.vendor_user_id)
+        },
+        asNumber(userId)
+      )
+    ) {
       throw new Error("Conversation not found");
     }
     return conversation;
@@ -176,11 +202,14 @@ export class ConversationService {
     }
 
     const conversation = await this.getForUser(conversationId, userId);
-    const costumeId = await this.resolveCostumeTag(data.costume_id, conversation.vendor_user_id);
+    const costumeId = await this.resolveCostumeTag(
+      data.costume_id,
+      asNumber(conversation.vendor_user_id)
+    );
     const reservationId = await this.resolveReservationTag(
       data.reservation_id,
-      conversation.renter_user_id,
-      conversation.vendor_user_id
+      asNumber(conversation.renter_user_id),
+      asNumber(conversation.vendor_user_id)
     );
 
     const message = await Message.create({
@@ -232,8 +261,8 @@ export class ConversationService {
     if (!costumeId) return null;
     const costume = await Costume.findByPk(costumeId);
     const tag =
-      costume && costume.owner_id != null ? { owner_id: Number(costume.owner_id) } : null;
-    return keepCostumeTag(tag, vendorUserId) ? costumeId : null;
+      costume && costume.owner_id != null ? { owner_id: asNumber(costume.owner_id) } : null;
+    return keepCostumeTag(tag, asNumber(vendorUserId)) ? costumeId : null;
   }
 
   private async resolveReservationTag(
@@ -252,10 +281,14 @@ export class ConversationService {
     })) as ReservationWithItems | null;
 
     const vendor_owner_ids = (reservation?.items ?? [])
-      .map((item) => item.Costume?.owner_id)
-      .filter((id): id is number => typeof id === "number");
+      .map((item) => asNumber(item.Costume?.owner_id))
+      .filter((id) => Number.isFinite(id));
 
-    const tag = reservation ? { user_id: reservation.user_id, vendor_owner_ids } : null;
-    return keepReservationTag(tag, renterUserId, vendorUserId) ? reservationId : null;
+    const tag = reservation
+      ? { user_id: asNumber(reservation.user_id), vendor_owner_ids }
+      : null;
+    return keepReservationTag(tag, asNumber(renterUserId), asNumber(vendorUserId))
+      ? reservationId
+      : null;
   }
 }

@@ -24,6 +24,7 @@ import { ConversationRead } from "../models/ConversationRead";
 import { Message } from "../models/Message";
 import { User } from "../models/User";
 import { Costume } from "../models/Costume";
+import { Reservation } from "../models/Reservation";
 import { ConversationService } from "./ConversationService";
 
 describe("ConversationService", () => {
@@ -83,6 +84,68 @@ describe("ConversationService", () => {
     expect(Message.create).toHaveBeenCalledWith(
       expect.objectContaining({ costume_id: null, content: "Hi" })
     );
+  });
+
+  it("allows a participant when conversation ids are MySQL strings", async () => {
+    vi.mocked(Conversation.findByPk).mockResolvedValue({
+      id: "1",
+      renter_user_id: "4",
+      vendor_user_id: "7"
+    } as never);
+    const service = new ConversationService();
+    const conversation = await service.getForUser(1, 4);
+    expect(conversation).toMatchObject({ renter_user_id: "4", vendor_user_id: "7" });
+  });
+
+  it("keeps a costume tag when owner_id is a string BIGINT", async () => {
+    vi.mocked(Conversation.findByPk).mockResolvedValue({
+      id: 1,
+      renter_user_id: "4",
+      vendor_user_id: "7",
+      save: vi.fn(),
+      updated_at: new Date()
+    } as never);
+    vi.mocked(Costume.findByPk).mockResolvedValue({ id: "3", owner_id: "7" } as never);
+    vi.mocked(Message.create).mockResolvedValue({ id: 50 } as never);
+    const service = new ConversationService();
+    await service.send(1, 4, { content: "Hi", costume_id: 3 });
+    expect(Message.create).toHaveBeenCalledWith(expect.objectContaining({ costume_id: 3 }));
+  });
+
+  it("keeps a reservation tag when item owner ids are string BIGINTs", async () => {
+    vi.mocked(Conversation.findByPk).mockResolvedValue({
+      id: 1,
+      renter_user_id: "4",
+      vendor_user_id: "7",
+      save: vi.fn(),
+      updated_at: new Date()
+    } as never);
+    vi.mocked(Reservation.findByPk).mockResolvedValue({
+      id: 25,
+      user_id: "4",
+      items: [{ Costume: { owner_id: "7" } }]
+    } as never);
+    vi.mocked(Message.create).mockResolvedValue({ id: 50 } as never);
+    const service = new ConversationService();
+    await service.send(1, 4, { content: "Hi", reservation_id: 25 });
+    expect(Message.create).toHaveBeenCalledWith(
+      expect.objectContaining({ reservation_id: 25 })
+    );
+  });
+
+  it("does not count own messages as unread when sender_id is a string", async () => {
+    vi.mocked(Conversation.findAll).mockResolvedValue([
+      { id: 1, renter_user_id: "4", vendor_user_id: "7", updated_at: new Date() }
+    ] as never);
+    vi.mocked(User.findByPk).mockResolvedValue({ id: 7, name: "Vendor" } as never);
+    vi.mocked(Message.findAll).mockResolvedValue([
+      { id: "10", sender_id: "4", content: "Hi", created_at: new Date() },
+      { id: "11", sender_id: "7", content: "Hello", created_at: new Date() }
+    ] as never);
+    vi.mocked(ConversationRead.findOne).mockResolvedValue(null as never);
+    const service = new ConversationService();
+    const rows = await service.listInbox(4);
+    expect(rows[0].unread_count).toBe(1);
   });
 
   it("stores last read message id", async () => {
