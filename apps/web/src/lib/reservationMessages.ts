@@ -1,6 +1,6 @@
 import { apiFetch } from "./api";
 
-export const MESSAGE_MAX_LENGTH = 2000;
+export { MESSAGE_MAX_LENGTH } from "./conversations";
 
 export type Message = {
   id: number;
