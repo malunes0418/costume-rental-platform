@@ -28,10 +28,14 @@ export function useReservationThread(reservationId: number) {
   const [sending, setSending] = useState(false);
   const tempIdRef = useRef(-1);
   const sendingRef = useRef(false);
+  const generationRef = useRef(0);
+  const reservationIdRef = useRef(reservationId);
+  reservationIdRef.current = reservationId;
 
   const load = useCallback(
     async (mode: "initial" | "poll") => {
       if (!reservationId || reservationId <= 0) return;
+      const generation = generationRef.current;
 
       if (mode === "initial") {
         setLoading(true);
@@ -40,16 +44,19 @@ export function useReservationThread(reservationId: number) {
 
       try {
         const next = await listReservationMessages(reservationId);
+        if (generation !== generationRef.current) return;
         setMessages((current) => {
           const temps = current.filter((message) => message.id < 0);
           return [...next, ...temps];
         });
         if (mode === "initial") setLoadError(null);
       } catch (error: unknown) {
+        if (generation !== generationRef.current) return;
         if (mode === "initial") {
           setLoadError(errorMessage(error, "Unable to load messages."));
         }
       } finally {
+        if (generation !== generationRef.current) return;
         if (mode === "initial") setLoading(false);
       }
     },
@@ -59,7 +66,15 @@ export function useReservationThread(reservationId: number) {
   useEffect(() => {
     setMessages([]);
     setSendError(null);
-    if (!reservationId || reservationId <= 0) return;
+    setLoadError(null);
+    setSending(false);
+    sendingRef.current = false;
+    if (!reservationId || reservationId <= 0) {
+      setLoading(false);
+      return () => {
+        generationRef.current += 1;
+      };
+    }
 
     void load("initial");
 
@@ -82,6 +97,7 @@ export function useReservationThread(reservationId: number) {
 
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
+      generationRef.current += 1;
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", onVisibility);
     };
@@ -114,8 +130,17 @@ export function useReservationThread(reservationId: number) {
       setSendError(null);
       setMessages((current) => [...current, optimistic]);
 
+      const sentReservationId = reservationId;
+      const generation = generationRef.current;
+
       try {
-        const created = await createReservationMessage(reservationId, trimmed);
+        const created = await createReservationMessage(sentReservationId, trimmed);
+        if (
+          reservationIdRef.current !== sentReservationId ||
+          generation !== generationRef.current
+        ) {
+          return null;
+        }
         setMessages((current) => {
           const withoutTemp = current.filter((message) => message.id !== tempId);
           if (withoutTemp.some((message) => message.id === created.id)) return withoutTemp;
@@ -123,12 +148,23 @@ export function useReservationThread(reservationId: number) {
         });
         return null;
       } catch (error: unknown) {
+        if (
+          reservationIdRef.current !== sentReservationId ||
+          generation !== generationRef.current
+        ) {
+          return trimmed;
+        }
         setMessages((current) => current.filter((message) => message.id !== tempId));
         setSendError(errorMessage(error, "Unable to send message."));
         return trimmed;
       } finally {
-        sendingRef.current = false;
-        setSending(false);
+        if (
+          reservationIdRef.current === sentReservationId &&
+          generation === generationRef.current
+        ) {
+          sendingRef.current = false;
+          setSending(false);
+        }
       }
     },
     [reservationId, user?.id]
