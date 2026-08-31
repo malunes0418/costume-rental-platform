@@ -271,7 +271,7 @@ export default function CostumeDetailPage() {
     alt: data?.costume.name || "Costume image",
     isPrimary: image.is_primary
   }));
-  const isOwnCostume = Boolean(user && data?.costume.owner_id === user.id);
+  const isOwnCostume = Boolean(user && Number(data?.costume.owner_id) === Number(user.id));
 
   useEffect(() => {
     setSelectedImageIndex((currentIndex) => (currentIndex >= galleryImages.length ? 0 : currentIndex));
