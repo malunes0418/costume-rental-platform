@@ -5,6 +5,7 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useState, useEffect, useCallback, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { useAuth } from "../lib/auth";
+import { useMessenger } from "../lib/MessengerContext";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,6 +18,7 @@ import {
   Cross1Icon as X,
   HeartIcon as Heart,
   CalendarIcon as CalendarDays,
+  ChatBubbleIcon,
   ExitIcon as LogOut,
   DashboardIcon as Store,
   ChevronDownIcon as ChevronDown,
@@ -79,6 +81,7 @@ function CategoryNav() {
 
 function NavbarInner() {
   const { user, logout } = useAuth();
+  const { totalUnread } = useMessenger();
   const { openCart, cartCount } = useCart();
   const router = useRouter();
   const pathname = usePathname();
@@ -236,6 +239,17 @@ function NavbarInner() {
                           </Link>
                         </DropdownMenuItem>
                         <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
+                          <Link href="/messages">
+                            <ChatBubbleIcon className="size-3.5 shrink-0 text-primary/80" />
+                            Messages
+                            {totalUnread > 0 ? (
+                              <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold tabular-nums text-primary-foreground">
+                                {totalUnread > 9 ? "9+" : totalUnread}
+                              </span>
+                            ) : null}
+                          </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
                           <Link href="/wishlist">
                             <Heart className="size-3.5 shrink-0 text-primary/80" />
                             Wishlist
@@ -351,33 +365,45 @@ function NavbarInner() {
               )}
 
               <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
-                {[
-                  { href: "/", label: "Browse" },
-                  ...(user
-                    ? [
-                        ...(user?.role !== "ADMIN"
-                          ? [
-                              { href: "/reservations", label: "Reservations" },
-                              { href: "/wishlist", label: "Wishlist" },
-                              { href: "/account/settings", label: "Settings" },
-                            ]
-                          : []),
-                        ...(user?.role === "ADMIN"
-                          ? [{ href: "/admin", label: "Admin Dashboard" }]
-                          : [
-                              { href: "/vendor", label: "Vendor Dashboard" },
-                              { href: "/vendor/subscription", label: "Subscription" },
-                            ]),
-                      ]
-                    : []),
-                ].map(({ href, label }) => (
+                {(
+                  [
+                    { href: "/", label: "Browse" },
+                    ...(user
+                      ? [
+                          ...(user?.role !== "ADMIN"
+                            ? [
+                                { href: "/reservations", label: "Reservations" },
+                                {
+                                  href: "/messages",
+                                  label: "Messages",
+                                  badge: totalUnread,
+                                },
+                                { href: "/wishlist", label: "Wishlist" },
+                                { href: "/account/settings", label: "Settings" },
+                              ]
+                            : []),
+                          ...(user?.role === "ADMIN"
+                            ? [{ href: "/admin", label: "Admin Dashboard" }]
+                            : [
+                                { href: "/vendor", label: "Vendor Dashboard" },
+                                { href: "/vendor/subscription", label: "Subscription" },
+                              ]),
+                        ]
+                      : []),
+                  ] as Array<{ href: string; label: string; badge?: number }>
+                ).map(({ href, label, badge }) => (
                   <Link
                     key={href}
                     href={href}
                     onClick={() => setMenuOpen(false)}
                     className="flex items-center border-b border-border/50 py-4 text-sm font-semibold uppercase tracking-widest text-muted-foreground transition-colors last:border-0 hover:text-primary"
                   >
-                    {label}
+                    <span>{label}</span>
+                    {badge != null && badge > 0 ? (
+                      <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold tabular-nums text-primary-foreground">
+                        {badge > 9 ? "9+" : badge}
+                      </span>
+                    ) : null}
                   </Link>
                 ))}
               </nav>
