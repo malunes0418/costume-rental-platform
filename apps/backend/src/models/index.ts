@@ -12,6 +12,8 @@ import { WishlistItem } from "./WishlistItem";
 import { Review } from "./Review";
 import { VendorProfile } from "./VendorProfile";
 import { Message } from "./Message";
+import { Conversation } from "./Conversation";
+import { ConversationRead } from "./ConversationRead";
 import { Subscription } from "./Subscription";
 import { VendorFulfillmentSettings } from "./VendorFulfillmentSettings";
 import { CostumeFulfillmentOverride } from "./CostumeFulfillmentOverride";
@@ -164,6 +166,20 @@ Message.belongsTo(Reservation, { foreignKey: "reservation_id" });
 User.hasMany(Message, { foreignKey: "sender_id" });
 Message.belongsTo(User, { foreignKey: "sender_id", as: "sender" });
 
+User.hasMany(Conversation, { foreignKey: "renter_user_id", as: "renterConversations" });
+User.hasMany(Conversation, { foreignKey: "vendor_user_id", as: "vendorConversations" });
+Conversation.belongsTo(User, { foreignKey: "renter_user_id", as: "renter" });
+Conversation.belongsTo(User, { foreignKey: "vendor_user_id", as: "vendor" });
+
+Conversation.hasMany(Message, { foreignKey: "conversation_id" });
+Message.belongsTo(Conversation, { foreignKey: "conversation_id" });
+
+Conversation.hasMany(ConversationRead, { foreignKey: "conversation_id" });
+ConversationRead.belongsTo(Conversation, { foreignKey: "conversation_id" });
+
+User.hasMany(ConversationRead, { foreignKey: "user_id" });
+ConversationRead.belongsTo(User, { foreignKey: "user_id" });
+
 User.hasMany(Notification, { foreignKey: "user_id" });
 Notification.belongsTo(User, { foreignKey: "user_id" });
 
@@ -197,6 +213,8 @@ export const db = {
   Review,
   VendorProfile,
   Message,
+  Conversation,
+  ConversationRead,
   Subscription,
   VendorFulfillmentSettings,
   CostumeFulfillmentOverride,
