@@ -17,6 +17,8 @@ import type {
   VendorReservationStatus
 } from "./reservationStatus";
 
+export { createReservationMessage, listReservationMessages, type Message } from "./reservationMessages";
+
 export type VendorStatus = "NONE" | "PENDING" | "APPROVED" | "REJECTED";
 export type VendorBlockingReason =
   | "APPLICATION_REQUIRED"
@@ -107,14 +109,6 @@ export type DeleteVendorCostumeResult = {
   message: string;
   deleted: boolean;
   archived: boolean;
-};
-
-export type Message = {
-  id: number;
-  reservation_id: number;
-  sender_id: number;
-  content: string;
-  created_at: string;
 };
 
 export type ReservationPayment = {
@@ -405,18 +399,6 @@ export function completeReservation(id: number) {
 export function waiveReservationAdjustment(reservationId: number, adjustmentId: number) {
   return apiFetch<Reservation>(`/api/vendors/reservations/${reservationId}/adjustments/${adjustmentId}/waive`, {
     method: "POST"
-  });
-}
-
-export function listReservationMessages(id: number) {
-  return apiFetch<Message[]>(`/api/reservations/${id}/messages`);
-}
-
-export function createReservationMessage(id: number, content: string) {
-  return apiFetch<Message>(`/api/reservations/${id}/messages`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ content })
   });
 }
 
