@@ -2,15 +2,21 @@ import { Request, Response } from "express";
 import { ApiResponse } from "../helpers/ApiResponse";
 import { conversationService } from "../services/conversationServiceSingleton";
 
+function failFromConversationError(res: Response, e: unknown) {
+  if (e instanceof Error && e.message === "Conversation not found") {
+    ApiResponse.failFromError(res, e, 403);
+    return;
+  }
+  ApiResponse.failFromError(res, e);
+}
+
 export class ConversationController {
   async open(req: Request, res: Response) {
     try {
       const result = await conversationService.open(req.user!.id, req.body);
       ApiResponse.ok(res, result);
     } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : "Request failed";
-      const status = message.includes("not found") ? 403 : 400;
-      ApiResponse.failFromError(res, e, status);
+      failFromConversationError(res, e);
     }
   }
 
@@ -26,7 +32,7 @@ export class ConversationController {
     try {
       ApiResponse.ok(res, await conversationService.getForUser(Number(req.params.id), req.user!.id));
     } catch (e: unknown) {
-      ApiResponse.failFromError(res, e, 403);
+      failFromConversationError(res, e);
     }
   }
 
@@ -37,7 +43,7 @@ export class ConversationController {
         await conversationService.listMessages(Number(req.params.id), req.user!.id)
       );
     } catch (e: unknown) {
-      ApiResponse.failFromError(res, e, 403);
+      failFromConversationError(res, e);
     }
   }
 
@@ -48,8 +54,7 @@ export class ConversationController {
         await conversationService.send(Number(req.params.id), req.user!.id, req.body)
       );
     } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : "";
-      ApiResponse.failFromError(res, e, message.includes("not found") ? 403 : 400);
+      failFromConversationError(res, e);
     }
   }
 
@@ -57,7 +62,7 @@ export class ConversationController {
     try {
       ApiResponse.ok(res, await conversationService.markRead(Number(req.params.id), req.user!.id));
     } catch (e: unknown) {
-      ApiResponse.failFromError(res, e, 403);
+      failFromConversationError(res, e);
     }
   }
 }

@@ -52,6 +52,27 @@ describe("ConversationService", () => {
     await expect(service.open(9, { as: "renter", vendor_user_id: 9 })).rejects.toThrow(/yourself/);
   });
 
+  it("rejects vendor open without reservation_id", async () => {
+    const service = new ConversationService();
+    await expect(service.open(7, { as: "vendor", renter_user_id: 4 })).rejects.toThrow(
+      "Conversation not found"
+    );
+    expect(Conversation.findOrCreate).not.toHaveBeenCalled();
+  });
+
+  it("rejects vendor open when the reservation is owned by someone else", async () => {
+    vi.mocked(Reservation.findByPk).mockResolvedValue({
+      id: 25,
+      user_id: 4,
+      items: [{ Costume: { owner_id: 99 } }]
+    } as never);
+    const service = new ConversationService();
+    await expect(
+      service.open(7, { as: "vendor", renter_user_id: 4, reservation_id: 25 })
+    ).rejects.toThrow("Conversation not found");
+    expect(Conversation.findOrCreate).not.toHaveBeenCalled();
+  });
+
   it("rejects messaging yourself when caller id is a string BIGINT", async () => {
     const service = new ConversationService();
     await expect(

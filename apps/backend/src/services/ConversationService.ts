@@ -90,6 +90,7 @@ export class ConversationService {
       vendorUserId = asNumber(userId);
       renterUserId = asNumber(parsed.renter_user_id);
       counterpartUserId = renterUserId;
+      await this.assertVendorSharedBooking(vendorUserId, renterUserId, parsed.reservation_id);
     }
 
     assertNotSelf(renterUserId, vendorUserId);
@@ -267,6 +268,36 @@ export class ConversationService {
     return { unread_count: 0 };
   }
 
+  private async assertVendorSharedBooking(
+    vendorUserId: number,
+    renterUserId: number,
+    reservationId: number | undefined
+  ) {
+    if (!reservationId) {
+      throw new Error("Conversation not found");
+    }
+    const reservation = await this.loadReservationWithItems(reservationId);
+    const ownsCostume = (reservation?.items ?? []).some(
+      (item) => asNumber(item.Costume?.owner_id) === asNumber(vendorUserId)
+    );
+    if (!reservation || !ownsCostume || asNumber(reservation.user_id) !== asNumber(renterUserId)) {
+      throw new Error("Conversation not found");
+    }
+  }
+
+  private async loadReservationWithItems(
+    reservationId: number
+  ): Promise<ReservationWithItems | null> {
+    return (await Reservation.findByPk(reservationId, {
+      include: [
+        {
+          association: "items",
+          include: [{ model: Costume, attributes: ["id", "owner_id"] }]
+        }
+      ]
+    })) as ReservationWithItems | null;
+  }
+
   private async resolveCostumeTag(
     costumeId: number | undefined,
     vendorUserId: number
@@ -284,14 +315,7 @@ export class ConversationService {
     vendorUserId: number
   ): Promise<number | null> {
     if (!reservationId) return null;
-    const reservation = (await Reservation.findByPk(reservationId, {
-      include: [
-        {
-          association: "items",
-          include: [{ model: Costume, attributes: ["id", "owner_id"] }]
-        }
-      ]
-    })) as ReservationWithItems | null;
+    const reservation = await this.loadReservationWithItems(reservationId);
 
     const vendor_owner_ids = (reservation?.items ?? [])
       .map((item) => asNumber(item.Costume?.owner_id))
