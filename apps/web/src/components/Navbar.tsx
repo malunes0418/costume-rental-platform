@@ -21,7 +21,6 @@ import {
   DashboardIcon as Store,
   ChevronDownIcon as ChevronDown,
   LockClosedIcon as Shield,
-  MagnifyingGlassIcon as Search,
   GearIcon as Settings,
 } from "@radix-ui/react-icons";
 import { CreditCard, ShoppingBag } from "lucide-react";
@@ -32,55 +31,9 @@ import { useCart } from "../lib/CartContext";
 import { CartDrawer } from "./CartDrawer";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { categoryFilters } from "@/components/marketplace/constants";
 import { resolveApiAsset } from "@/lib/assets";
-
-function NavbarSearch() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [q, setQ] = useState(searchParams.get("q") || "");
-
-  useEffect(() => {
-    setQ(searchParams.get("q") || "");
-  }, [searchParams]);
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const params = new URLSearchParams(searchParams.toString());
-    const trimmed = q.trim();
-    if (trimmed) {
-      params.set("q", trimmed);
-    } else {
-      params.delete("q");
-    }
-    params.delete("page");
-    router.push(`/?${params.toString()}`);
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="hidden flex-1 md:flex md:max-w-xl lg:max-w-2xl">
-      <div className="navbar-search-rail flex w-full items-center gap-2 rounded-full pl-4 pr-1.5">
-        <Search className="size-4 shrink-0 text-primary/70" />
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search costumes, themes, characters…"
-          aria-label="Search costumes"
-          className="h-10 flex-1 border-0 bg-transparent px-2 shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-0"
-        />
-        <Button
-          type="submit"
-          size="sm"
-          className="h-8 rounded-full px-4 text-xs font-semibold hover-snap"
-        >
-          Search
-        </Button>
-      </div>
-    </form>
-  );
-}
+import { CostumeSearch } from "@/components/search/CostumeSearch";
 
 function CategoryNav() {
   const pathname = usePathname();
@@ -202,7 +155,7 @@ function NavbarInner() {
           </Link>
 
           <Suspense fallback={<div className="hidden flex-1 md:block" />}>
-            <NavbarSearch />
+            <CostumeSearch variant="desktop" />
           </Suspense>
 
           <div className="ml-auto flex items-center gap-1.5 md:gap-2">
@@ -365,7 +318,7 @@ function NavbarInner() {
           <div className="navbar-mobile-drawer fixed inset-0 top-14 z-50 bg-background">
             <div className="flex h-full flex-col overflow-y-auto px-6 pb-12 pt-6">
               <Suspense fallback={null}>
-                <NavbarSearchMobile onNavigate={() => setMenuOpen(false)} />
+                <CostumeSearch variant="mobile" onNavigate={() => setMenuOpen(false)} />
               </Suspense>
 
               {pathname === "/" && (
@@ -509,40 +462,6 @@ function MobileCategoryNav({ onNavigate }: { onNavigate: () => void }) {
         })}
       </div>
     </div>
-  );
-}
-
-function NavbarSearchMobile({ onNavigate }: { onNavigate: () => void }) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [q, setQ] = useState(searchParams.get("q") || "");
-
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const params = new URLSearchParams(searchParams.toString());
-    const trimmed = q.trim();
-    if (trimmed) params.set("q", trimmed);
-    else params.delete("q");
-    params.delete("page");
-    router.push(`/?${params.toString()}`);
-    onNavigate();
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="flex gap-2">
-      <div className="navbar-search-rail flex flex-1 items-center gap-2 rounded-full pl-3 pr-1">
-        <Search className="size-4 text-primary/70" />
-        <Input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search costumes…"
-          className="h-10 border-0 bg-transparent shadow-none focus-visible:ring-0"
-        />
-      </div>
-      <Button type="submit" size="sm" className="h-10 rounded-full px-4 hover-snap">
-        Go
-      </Button>
-    </form>
   );
 }
 
