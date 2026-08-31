@@ -12,7 +12,7 @@ export interface MessageAttributes {
 }
 
 export interface MessageCreationAttributes
-  extends Optional<MessageAttributes, "id" | "conversation_id"> {}
+  extends Optional<MessageAttributes, "id"> {}
 
 export class Message extends Model<MessageAttributes, MessageCreationAttributes> implements MessageAttributes {
   public id!: number;

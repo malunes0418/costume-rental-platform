@@ -14,7 +14,6 @@ import {
 import { presentFulfillmentHandoffProofs } from "../domain/handoffProofs";
 import type { ReservationFulfillmentApprovalStatus } from "../domain/fulfillment";
 import { Costume, type CostumeCreationAttributes } from "../models/Costume";
-import { Message } from "../models/Message";
 import { Payment } from "../models/Payment";
 import { Reservation } from "../models/Reservation";
 import { ReservationAdjustment } from "../models/ReservationAdjustment";
@@ -29,6 +28,7 @@ import {
   type CostumePricingConfigInput,
   type PricingMode
 } from "../utils/pricing";
+import { conversationService } from "./conversationServiceSingleton";
 import { FulfillmentService } from "./FulfillmentService";
 import { HandoffService } from "./HandoffService";
 import { assertInitialPaymentApprovedForVendorReview } from "./reservationPaymentGuards";
@@ -169,6 +169,32 @@ export class VendorService {
     }
 
     return { reservation, ownsItem, isRenter };
+  }
+
+  private vendorUserIdFromReservation(reservation: Reservation): number {
+    const items = ((reservation as any).items || []) as Array<{ Costume?: { owner_id?: number | null } }>;
+    return Number(items[0]?.Costume?.owner_id);
+  }
+
+  private async openConversationForReservation(reservationId: number, userId: number) {
+    const { reservation } = await this.findReservationForParticipant(reservationId, userId);
+    const renterUserId = Number(reservation.user_id);
+    const vendorUserId = this.vendorUserIdFromReservation(reservation);
+
+    const opened =
+      Number(userId) === vendorUserId
+        ? await conversationService.open(userId, {
+            as: "vendor",
+            renter_user_id: renterUserId,
+            reservation_id: reservation.id
+          })
+        : await conversationService.open(userId, {
+            as: "renter",
+            vendor_user_id: vendorUserId,
+            reservation_id: reservation.id
+          });
+
+    return { reservation, opened };
   }
 
   private normalizeCategoryLabel(value: unknown): string | null {
@@ -695,19 +721,15 @@ export class VendorService {
   }
 
   async listMessages(reservationId: number, userId: number) {
-    await this.findReservationForParticipant(reservationId, userId);
-    return Message.findAll({
-      where: { reservation_id: reservationId },
-      order: [["created_at", "ASC"]]
-    });
+    const { opened } = await this.openConversationForReservation(reservationId, userId);
+    return conversationService.listMessages(opened.conversation.id, userId);
   }
 
   async createMessage(reservationId: number, senderId: number, data: MessageCreateRequest) {
-    await this.findReservationForParticipant(reservationId, senderId);
-    return Message.create({
-      reservation_id: reservationId,
-      sender_id: senderId,
-      content: data.content
+    const { reservation, opened } = await this.openConversationForReservation(reservationId, senderId);
+    return conversationService.send(opened.conversation.id, senderId, {
+      content: data.content,
+      reservation_id: reservation.id
     });
   }
 
