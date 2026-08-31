@@ -12,7 +12,7 @@ import {
 } from "@radix-ui/react-icons";
 import { toast } from "sonner";
 
-import { ReservationThread } from "@/components/chat/ReservationThread";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
@@ -29,12 +29,8 @@ import {
   inferFulfillmentWindowSlot,
   type ReservationAdjustment
 } from "@/lib/fulfillment";
+import { useMessenger } from "@/lib/MessengerContext";
 import { getReservationItemPricingSummary } from "@/lib/pricing";
-import {
-  reservationCostumeName,
-  reservationDateRangeLabel,
-  vendorCounterpartName
-} from "@/lib/reservationChatMeta";
 import {
   FULFILLMENT_OPERATION_STATUSES,
   PAYMENT_PURPOSE_LABELS,
@@ -210,6 +206,7 @@ function timelineStepState(current: ReservationStatus, step: ReservationStatus) 
 
 export default function VendorReservationsPage() {
   const { user } = useAuth();
+  const { openThread } = useMessenger();
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
   const [actioningId, setActioningId] = useState<number | null>(null);
@@ -422,6 +419,21 @@ export default function VendorReservationsPage() {
       toast.error(getErrorMessage(error, "Failed to waive surcharge."));
     } finally {
       setActioningId(null);
+    }
+  }
+
+  async function handleMessageRenter(reservation: Reservation) {
+    try {
+      await openThread(
+        {
+          as: "vendor",
+          renter_user_id: Number(reservation.user_id),
+          reservation_id: Number(reservation.id)
+        },
+        reservation.User?.name || "Renter"
+      );
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, "Could not open conversation."));
     }
   }
 
@@ -710,6 +722,14 @@ export default function VendorReservationsPage() {
                   <p className="mt-1 text-sm text-muted-foreground">
                     {selectedReservation.User?.email || "No email available"}
                   </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="mt-4"
+                    onClick={() => void handleMessageRenter(selectedReservation)}
+                  >
+                    Message renter
+                  </Button>
                 </div>
 
                 <div className="rounded-xl border border-border bg-card p-5">
@@ -1358,22 +1378,6 @@ export default function VendorReservationsPage() {
                   </div>
                 )}
               </div>
-              {user ? (
-                <ReservationThread
-                  reservationId={selectedReservation.id}
-                  density="compact"
-                  currentUserId={user.id}
-                  counterpartName={vendorCounterpartName(selectedReservation)}
-                  costumeName={reservationCostumeName(selectedReservation)}
-                  statusLabel={getReservationStatusMeta(selectedReservation.status).label}
-                  dateRangeLabel={reservationDateRangeLabel(
-                    selectedReservation.start_date,
-                    selectedReservation.end_date
-                  )}
-                  fullHref={`/vendor/reservations/${selectedReservation.id}/messages`}
-                  backHref="/vendor/reservations"
-                />
-              ) : null}
             </div>
           )}
         </DialogContent>

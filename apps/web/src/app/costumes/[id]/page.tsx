@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { ExclamationTriangleIcon as AlertCircle } from "@radix-ui/react-icons";
 import { toast } from "sonner";
@@ -26,6 +26,7 @@ import { ApiError } from "../../../lib/api";
 import { resolveApiAsset } from "../../../lib/assets";
 import { useAuth } from "../../../lib/auth";
 import { useCart } from "../../../lib/CartContext";
+import { useMessenger } from "@/lib/MessengerContext";
 import {
   FULFILLMENT_WINDOW_LABELS,
   normalizeSavedLocationId,
@@ -128,8 +129,10 @@ export default function CostumeDetailPage() {
 
   const { user, isLoading: isAuthLoading } = useAuth();
   const { openCart, triggerRefresh } = useCart();
+  const { openThread } = useMessenger();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const messageIntentConsumed = useRef(false);
 
   const [data, setData] = useState<CostumeDetailResponse | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -297,6 +300,65 @@ export default function CostumeDetailPage() {
     );
   }, [data]);
 
+  const ownerId = Number(data?.costume.owner_id);
+  const canMessageVendor =
+    !isOwnCostume && user?.role !== "ADMIN" && Number.isFinite(ownerId) && ownerId > 0;
+
+  useEffect(() => {
+    if (messageIntentConsumed.current) return;
+    if (!searchParams.get("message")) return;
+    if (isAuthLoading || !data) return;
+    if (!user || isOwnCostume || user.role === "ADMIN") return;
+    if (!Number.isFinite(ownerId) || ownerId <= 0) return;
+
+    messageIntentConsumed.current = true;
+    void (async () => {
+      try {
+        await openThread(
+          { as: "renter", vendor_user_id: ownerId, costume_id: id },
+          vendorDisplayName
+        );
+      } catch (error: unknown) {
+        toast.error(error instanceof Error ? error.message : "Could not open conversation");
+      } finally {
+        const next = new URLSearchParams(searchParams.toString());
+        next.delete("message");
+        const query = next.toString();
+        router.replace(query ? `/costumes/${id}?${query}` : `/costumes/${id}`, { scroll: false });
+      }
+    })();
+  }, [
+    searchParams,
+    isAuthLoading,
+    data,
+    user,
+    isOwnCostume,
+    ownerId,
+    id,
+    vendorDisplayName,
+    openThread,
+    router
+  ]);
+
+  async function handleMessageVendor() {
+    if (!user) {
+      router.push(`/login?next=${encodeURIComponent(`/costumes/${id}?message=1`)}`);
+      return;
+    }
+    if (!Number.isFinite(ownerId) || ownerId <= 0) {
+      toast.error("This listing has no vendor to message.");
+      return;
+    }
+    try {
+      await openThread(
+        { as: "renter", vendor_user_id: ownerId, costume_id: id },
+        vendorDisplayName
+      );
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Could not open conversation");
+    }
+  }
+
   function hasRentalDates() {
     if (startDate && endDate) return true;
     toast.message("Choose rental dates", {
@@ -443,6 +505,7 @@ export default function CostumeDetailPage() {
     isAddingToCart,
     onReserve: () => openWizard("reserve"),
     onAddToCart: () => void handleAddToCart(),
+    onMessageVendor: canMessageVendor ? () => void handleMessageVendor() : undefined,
     formatMoney: fmtMoney
   };
 
@@ -543,6 +606,7 @@ export default function CostumeDetailPage() {
           isAddingToCart={isAddingToCart}
           onReserve={() => openWizard("reserve")}
           onAddToCart={() => void handleAddToCart()}
+          onMessageVendor={canMessageVendor ? () => void handleMessageVendor() : undefined}
         />
       ) : null}
 

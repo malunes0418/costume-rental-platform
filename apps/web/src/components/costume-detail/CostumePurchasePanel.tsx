@@ -84,6 +84,7 @@ interface CostumePurchasePanelProps {
   isAddingToCart: boolean;
   onReserve: () => void;
   onAddToCart: () => void;
+  onMessageVendor?: () => void;
   formatMoney: (value: number) => string;
   showActions?: boolean;
   className?: string;
@@ -110,6 +111,7 @@ export function CostumePurchasePanel({
   isAddingToCart,
   onReserve,
   onAddToCart,
+  onMessageVendor,
   formatMoney,
   showActions = true,
   className
@@ -188,6 +190,11 @@ export function CostumePurchasePanel({
             >
               {isAddingToCart ? "Adding..." : "Add to cart"}
             </Button>
+            {onMessageVendor ? (
+              <Button variant="outline" className="h-12 text-base font-semibold" onClick={onMessageVendor}>
+                Message vendor
+              </Button>
+            ) : null}
           </div>
         ) : null}
 

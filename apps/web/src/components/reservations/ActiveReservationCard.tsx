@@ -3,21 +3,17 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ExternalLinkIcon as ExternalLink, ImageIcon, UploadIcon as Upload } from "@radix-ui/react-icons";
+import { toast } from "sonner";
 
-import { ReservationThread } from "@/components/chat/ReservationThread";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { resolveApiAsset } from "@/lib/assets";
 import type { Payment, ReservationWithItems } from "@/lib/account";
-import { useAuth } from "@/lib/auth";
 import type { DeliveryOrder, ReservationAdjustment } from "@/lib/fulfillment";
+import { useMessenger } from "@/lib/MessengerContext";
 import { countRentalDaysInclusive } from "@/lib/pricing";
-import {
-  isReservationChatAvailable,
-  renterCounterpartName,
-  reservationCostumeName
-} from "@/lib/reservationChatMeta";
+import { renterCounterpartName } from "@/lib/reservationChatMeta";
 import { getReservationDelivery } from "@/lib/vendor";
 import {
   buildReserveAgainHref,
@@ -66,7 +62,7 @@ export function ActiveReservationCard({
   onHandoffFileChange,
   onAdjustmentFileChange
 }: ActiveReservationCardProps) {
-  const { user } = useAuth();
+  const { openThread } = useMessenger();
   const [deliveryOrders, setDeliveryOrders] = useState<DeliveryOrder[]>([]);
 
   const isLalamoveReservation = reservation.fulfillment?.delivery_provider === "LALAMOVE";
@@ -115,6 +111,21 @@ export function ActiveReservationCard({
   const showsJourney = journeyIndex >= 0;
   const nextJourneyStep = showsJourney ? journey[journeyIndex + 1] : undefined;
   const journeyCompletion = showsJourney ? ((journeyIndex + 1) / journey.length) * 100 : 0;
+  const ownerId = Number(
+    reservation.items?.[0]?.Costume?.owner?.id ?? reservation.items?.[0]?.Costume?.owner_id
+  );
+  const canMessageVendor = Number.isFinite(ownerId) && ownerId > 0;
+
+  async function handleMessageVendor() {
+    try {
+      await openThread(
+        { as: "renter", vendor_user_id: ownerId, reservation_id: reservation.id },
+        renterCounterpartName(reservation)
+      );
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Could not open conversation");
+    }
+  }
 
   const fileInputClass =
     "block w-full text-xs text-muted-foreground file:mr-4 file:rounded-lg file:border file:border-border file:bg-background file:px-3 file:py-2 file:text-[10px] file:font-semibold file:uppercase file:tracking-widest";
@@ -208,6 +219,12 @@ export function ActiveReservationCard({
               >
                 View costume
               </Link>
+            ) : null}
+
+            {canMessageVendor ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => void handleMessageVendor()}>
+                Message vendor
+              </Button>
             ) : null}
 
             {reservation.status === "CANCELLED" && reserveAgainHref ? (
@@ -504,18 +521,6 @@ export function ActiveReservationCard({
                 );
               })}
             </div>
-          ) : null}
-
-          {user && isReservationChatAvailable(reservation.status) ? (
-            <ReservationThread
-              reservationId={reservation.id}
-              density="compact"
-              currentUserId={user.id}
-              counterpartName={renterCounterpartName(reservation)}
-              costumeName={reservationCostumeName(reservation)}
-              fullHref={`/reservations/${reservation.id}/messages`}
-              backHref="/reservations"
-            />
           ) : null}
         </div>
       </div>
