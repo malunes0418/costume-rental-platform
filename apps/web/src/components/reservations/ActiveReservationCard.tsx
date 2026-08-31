@@ -4,13 +4,20 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ExternalLinkIcon as ExternalLink, ImageIcon, UploadIcon as Upload } from "@radix-ui/react-icons";
 
+import { ReservationThread } from "@/components/chat/ReservationThread";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { resolveApiAsset } from "@/lib/assets";
 import type { Payment, ReservationWithItems } from "@/lib/account";
+import { useAuth } from "@/lib/auth";
 import type { DeliveryOrder, ReservationAdjustment } from "@/lib/fulfillment";
 import { countRentalDaysInclusive } from "@/lib/pricing";
+import {
+  isReservationChatAvailable,
+  renterCounterpartName,
+  reservationCostumeName
+} from "@/lib/reservationChatMeta";
 import { getReservationDelivery } from "@/lib/vendor";
 import {
   buildReserveAgainHref,
@@ -59,6 +66,7 @@ export function ActiveReservationCard({
   onHandoffFileChange,
   onAdjustmentFileChange
 }: ActiveReservationCardProps) {
+  const { user } = useAuth();
   const [deliveryOrders, setDeliveryOrders] = useState<DeliveryOrder[]>([]);
 
   const isLalamoveReservation = reservation.fulfillment?.delivery_provider === "LALAMOVE";
@@ -496,6 +504,18 @@ export function ActiveReservationCard({
                 );
               })}
             </div>
+          ) : null}
+
+          {user && isReservationChatAvailable(reservation.status) ? (
+            <ReservationThread
+              reservationId={reservation.id}
+              density="compact"
+              currentUserId={user.id}
+              counterpartName={renterCounterpartName(reservation)}
+              costumeName={reservationCostumeName(reservation)}
+              fullHref={`/reservations/${reservation.id}/messages`}
+              backHref="/reservations"
+            />
           ) : null}
         </div>
       </div>
