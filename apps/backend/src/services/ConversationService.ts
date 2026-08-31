@@ -1,0 +1,261 @@
+import { Op } from "sequelize";
+import {
+  assertNotSelf,
+  isParticipant,
+  keepCostumeTag,
+  keepReservationTag,
+  parseOpenConversationRequest,
+  unreadCount
+} from "../domain/conversationRules";
+import { Conversation } from "../models/Conversation";
+import { ConversationRead } from "../models/ConversationRead";
+import { Costume } from "../models/Costume";
+import { Message } from "../models/Message";
+import { Reservation } from "../models/Reservation";
+import { User } from "../models/User";
+
+const MESSAGE_MAX_LENGTH = 2000;
+
+export type ConversationOpened = {
+  conversation: Conversation;
+  costume_id: number | null;
+  reservation_id: number | null;
+};
+
+export type InboxRow = {
+  id: number;
+  counterpart: { id: number; name: string | null };
+  last_message: { id: number; content: string; created_at: Date; sender_id: number } | null;
+  unread_count: number;
+  updated_at: Date;
+};
+
+type ConversationWithParties = Conversation & {
+  renter?: User;
+  vendor?: User;
+};
+
+type ReservationItemWithCostume = {
+  Costume?: { owner_id?: number | null } | null;
+};
+
+type ReservationWithItems = Reservation & {
+  items?: ReservationItemWithCostume[];
+};
+
+export class ConversationService {
+  onMessageCreated: ((payload: {
+    conversationId: number;
+    renterUserId: number;
+    vendorUserId: number;
+    message: Message;
+    recipientUserId: number;
+  }) => void) | null = null;
+
+  async open(userId: number, body: unknown): Promise<ConversationOpened> {
+    const parsed = parseOpenConversationRequest(body);
+
+    let renterUserId: number;
+    let vendorUserId: number;
+    let counterpartUserId: number;
+
+    if (parsed.as === "renter") {
+      if (!parsed.vendor_user_id) {
+        throw new Error("vendor_user_id is required");
+      }
+      renterUserId = userId;
+      vendorUserId = parsed.vendor_user_id;
+      counterpartUserId = vendorUserId;
+    } else {
+      if (!parsed.renter_user_id) {
+        throw new Error("renter_user_id is required");
+      }
+      vendorUserId = userId;
+      renterUserId = parsed.renter_user_id;
+      counterpartUserId = renterUserId;
+    }
+
+    assertNotSelf(renterUserId, vendorUserId);
+
+    const counterpart = await User.findByPk(counterpartUserId);
+    if (!counterpart) {
+      throw new Error("User not found");
+    }
+
+    const [conversation] = await Conversation.findOrCreate({
+      where: { renter_user_id: renterUserId, vendor_user_id: vendorUserId },
+      defaults: { renter_user_id: renterUserId, vendor_user_id: vendorUserId }
+    });
+
+    return {
+      conversation,
+      costume_id: parsed.costume_id ?? null,
+      reservation_id: parsed.reservation_id ?? null
+    };
+  }
+
+  async listInbox(userId: number): Promise<InboxRow[]> {
+    const conversations = await Conversation.findAll({
+      where: {
+        [Op.or]: [{ renter_user_id: userId }, { vendor_user_id: userId }]
+      },
+      order: [["updated_at", "DESC"]],
+      include: [
+        { model: User, as: "renter", attributes: ["id", "name"] },
+        { model: User, as: "vendor", attributes: ["id", "name"] }
+      ]
+    });
+
+    const rows: InboxRow[] = [];
+    for (const conversation of conversations as ConversationWithParties[]) {
+      const isRenter = Number(conversation.renter_user_id) === Number(userId);
+      const counterpartId = isRenter ? conversation.vendor_user_id : conversation.renter_user_id;
+      let counterpart = isRenter ? conversation.vendor : conversation.renter;
+      if (!counterpart) {
+        counterpart = (await User.findByPk(counterpartId)) ?? undefined;
+      }
+
+      const messages = await Message.findAll({
+        where: { conversation_id: conversation.id },
+        order: [["created_at", "ASC"]]
+      });
+      const read = await ConversationRead.findOne({
+        where: { conversation_id: conversation.id, user_id: userId }
+      });
+      const last = messages[messages.length - 1] ?? null;
+
+      rows.push({
+        id: conversation.id,
+        counterpart: {
+          id: counterpart?.id ?? counterpartId,
+          name: counterpart?.name ?? null
+        },
+        last_message: last
+          ? {
+              id: last.id,
+              content: last.content,
+              created_at: last.created_at,
+              sender_id: last.sender_id
+            }
+          : null,
+        unread_count: unreadCount(messages, userId, read?.last_read_message_id ?? null),
+        updated_at: conversation.updated_at
+      });
+    }
+
+    return rows;
+  }
+
+  async getForUser(conversationId: number, userId: number): Promise<Conversation> {
+    const conversation = await Conversation.findByPk(conversationId);
+    if (!conversation || !isParticipant(conversation, userId)) {
+      throw new Error("Conversation not found");
+    }
+    return conversation;
+  }
+
+  async listMessages(conversationId: number, userId: number): Promise<Message[]> {
+    await this.getForUser(conversationId, userId);
+    return Message.findAll({
+      where: { conversation_id: conversationId },
+      order: [["created_at", "ASC"]]
+    });
+  }
+
+  async send(
+    conversationId: number,
+    userId: number,
+    data: { content: string; costume_id?: number; reservation_id?: number }
+  ): Promise<Message> {
+    const content = data.content?.trim() ?? "";
+    if (!content) {
+      throw new Error("Message cannot be empty");
+    }
+    if (content.length > MESSAGE_MAX_LENGTH) {
+      throw new Error("Message is too long");
+    }
+
+    const conversation = await this.getForUser(conversationId, userId);
+    const costumeId = await this.resolveCostumeTag(data.costume_id, conversation.vendor_user_id);
+    const reservationId = await this.resolveReservationTag(
+      data.reservation_id,
+      conversation.renter_user_id,
+      conversation.vendor_user_id
+    );
+
+    const message = await Message.create({
+      conversation_id: conversation.id,
+      sender_id: userId,
+      content,
+      costume_id: costumeId,
+      reservation_id: reservationId
+    });
+
+    conversation.updated_at = new Date();
+    await conversation.save();
+
+    if (this.onMessageCreated) {
+      const recipientUserId =
+        Number(conversation.renter_user_id) === Number(userId)
+          ? conversation.vendor_user_id
+          : conversation.renter_user_id;
+      this.onMessageCreated({
+        conversationId: conversation.id,
+        renterUserId: conversation.renter_user_id,
+        vendorUserId: conversation.vendor_user_id,
+        message,
+        recipientUserId
+      });
+    }
+
+    return message;
+  }
+
+  async markRead(conversationId: number, userId: number): Promise<{ unread_count: number }> {
+    await this.getForUser(conversationId, userId);
+    const latest = await Message.findOne({
+      where: { conversation_id: conversationId },
+      order: [["id", "DESC"]]
+    });
+    await ConversationRead.upsert({
+      conversation_id: conversationId,
+      user_id: userId,
+      last_read_message_id: latest?.id ?? null
+    });
+    return { unread_count: 0 };
+  }
+
+  private async resolveCostumeTag(
+    costumeId: number | undefined,
+    vendorUserId: number
+  ): Promise<number | null> {
+    if (!costumeId) return null;
+    const costume = await Costume.findByPk(costumeId);
+    const tag =
+      costume && costume.owner_id != null ? { owner_id: Number(costume.owner_id) } : null;
+    return keepCostumeTag(tag, vendorUserId) ? costumeId : null;
+  }
+
+  private async resolveReservationTag(
+    reservationId: number | undefined,
+    renterUserId: number,
+    vendorUserId: number
+  ): Promise<number | null> {
+    if (!reservationId) return null;
+    const reservation = (await Reservation.findByPk(reservationId, {
+      include: [
+        {
+          association: "items",
+          include: [{ model: Costume, attributes: ["id", "owner_id"] }]
+        }
+      ]
+    })) as ReservationWithItems | null;
+
+    const vendor_owner_ids = (reservation?.items ?? [])
+      .map((item) => item.Costume?.owner_id)
+      .filter((id): id is number => typeof id === "number");
+
+    const tag = reservation ? { user_id: reservation.user_id, vendor_owner_ids } : null;
+    return keepReservationTag(tag, renterUserId, vendorUserId) ? reservationId : null;
+  }
+}
