@@ -37,4 +37,36 @@ describe("buildCostumeListWhere", () => {
       { category: { [Op.like]: "%a\\%b%" } }
     ]);
   });
+
+  it("ANDs exact category with the q OR clause", () => {
+    const where = buildCostumeListWhere({ q: "elsa", category: "Anime & Gaming" });
+    expect(where).toMatchObject({ category: "Anime & Gaming" });
+    expect(where[Op.or]).toHaveLength(3);
+    expect(where[Op.and]).toBeUndefined();
+  });
+
+  it("combines q OR with Other-category OR via Op.and", () => {
+    const where = buildCostumeListWhere({ q: "elsa", category: "Other" });
+    const and = where[Op.and] as Record<symbol, unknown>[];
+    expect(and).toHaveLength(2);
+    expect(and[0][Op.or]).toHaveLength(3);
+    expect(and[1][Op.or]).toHaveLength(3);
+    expect(where[Op.or]).toBeUndefined();
+    expect(where).not.toHaveProperty("category");
+  });
+
+  it("applies size, gender, theme, and ownerId as equality filters", () => {
+    const where = buildCostumeListWhere({
+      size: "M",
+      gender: "Unisex",
+      theme: "Frozen",
+      ownerId: 9
+    });
+    expect(where).toMatchObject({
+      size: "M",
+      gender: "Unisex",
+      theme: "Frozen",
+      owner_id: 9
+    });
+  });
 });
