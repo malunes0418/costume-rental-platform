@@ -12,6 +12,7 @@ import {
 } from "@radix-ui/react-icons";
 import { toast } from "sonner";
 
+import { ReservationThread } from "@/components/chat/ReservationThread";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
@@ -29,6 +30,11 @@ import {
   type ReservationAdjustment
 } from "@/lib/fulfillment";
 import { getReservationItemPricingSummary } from "@/lib/pricing";
+import {
+  reservationCostumeName,
+  reservationDateRangeLabel,
+  vendorCounterpartName
+} from "@/lib/reservationChatMeta";
 import {
   FULFILLMENT_OPERATION_STATUSES,
   PAYMENT_PURPOSE_LABELS,
@@ -1352,6 +1358,22 @@ export default function VendorReservationsPage() {
                   </div>
                 )}
               </div>
+              {user ? (
+                <ReservationThread
+                  reservationId={selectedReservation.id}
+                  density="compact"
+                  currentUserId={user.id}
+                  counterpartName={vendorCounterpartName(selectedReservation)}
+                  costumeName={reservationCostumeName(selectedReservation)}
+                  statusLabel={getReservationStatusMeta(selectedReservation.status).label}
+                  dateRangeLabel={reservationDateRangeLabel(
+                    selectedReservation.start_date,
+                    selectedReservation.end_date
+                  )}
+                  fullHref={`/vendor/reservations/${selectedReservation.id}/messages`}
+                  backHref="/vendor/reservations"
+                />
+              ) : null}
             </div>
           )}
         </DialogContent>
