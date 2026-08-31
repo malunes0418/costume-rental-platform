@@ -67,3 +67,5 @@ export function markConversationRead(id: number) {
     method: "POST"
   });
 }
+
+export const conversationEvents = new EventTarget();

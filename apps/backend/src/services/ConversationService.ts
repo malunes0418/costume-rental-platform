@@ -69,6 +69,12 @@ export class ConversationService {
     recipientUserId: number;
   }) => void) | null = null;
 
+  onRead: ((payload: {
+    conversationId: number;
+    userId: number;
+    unread_count: number;
+  }) => void) | null = null;
+
   async open(userId: number, body: unknown): Promise<ConversationOpened> {
     const parsed = parseOpenConversationRequest(body);
 
@@ -265,7 +271,13 @@ export class ConversationService {
       user_id: userId,
       last_read_message_id: latest?.id ?? null
     });
-    return { unread_count: 0 };
+    const unread_count = 0;
+    this.onRead?.({
+      conversationId: asNumber(conversationId),
+      userId: asNumber(userId),
+      unread_count
+    });
+    return { unread_count };
   }
 
   private async assertVendorSharedBooking(

@@ -9,10 +9,13 @@ import React, {
   useRef,
   useState
 } from "react";
+import { io, type Socket } from "socket.io-client";
 
 import { useAuth, type AuthUser } from "./auth";
 import {
+  conversationEvents,
   listConversations,
+  markConversationRead,
   openConversation,
   type InboxRow,
   type OpenConversationRequest
@@ -39,6 +42,7 @@ type MessengerContextValue = {
   inbox: InboxRow[];
   refreshInbox: () => Promise<void>;
   totalUnread: number;
+  socketConnected: boolean;
 };
 
 const MessengerContext = createContext<MessengerContextValue | null>(null);
@@ -70,6 +74,7 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
   const [dock, setDock] = useState<DockItem[]>([]);
   const [inbox, setInbox] = useState<InboxRow[]>([]);
+  const [socketConnected, setSocketConnected] = useState(false);
   const eligibleUserIdRef = useRef<number | null>(null);
   eligibleUserIdRef.current = isMessengerEligible(user) ? user.id : null;
 
@@ -85,12 +90,58 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const markReadAndRefresh = useCallback(
+    async (conversationId: number) => {
+      try {
+        await markConversationRead(conversationId);
+        await refreshInbox();
+      } catch {
+        // Keep the last snapshot if read/inbox refresh fails.
+      }
+    },
+    [refreshInbox]
+  );
+
   useEffect(() => {
     if (isLoading) return;
     setDock([]);
     setInbox([]);
     if (!isMessengerEligible(user)) return;
     void refreshInbox();
+  }, [isLoading, user?.id, user?.role, refreshInbox]);
+
+  useEffect(() => {
+    if (isLoading) return;
+    if (!isMessengerEligible(user)) {
+      setSocketConnected(false);
+      return;
+    }
+
+    const socket: Socket = io(process.env.NEXT_PUBLIC_API_URL, { withCredentials: true });
+
+    const onConnect = () => setSocketConnected(true);
+    const onDisconnect = () => setSocketConnected(false);
+    const onMessageNew = (payload: unknown) => {
+      conversationEvents.dispatchEvent(new CustomEvent("message", { detail: payload }));
+      void refreshInbox();
+    };
+    const onUnread = () => {
+      void refreshInbox();
+    };
+
+    socket.on("connect", onConnect);
+    socket.on("disconnect", onDisconnect);
+    socket.on("message:new", onMessageNew);
+    socket.on("unread", onUnread);
+
+    return () => {
+      socket.off("connect", onConnect);
+      socket.off("disconnect", onDisconnect);
+      socket.off("message:new", onMessageNew);
+      socket.off("unread", onUnread);
+      socket.disconnect();
+      setSocketConnected(false);
+    };
   }, [isLoading, user?.id, user?.role, refreshInbox]);
 
   useEffect(() => {
@@ -163,8 +214,10 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
             ];
         return collapseOldestExpanded(next, conversationId);
       });
+
+      void markReadAndRefresh(conversationId);
     },
-    []
+    [markReadAndRefresh]
   );
 
   const closeThread = useCallback((conversationId: number) => {
@@ -181,16 +234,20 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
-  const expandThread = useCallback((conversationId: number) => {
-    if (!eligibleUserIdRef.current) return;
-    setDock((current) => {
-      if (!current.some((item) => item.conversationId === conversationId)) return current;
-      const next = current.map((item) =>
-        item.conversationId === conversationId ? { ...item, expanded: true } : item
-      );
-      return collapseOldestExpanded(next, conversationId);
-    });
-  }, []);
+  const expandThread = useCallback(
+    (conversationId: number) => {
+      if (!eligibleUserIdRef.current) return;
+      setDock((current) => {
+        if (!current.some((item) => item.conversationId === conversationId)) return current;
+        const next = current.map((item) =>
+          item.conversationId === conversationId ? { ...item, expanded: true } : item
+        );
+        return collapseOldestExpanded(next, conversationId);
+      });
+      void markReadAndRefresh(conversationId);
+    },
+    [markReadAndRefresh]
+  );
 
   const clearThreadTag = useCallback((conversationId: number) => {
     if (!eligibleUserIdRef.current) return;
@@ -218,7 +275,8 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
       clearThreadTag,
       inbox,
       refreshInbox,
-      totalUnread
+      totalUnread,
+      socketConnected
     }),
     [
       dock,
@@ -229,7 +287,8 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
       clearThreadTag,
       inbox,
       refreshInbox,
-      totalUnread
+      totalUnread,
+      socketConnected
     ]
   );
 

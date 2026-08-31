@@ -228,4 +228,24 @@ describe("ConversationService", () => {
       last_read_message_id: 50
     });
   });
+
+  it("invokes onRead after markRead", async () => {
+    vi.mocked(Conversation.findByPk).mockResolvedValue({
+      id: 1,
+      renter_user_id: 4,
+      vendor_user_id: 7
+    } as never);
+    vi.mocked(Message.findOne).mockResolvedValue({ id: 50 } as never);
+    vi.mocked(ConversationRead.upsert).mockResolvedValue({} as never);
+    const service = new ConversationService();
+    const onRead = vi.fn();
+    service.onRead = onRead;
+    const result = await service.markRead(1, 4);
+    expect(result).toEqual({ unread_count: 0 });
+    expect(onRead).toHaveBeenCalledWith({
+      conversationId: 1,
+      userId: 4,
+      unread_count: 0
+    });
+  });
 });

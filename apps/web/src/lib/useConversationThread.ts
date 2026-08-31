@@ -6,6 +6,7 @@ import { ApiError } from "./api";
 import { useAuth } from "./auth";
 import {
   MESSAGE_MAX_LENGTH,
+  conversationEvents,
   createConversationMessage,
   listConversationMessages,
   type ConversationMessage
@@ -89,6 +90,35 @@ export function useConversationThread(
       generationRef.current += 1;
     };
   }, [load, conversationId]);
+
+  useEffect(() => {
+    if (!conversationId || conversationId <= 0) return;
+
+    const onMessage = (event: Event) => {
+      const detail = (event as CustomEvent<{ conversation_id?: unknown; message?: ConversationMessage }>)
+        .detail;
+      if (!detail || Number(detail.conversation_id) !== Number(conversationId)) return;
+      const incoming = detail.message;
+      if (!incoming || incoming.id == null) return;
+      const incomingId = Number(incoming.id);
+      if (!Number.isFinite(incomingId)) return;
+
+      setMessages((current) => {
+        if (current.some((message) => message.id === incomingId)) return current;
+        const next = [...current.filter((message) => message.id >= 0), { ...incoming, id: incomingId }];
+        const serverIds = new Set(next.map((message) => message.id));
+        const locals = current.filter(
+          (message) => message.id < 0 || !serverIds.has(message.id)
+        );
+        return [...next, ...locals];
+      });
+    };
+
+    conversationEvents.addEventListener("message", onMessage);
+    return () => {
+      conversationEvents.removeEventListener("message", onMessage);
+    };
+  }, [conversationId]);
 
   useEffect(() => {
     if (!conversationId || conversationId <= 0) return;

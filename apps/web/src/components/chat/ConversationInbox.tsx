@@ -11,7 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { myReservations } from "@/lib/account";
 import { useAuth } from "@/lib/auth";
-import { openConversation } from "@/lib/conversations";
+import { openConversation, markConversationRead } from "@/lib/conversations";
 import { useMessenger } from "@/lib/MessengerContext";
 import { relativeNotificationTime } from "@/lib/notificationDisplay";
 import { cn } from "@/lib/utils";
@@ -77,7 +77,7 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
   const { user } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { inbox, refreshInbox } = useMessenger();
+  const { inbox, refreshInbox, socketConnected } = useMessenger();
 
   const conversationId = parsePositiveInt(searchParams.get("c"));
   const reservationId = parsePositiveInt(searchParams.get("reservation"));
@@ -95,6 +95,21 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
       cancelled = true;
     };
   }, [refreshInbox]);
+
+  useEffect(() => {
+    if (!conversationId) return;
+    let cancelled = false;
+    void markConversationRead(conversationId)
+      .then(() => {
+        if (!cancelled) return refreshInbox();
+      })
+      .catch(() => {
+        // Keep the last inbox snapshot if mark-read fails.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [conversationId, refreshInbox]);
 
   useEffect(() => {
     if (!user || !reservationId) {
@@ -327,6 +342,7 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
                     counterpartName={selectedRow?.counterpart.name ?? "Conversation"}
                     density="inbox"
                     tagReservationId={reservationId}
+                    pausePoll={socketConnected}
                   />
                 </div>
               ) : (
