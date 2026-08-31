@@ -46,10 +46,13 @@ export function useReservationThread(reservationId: number) {
         const next = await listReservationMessages(reservationId);
         if (generation !== generationRef.current) return;
         setMessages((current) => {
-          const temps = current.filter((message) => message.id < 0);
-          return [...next, ...temps];
+          const serverIds = new Set(next.map((message) => message.id));
+          const locals = current.filter(
+            (message) => message.id < 0 || !serverIds.has(message.id)
+          );
+          return [...next, ...locals];
         });
-        if (mode === "initial") setLoadError(null);
+        setLoadError(null);
       } catch (error: unknown) {
         if (generation !== generationRef.current) return;
         if (mode === "initial") {

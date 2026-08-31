@@ -57,11 +57,13 @@ export function ReservationThread({
     return messages;
   }, [density, messages]);
 
+  const lastMessageId = messages[messages.length - 1]?.id;
+
   useEffect(() => {
     const node = logRef.current;
     if (!node || !stickToBottomRef.current) return;
     node.scrollTop = node.scrollHeight;
-  }, [visibleMessages.length, density]);
+  }, [lastMessageId, density]);
 
   async function handleSend() {
     const failed = await send(draft);
