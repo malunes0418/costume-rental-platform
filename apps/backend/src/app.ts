@@ -92,6 +92,7 @@ app.use("/api/reviews", routes.reviews);
 app.use(routes.authMiddleware);
 
 app.use("/api/reservations", routes.reservations);
+app.use("/api/conversations", routes.conversations);
 app.use("/api/payments", routes.payments);
 app.use("/api/notifications", routes.notifications);
 app.use("/api/wishlist", routes.wishlist);

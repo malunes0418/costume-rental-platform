@@ -2,6 +2,7 @@ import auth from "./authRoutes";
 import health from "./healthRoutes";
 import costumes from "./costumeRoutes";
 import reservations from "./reservationRoutes";
+import conversations from "./conversationRoutes";
 import payments from "./paymentRoutes";
 import notifications from "./notificationRoutes";
 import wishlist from "./wishlistRoutes";
@@ -18,6 +19,7 @@ export default {
   health,
   costumes,
   reservations,
+  conversations,
   payments,
   notifications,
   wishlist,
