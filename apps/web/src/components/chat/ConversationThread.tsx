@@ -159,7 +159,7 @@ export function ConversationThread({
       ) : null}
 
       {messages.map((message) => {
-        const mine = message.sender_id === currentUserId;
+        const mine = Number(message.sender_id) === Number(currentUserId);
         return (
           <div key={message.id} className={cn("flex", mine ? "justify-end" : "justify-start")}>
             <div

@@ -39,7 +39,8 @@ export function MessengerDock() {
       aria-label="Messages"
     >
       {dock.map((item) => {
-        const unread = inbox.find((row) => row.id === item.conversationId)?.unread_count ?? 0;
+        const unread =
+          inbox.find((row) => Number(row.id) === Number(item.conversationId))?.unread_count ?? 0;
 
         if (!item.expanded) {
           return (

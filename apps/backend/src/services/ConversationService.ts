@@ -33,11 +33,39 @@ function toPlainRecord(value: object): Record<string, unknown> {
   return { ...value };
 }
 
+export type ConversationDto = {
+  id: number;
+  renter_user_id: number;
+  vendor_user_id: number;
+};
+
 export type ConversationOpened = {
-  conversation: Conversation;
+  conversation: ConversationDto;
   costume_id: number | null;
   reservation_id: number | null;
 };
+
+function toNumericConversation(conversation: Conversation): ConversationDto {
+  const plain = toPlainRecord(conversation);
+  return {
+    ...plain,
+    id: asNumber(plain.id ?? conversation.id),
+    renter_user_id: asNumber(plain.renter_user_id ?? conversation.renter_user_id),
+    vendor_user_id: asNumber(plain.vendor_user_id ?? conversation.vendor_user_id)
+  } as ConversationDto;
+}
+
+function toNumericMessage(message: Message): Message {
+  const plain = toPlainRecord(message);
+  return {
+    ...plain,
+    id: asNumber(plain.id ?? message.id),
+    conversation_id: asNumber(plain.conversation_id ?? message.conversation_id),
+    sender_id: asNumber(plain.sender_id ?? message.sender_id),
+    costume_id: asNumberOrNull(plain.costume_id ?? message.costume_id),
+    reservation_id: asNumberOrNull(plain.reservation_id ?? message.reservation_id)
+  } as Message;
+}
 
 export type InboxRow = {
   id: number;
@@ -112,7 +140,7 @@ export class ConversationService {
     });
 
     return {
-      conversation,
+      conversation: toNumericConversation(conversation),
       costume_id: parsed.costume_id ?? null,
       reservation_id: parsed.reservation_id ?? null
     };
@@ -196,10 +224,11 @@ export class ConversationService {
 
   async listMessages(conversationId: number, userId: number): Promise<Message[]> {
     await this.getForUser(conversationId, userId);
-    return Message.findAll({
+    const messages = await Message.findAll({
       where: { conversation_id: conversationId },
       order: [["created_at", "ASC"]]
     });
+    return messages.map(toNumericMessage);
   }
 
   async send(
@@ -237,27 +266,23 @@ export class ConversationService {
     conversation.updated_at = new Date();
     await conversation.save();
 
+    const numericMessage = toNumericMessage(message);
+
     if (this.onMessageCreated) {
       const recipientUserId =
         asNumber(conversation.renter_user_id) === asNumber(userId)
           ? conversation.vendor_user_id
           : conversation.renter_user_id;
-      const plain = toPlainRecord(message);
       this.onMessageCreated({
         conversationId: asNumber(conversation.id),
         renterUserId: asNumber(conversation.renter_user_id),
         vendorUserId: asNumber(conversation.vendor_user_id),
-        message: {
-          ...plain,
-          id: asNumber(plain.id ?? message.id),
-          sender_id: asNumber(plain.sender_id ?? message.sender_id),
-          conversation_id: asNumber(plain.conversation_id ?? message.conversation_id)
-        } as Message,
+        message: numericMessage,
         recipientUserId: asNumber(recipientUserId)
       });
     }
 
-    return message;
+    return numericMessage;
   }
 
   async markRead(conversationId: number, userId: number): Promise<{ unread_count: number }> {

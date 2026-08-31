@@ -51,10 +51,11 @@ export function useConversationThread(
         const next = await listConversationMessages(conversationId);
         if (generation !== generationRef.current) return;
         setMessages((current) => {
-          const serverIds = new Set(next.map((message) => message.id));
-          const locals = current.filter(
-            (message) => message.id < 0 || !serverIds.has(message.id)
-          );
+          const serverIds = new Set(next.map((message) => Number(message.id)));
+          const locals = current.filter((message) => {
+            const id = Number(message.id);
+            return id < 0 || !serverIds.has(id);
+          });
           return [...next, ...locals];
         });
         setLoadError(null);
@@ -104,12 +105,16 @@ export function useConversationThread(
       if (!Number.isFinite(incomingId)) return;
 
       setMessages((current) => {
-        if (current.some((message) => message.id === incomingId)) return current;
-        const next = [...current.filter((message) => message.id >= 0), { ...incoming, id: incomingId }];
-        const serverIds = new Set(next.map((message) => message.id));
-        const locals = current.filter(
-          (message) => message.id < 0 || !serverIds.has(message.id)
-        );
+        if (current.some((message) => Number(message.id) === incomingId)) return current;
+        const next = [
+          ...current.filter((message) => Number(message.id) >= 0),
+          { ...incoming, id: incomingId }
+        ];
+        const serverIds = new Set(next.map((message) => Number(message.id)));
+        const locals = current.filter((message) => {
+          const id = Number(message.id);
+          return id < 0 || !serverIds.has(id);
+        });
         return [...next, ...locals];
       });
     };
@@ -196,9 +201,10 @@ export function useConversationThread(
           return null;
         }
         setMessages((current) => {
-          const withoutTemp = current.filter((message) => message.id !== tempId);
-          if (withoutTemp.some((message) => message.id === created.id)) return withoutTemp;
-          return [...withoutTemp, created];
+          const withoutTemp = current.filter((message) => Number(message.id) !== tempId);
+          const createdId = Number(created.id);
+          if (withoutTemp.some((message) => Number(message.id) === createdId)) return withoutTemp;
+          return [...withoutTemp, { ...created, id: createdId }];
         });
         return null;
       } catch (error: unknown) {
@@ -208,7 +214,7 @@ export function useConversationThread(
         ) {
           return trimmed;
         }
-        setMessages((current) => current.filter((message) => message.id !== tempId));
+        setMessages((current) => current.filter((message) => Number(message.id) !== tempId));
         setSendError(errorMessage(error, "Unable to send message."));
         return trimmed;
       } finally {

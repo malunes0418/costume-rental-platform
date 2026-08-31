@@ -181,6 +181,67 @@ describe("ConversationService", () => {
     );
   });
 
+  it("returns numeric ids from open, listMessages, and send", async () => {
+    vi.mocked(User.findByPk).mockResolvedValue({ id: 7 } as never);
+    vi.mocked(Conversation.findOrCreate).mockResolvedValue([
+      { id: "1", renter_user_id: "4", vendor_user_id: "7" },
+      true
+    ] as never);
+    vi.mocked(Conversation.findByPk).mockResolvedValue({
+      id: "1",
+      renter_user_id: "4",
+      vendor_user_id: "7",
+      save: vi.fn(),
+      updated_at: new Date()
+    } as never);
+    vi.mocked(Message.findAll).mockResolvedValue([
+      {
+        id: "10",
+        conversation_id: "1",
+        sender_id: "4",
+        content: "Hi",
+        costume_id: "3",
+        reservation_id: null
+      }
+    ] as never);
+    vi.mocked(Message.create).mockResolvedValue({
+      id: "50",
+      conversation_id: "1",
+      sender_id: "4",
+      content: "Hi",
+      costume_id: "3",
+      reservation_id: null
+    } as never);
+
+    const service = new ConversationService();
+    const opened = await service.open(4, { as: "renter", vendor_user_id: 7 });
+    expect(opened.conversation.id).toBe(1);
+    expect(opened.conversation.renter_user_id).toBe(4);
+    expect(opened.conversation.vendor_user_id).toBe(7);
+
+    const messages = await service.listMessages(1, 4);
+    expect(messages[0]).toEqual(
+      expect.objectContaining({
+        id: 10,
+        conversation_id: 1,
+        sender_id: 4,
+        costume_id: 3,
+        reservation_id: null
+      })
+    );
+
+    const sent = await service.send(1, 4, { content: "Hi" });
+    expect(sent).toEqual(
+      expect.objectContaining({
+        id: 50,
+        conversation_id: 1,
+        sender_id: 4,
+        costume_id: 3,
+        reservation_id: null
+      })
+    );
+  });
+
   it("emits numeric ids on onMessageCreated", async () => {
     vi.mocked(Conversation.findByPk).mockResolvedValue({
       id: "1",
