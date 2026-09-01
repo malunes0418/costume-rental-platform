@@ -103,6 +103,29 @@ describe("ReservationService", () => {
     expect(save).toHaveBeenCalled();
   });
 
+  it("refuses checkout when the costume has a blocking overlap", async () => {
+    vi.mocked(User.findByPk).mockResolvedValue({ id: 4, name: "Cay" } as never);
+    vi.mocked(Reservation.findOne).mockResolvedValue({
+      id: 55,
+      user_id: 4,
+      status: "CART",
+      vendor_status: "NOT_REQUIRED",
+      start_date: "2026-10-01",
+      end_date: "2026-10-03",
+      fulfillment: { id: 1 },
+      items: [{ costume_id: 10, quantity: 1, Costume: { owner_id: 7, name: "Elsa" } }],
+      save: vi.fn(async () => undefined)
+    } as never);
+    vi.mocked(Costume.findByPk).mockResolvedValue(bookableCostume() as never);
+    vi.mocked(Reservation.findAll).mockResolvedValue([
+      { items: [{ costume_id: 10, quantity: 3 }] }
+    ] as never);
+    const service = new ReservationService();
+    await expect(service.checkout(4, { reservationId: 55 })).rejects.toThrow(
+      "Insufficient availability for selected dates"
+    );
+  });
+
   it("refuses checkout without rental dates", async () => {
     vi.mocked(User.findByPk).mockResolvedValue({ id: 4 } as never);
     vi.mocked(Reservation.findOne).mockResolvedValue({
