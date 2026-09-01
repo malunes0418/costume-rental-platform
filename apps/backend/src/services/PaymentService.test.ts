@@ -57,7 +57,8 @@ describe("PaymentService", () => {
   });
 
   it("uploadProof creates a PENDING initial payment for the renter", async () => {
-    vi.mocked(Reservation.findOne).mockResolvedValue(reservationRow() as never);
+    const reservation = reservationRow();
+    vi.mocked(Reservation.findOne).mockResolvedValue(reservation as never);
     vi.mocked(Payment.findAll).mockResolvedValue([] as never);
     vi.mocked(Reservation.findAll).mockResolvedValue([reservationRow()] as never);
     vi.mocked(Payment.create).mockResolvedValue({
@@ -75,6 +76,7 @@ describe("PaymentService", () => {
 
     const result = await service.uploadProof(4, { reservationIds: "[55]", amount: 1500 }, file);
     expect(result.status).toBe("PENDING");
+    expect(reservation.status).toBe("PENDING_PAYMENT");
     expect(Payment.create).toHaveBeenCalledWith(
       expect.objectContaining({
         reservation_ids: [55],
@@ -146,7 +148,7 @@ describe("PaymentService", () => {
 
   it("vendorReview REJECTED leaves reservation status unchanged", async () => {
     const res = reservationRow();
-    vi.mocked(Payment.findByPk).mockResolvedValue({
+    const payment = {
       id: 9,
       status: "PENDING",
       proof_url: "/uploads/proof/a.png",
@@ -159,10 +161,12 @@ describe("PaymentService", () => {
       toJSON() {
         return { id: 9, status: this.status, proof_url: this.proof_url };
       }
-    } as never);
+    };
+    vi.mocked(Payment.findByPk).mockResolvedValue(payment as never);
     vi.mocked(Reservation.findAll).mockResolvedValue([res] as never);
 
     await service.vendorReview(7, { paymentId: 9, status: "REJECTED" });
+    expect(payment.status).toBe("REJECTED");
     expect(res.status).toBe("PENDING_PAYMENT");
   });
 
