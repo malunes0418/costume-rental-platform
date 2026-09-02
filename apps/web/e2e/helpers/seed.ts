@@ -166,12 +166,6 @@ export async function checkoutCartWithProof(page: Page) {
   await checkout.click();
   await page.getByTestId("payment-proof-input").setInputFiles(pngFile());
   await page.getByTestId("payment-proof-submit").click();
-
-  const success = page.getByText(/payment received|curtain call/i).first();
-  const alert = page.getByRole("alert");
-  await expect(success.or(alert)).toBeVisible();
-  if (!(await success.isVisible()) && (await alert.isVisible())) {
-    throw new Error(`Payment did not succeed: ${(await alert.innerText()).trim()}`);
-  }
-  await expect(success).toBeVisible();
+  // Sonner keeps an empty role="alert" live region; do not treat that as payment failure.
+  await expect(page.getByTestId("checkout-success")).toBeVisible();
 }

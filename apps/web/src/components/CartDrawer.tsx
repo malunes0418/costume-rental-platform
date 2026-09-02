@@ -679,7 +679,10 @@ export function CartDrawer() {
               </div>
             </div>
           ) : (
-            <div className="flex h-full flex-col items-center justify-center gap-6 px-4 text-center">
+            <div
+              data-testid="checkout-success"
+              className="flex h-full flex-col items-center justify-center gap-6 px-4 text-center"
+            >
               <div className="flex size-20 items-center justify-center rounded-full border border-primary/25 bg-brand-coral-soft text-primary">
                 <svg className="size-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
