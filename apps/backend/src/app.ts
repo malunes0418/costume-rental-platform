@@ -76,6 +76,10 @@ if (process.env.NODE_ENV !== "production") {
   app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openApiDocument));
 }
 
+app.get("/health", (_req, res) => {
+  res.sendStatus(204);
+});
+
 app.head("/health", (_req, res) => {
   res.sendStatus(204);
 });

@@ -58,7 +58,17 @@ public/uploads/
 # skills
 .skills
 
+# Superpowers brainstorm mockups
+.superpowers/
+
 # turbo
 .turbo
 # Nested app locks break monorepo installs; keep a single root lockfile
 apps/*/package-lock.json
+
+# Playwright
+apps/web/playwright-report/
+apps/web/test-results/
+apps/web/blob-report/
+apps/web/playwright/.auth/
+apps/web/e2e/.auth/
