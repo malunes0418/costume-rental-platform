@@ -148,6 +148,7 @@ export async function completeReservationWizard(page: Page) {
 
   await expect(confirm).toBeVisible();
   await confirm.click();
+  await expect(page.getByText(/added to cart|already in your cart/i).first()).toBeVisible();
   await expect(dialog).toBeHidden();
 }
 
@@ -165,5 +166,12 @@ export async function checkoutCartWithProof(page: Page) {
   await checkout.click();
   await page.getByTestId("payment-proof-input").setInputFiles(pngFile());
   await page.getByTestId("payment-proof-submit").click();
-  await expect(page.getByText(/payment received|curtain call/i).first()).toBeVisible();
+
+  const success = page.getByText(/payment received|curtain call/i).first();
+  const alert = page.getByRole("alert");
+  await expect(success.or(alert)).toBeVisible();
+  if (!(await success.isVisible()) && (await alert.isVisible())) {
+    throw new Error(`Payment did not succeed: ${(await alert.innerText()).trim()}`);
+  }
+  await expect(success).toBeVisible();
 }

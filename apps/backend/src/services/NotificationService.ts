@@ -1,7 +1,23 @@
 import type { Request } from "express";
+import { env } from "../config/env";
+import { mailer } from "../config/mailer";
 import { Notification } from "../models/Notification";
 import { User } from "../models/User";
-import { mailer } from "../config/mailer";
+
+export function shouldAttemptNotificationEmail(host: string) {
+  return !/(^|\.)example\.com$/i.test(host);
+}
+
+async function sendNotificationEmail(to: string, subject: string, text: string) {
+  if (!shouldAttemptNotificationEmail(env.emailHost)) {
+    return;
+  }
+  try {
+    await mailer.sendMail({ to, subject, text });
+  } catch (error) {
+    console.error("Failed to send notification email", error);
+  }
+}
 
 export class NotificationService {
   async create(userId: number, type: string, title: string, message: string) {
@@ -13,11 +29,7 @@ export class NotificationService {
     });
     const user = await User.findByPk(userId);
     if (user && user.email) {
-      await mailer.sendMail({
-        to: user.email,
-        subject: title,
-        text: message
-      });
+      await sendNotificationEmail(user.email, title, message);
     }
     return notification;
   }
@@ -34,11 +46,7 @@ export class NotificationService {
       });
       notifications.push(n);
       if (admin.email) {
-        await mailer.sendMail({
-          to: admin.email,
-          subject: title,
-          text: message
-        });
+        await sendNotificationEmail(admin.email, title, message);
       }
     }
     return notifications;
