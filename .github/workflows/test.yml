@@ -95,6 +95,8 @@ jobs:
       - name: Start backend
         run: node apps/backend/dist/server.js &
       - name: Start web
+        env:
+          PORT: 3000
         run: npm --workspace web run start &
       - name: Wait for health
         run: |
