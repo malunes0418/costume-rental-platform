@@ -20,14 +20,24 @@ test("renter message appears in vendor inbox", async ({ renterPage, vendorPage }
   await expect(renterPage.getByText("0/2000")).toBeVisible();
 
   await vendorPage.goto("/vendor/messages");
-  const ping = vendorPage.getByText(body);
-  try {
-    await expect(ping).toBeVisible({ timeout: 15_000 });
-  } catch {
-    await vendorPage.reload();
-    const thread = vendorPage.getByRole("listitem", { name: /charlie customer/i });
-    await expect(thread).toBeVisible();
-    await thread.click();
-    await expect(vendorPage.getByText(body)).toBeVisible();
+  await expect(vendorPage.getByRole("listitem").first()).toBeVisible({ timeout: 15_000 });
+  await vendorPage.reload();
+  await expect(vendorPage.getByRole("listitem").first()).toBeVisible();
+
+  const threadWithPing = vendorPage.getByRole("listitem").filter({ hasText: body });
+  if (await threadWithPing.count()) {
+    await threadWithPing.first().click();
+  } else {
+    const threads = vendorPage.getByRole("listitem");
+    const total = await threads.count();
+    for (let i = 0; i < total; i++) {
+      const pending = vendorPage.waitForResponse(
+        (res) => /\/api\/conversations\/\d+\/messages/.test(res.url()) && res.ok()
+      );
+      await threads.nth(i).click();
+      await pending;
+      if ((await vendorPage.getByRole("log").getByText(body).count()) > 0) break;
+    }
   }
+  await expect(vendorPage.getByRole("log").getByText(body)).toBeVisible();
 });
