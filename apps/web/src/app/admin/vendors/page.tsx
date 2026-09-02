@@ -107,7 +107,12 @@ export default function AdminVendorsPage() {
         ) : (
           <div className="rounded-xl border border-border divide-y divide-border bg-card">
             {pendingVendors.map((v) => (
-              <div key={v.id} className="flex flex-col gap-4 px-6 py-5 sm:flex-row sm:items-center sm:justify-between transition-colors hover:bg-muted/30">
+              <div
+                key={v.id}
+                data-testid="admin-vendor-row"
+                data-email={v.User?.email || ""}
+                className="flex flex-col gap-4 px-6 py-5 sm:flex-row sm:items-center sm:justify-between transition-colors hover:bg-muted/30"
+              >
                 <div>
                   <p className="font-display text-lg font-semibold text-foreground">
                     {v.store_name || v.business_name || `Vendor Application #${v.id}`}
@@ -134,6 +139,7 @@ export default function AdminVendorsPage() {
                 <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
+                    data-testid="admin-vendor-approve"
                     disabled={actioning === v.user_id}
                     onClick={() => handle(v.user_id, "approve")}
                     className="flex h-9 items-center gap-1.5 rounded-xl border border-emerald-400/40 px-4 text-[10px] font-semibold uppercase tracking-widest text-emerald-700 transition-colors hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-900/20 disabled:opacity-40"

@@ -543,6 +543,7 @@ export function CartDrawer() {
                       </div>
                       <button
                         type="button"
+                        data-testid="cart-checkout"
                         onClick={() => handleProceedToPayment(group.vendorId)}
                         disabled={
                           selectedInGroup.length === 0 ||
@@ -668,6 +669,7 @@ export function CartDrawer() {
                   )}
                   <input
                     id="receipt-upload"
+                    data-testid="payment-proof-input"
                     type="file"
                     className="hidden"
                     accept="image/*,application/pdf"
@@ -707,6 +709,7 @@ export function CartDrawer() {
           <div className="border-t border-border bg-muted/20 p-6">
             <button
               type="button"
+              data-testid="payment-proof-submit"
               onClick={() => void handleUploadAndPay()}
               disabled={isProcessing || !file}
               className={cn(

@@ -191,6 +191,7 @@ export default function LoginPage() {
                   </Label>
                   <Input
                     id="login-email"
+                    data-testid="login-email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     type="email"
@@ -211,6 +212,7 @@ export default function LoginPage() {
                   <div className="relative">
                     <Input
                       id="login-password"
+                      data-testid="login-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       type={showPassword ? "text" : "password"}
@@ -232,6 +234,7 @@ export default function LoginPage() {
 
                 <Button
                   id="login-submit-btn"
+                  data-testid="login-submit"
                   type="submit"
                   disabled={isSubmitting}
                   className="mt-1 h-12 w-full rounded-xl text-xs font-semibold uppercase tracking-[0.18em] shadow-coral shadow-coral-hover hover-snap"

@@ -111,6 +111,7 @@ export function ConversationThread({
           disabled={composerDisabled}
           onChange={(event) => setDraft(event.target.value)}
           aria-label="Message"
+          data-testid="messenger-composer"
         />
       ) : (
         <textarea
@@ -121,6 +122,7 @@ export function ConversationThread({
           rows={3}
           onChange={(event) => setDraft(event.target.value)}
           aria-label="Message"
+          data-testid="messenger-composer"
           className="min-h-20 w-full rounded-xl border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:opacity-50"
         />
       )}
@@ -129,7 +131,7 @@ export function ConversationThread({
         <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
           {draft.trim().length}/{MESSAGE_MAX_LENGTH}
         </p>
-        <Button type="submit" size="sm" className={actionLabelClass} disabled={!canSend}>
+        <Button type="submit" size="sm" className={actionLabelClass} disabled={!canSend} data-testid="messenger-send">
           {sending ? "Sending…" : "Send"}
         </Button>
       </div>

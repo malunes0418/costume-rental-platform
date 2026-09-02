@@ -210,6 +210,7 @@ export function AddCostumeModal({
               <Label htmlFor="name">Costume Name <span className="text-destructive">*</span></Label>
               <Input
                 id="name"
+                data-testid="costume-name"
                 placeholder="e.g. Victorian Vampire"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -441,6 +442,7 @@ export function AddCostumeModal({
                     accept="image/*"
                     multiple
                     className="hidden"
+                    data-testid="costume-image-input"
                     onChange={handleImageChange}
                   />
                 </label>
@@ -452,7 +454,7 @@ export function AddCostumeModal({
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={submitting}>
+            <Button type="submit" disabled={submitting} data-testid="costume-create-submit">
               {submitting ? "Adding..." : "Add Costume"}
             </Button>
           </DialogFooter>

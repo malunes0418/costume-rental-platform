@@ -1019,6 +1019,7 @@ export default function VendorReservationsPage() {
                       </button>
                       <button
                         type="button"
+                        data-testid="vendor-review-approve"
                         onClick={() => handlePaymentReview(selectedPayment.id, "APPROVED")}
                         disabled={actioningId === selectedPayment.id}
                         className="hover-snap inline-flex h-11 items-center justify-center gap-1.5 rounded-md bg-primary px-5 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground shadow-coral transition-colors hover:bg-primary/90 disabled:opacity-40"
@@ -1073,6 +1074,7 @@ export default function VendorReservationsPage() {
                         <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
                           <button
                             type="button"
+                            data-testid="vendor-reservation-reject"
                             onClick={() => handleReject(selectedReservation.id)}
                             disabled={actioningId === selectedReservation.id}
                             className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-destructive/30 bg-background px-5 text-[10px] font-semibold uppercase tracking-widest text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-40"
@@ -1090,6 +1092,7 @@ export default function VendorReservationsPage() {
                           </button>
                           <button
                             type="button"
+                            data-testid="vendor-reservation-approve"
                             onClick={() => handleApprove(selectedReservation.id)}
                             disabled={actioningId === selectedReservation.id}
                             className="hover-snap inline-flex h-11 items-center justify-center gap-1.5 rounded-md bg-primary px-5 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground shadow-coral transition-colors hover:bg-primary/90 disabled:opacity-40"

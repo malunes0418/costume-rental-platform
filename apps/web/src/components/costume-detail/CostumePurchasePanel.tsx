@@ -179,7 +179,11 @@ export function CostumePurchasePanel({
           </Alert>
         ) : showActions ? (
           <div className="grid gap-2.5 pt-1">
-            <Button className="h-12 text-base font-semibold hover-snap" onClick={onReserve}>
+            <Button
+              className="h-12 text-base font-semibold hover-snap"
+              data-testid="reserve-cta"
+              onClick={onReserve}
+            >
               Reserve this look
             </Button>
             <Button
@@ -191,7 +195,12 @@ export function CostumePurchasePanel({
               {isAddingToCart ? "Adding..." : "Add to cart"}
             </Button>
             {onMessageVendor ? (
-              <Button variant="outline" className="h-12 text-base font-semibold" onClick={onMessageVendor}>
+              <Button
+                variant="outline"
+                className="h-12 text-base font-semibold"
+                data-testid="message-vendor"
+                onClick={onMessageVendor}
+              >
                 Message vendor
               </Button>
             ) : null}
