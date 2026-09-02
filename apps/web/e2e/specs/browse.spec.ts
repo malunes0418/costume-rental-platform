@@ -1,32 +1,7 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
+import { pickRentalDates } from "../helpers/seed";
 
 test.use({ storageState: { cookies: [], origins: [] } });
-
-async function pickRentalDates(page: Page) {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() + 21);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 2);
-
-  await page.getByRole("button", { name: "Start date" }).click();
-  await selectCalendarDay(page, start);
-  await page.getByRole("button", { name: "End date" }).click();
-  await selectCalendarDay(page, end);
-}
-
-async function selectCalendarDay(page: Page, date: Date) {
-  const calendar = page.locator("[data-slot=calendar]");
-  await expect(calendar).toBeVisible();
-
-  const targetMonth = date.toLocaleDateString(undefined, { month: "long", year: "numeric" });
-  for (let i = 0; i < 3; i++) {
-    if (await calendar.getByText(targetMonth).isVisible()) break;
-    await calendar.getByRole("button", { name: /next month/i }).click();
-  }
-
-  await calendar.locator(`[data-day="${date.toLocaleDateString()}"]`).click();
-}
 
 test("browse search opens a costume detail", async ({ page }) => {
   await page.goto("/");
