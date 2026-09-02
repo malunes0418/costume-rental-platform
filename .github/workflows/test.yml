@@ -63,6 +63,14 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - name: Hide classic Yarn
+        run: |
+          # Ubuntu runners ship Yarn 1.22, which aborts on packageManager npm@…
+          # Next.js SWC download then fails with "Failed to get registry from yarn".
+          for bin in yarn yarnpkg; do
+            bin_path="$(command -v "$bin" || true)"
+            if [ -n "$bin_path" ]; then sudo rm -f "$bin_path"; fi
+          done
       - run: npx playwright install --with-deps chromium
         working-directory: apps/web
       - name: Write backend env
