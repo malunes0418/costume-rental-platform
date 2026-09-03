@@ -117,13 +117,55 @@ export function firstVendorOwnedCostumeId(
   reservation: ReservationCostumeAccess | null,
   vendorUserId: number
 ): number | null {
-  if (!reservation) return null;
-  const match = (reservation.items ?? []).find(
-    (item) => itemOwnerId(item) === Number(vendorUserId)
-  );
-  if (!match) return null;
-  const id = itemCostumeId(match);
-  return Number.isFinite(id) && id > 0 ? id : null;
+  return vendorOwnedCostumeIds(reservation, vendorUserId)[0] ?? null;
+}
+
+export function vendorOwnedCostumeIds(
+  reservation: ReservationCostumeAccess | null,
+  vendorUserId: number
+): number[] {
+  if (!reservation) return [];
+  const ids: number[] = [];
+  for (const item of reservation.items ?? []) {
+    if (itemOwnerId(item) !== Number(vendorUserId)) continue;
+    const id = itemCostumeId(item);
+    if (!Number.isFinite(id) || id <= 0) continue;
+    if (!ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
+export type ExistingCostumeConversation = {
+  costume_id?: number | string | null;
+  updated_at?: Date | string | number | null;
+};
+
+export function preferExistingOrFirstCostumeId(
+  vendorOwnedIds: number[],
+  existingConversations: ExistingCostumeConversation[] = []
+): number | null {
+  if (vendorOwnedIds.length === 0) return null;
+  if (vendorOwnedIds.length === 1) return vendorOwnedIds[0];
+  const owned = new Set(vendorOwnedIds.map(Number));
+  const matching = existingConversations.filter((conversation) => {
+    const id = Number(conversation.costume_id);
+    return Number.isFinite(id) && owned.has(id);
+  });
+  matching.sort((a, b) => {
+    const ta = new Date(a.updated_at ?? 0).getTime();
+    const tb = new Date(b.updated_at ?? 0).getTime();
+    return tb - ta;
+  });
+  const preferred = Number(matching[0]?.costume_id);
+  if (Number.isFinite(preferred) && preferred > 0) return preferred;
+  return vendorOwnedIds[0];
+}
+
+export function isPublicCostumeListing(
+  costume: { status?: string | null; is_active?: boolean | number | null } | null | undefined
+): boolean {
+  if (!costume) return false;
+  return costume.status === "ACTIVE" && Boolean(costume.is_active);
 }
 
 export type ConversationCostumeSummary = {

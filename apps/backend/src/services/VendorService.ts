@@ -28,9 +28,8 @@ import {
   type CostumePricingConfigInput,
   type PricingMode
 } from "../utils/pricing";
-import { firstVendorOwnedCostumeId } from "../domain/conversationRules";
-import { conversationService } from "./conversationServiceSingleton";
 import { FulfillmentService } from "./FulfillmentService";
+import { conversationService } from "./conversationServiceSingleton";
 import { HandoffService } from "./HandoffService";
 import { assertInitialPaymentApprovedForVendorReview } from "./reservationPaymentGuards";
 import {
@@ -181,32 +180,17 @@ export class VendorService {
     const { reservation } = await this.findReservationForParticipant(reservationId, userId);
     const renterUserId = Number(reservation.user_id);
     const vendorUserId = this.vendorUserIdFromReservation(reservation);
-    const costumeId = firstVendorOwnedCostumeId(
-      {
-        user_id: renterUserId,
-        items: ((reservation as any).items || []) as Array<{
-          Costume?: { id?: number | null; owner_id?: number | null };
-        }>
-      },
-      vendorUserId
-    );
-    if (costumeId == null) {
-      throw new Error("Conversation not found");
-    }
-
     const opened =
       Number(userId) === vendorUserId
         ? await conversationService.open(userId, {
             as: "vendor",
             renter_user_id: renterUserId,
-            reservation_id: reservation.id,
-            costume_id: costumeId
+            reservation_id: reservation.id
           })
         : await conversationService.open(userId, {
             as: "renter",
             vendor_user_id: vendorUserId,
-            reservation_id: reservation.id,
-            costume_id: costumeId
+            reservation_id: reservation.id
           });
 
     return { reservation, opened };

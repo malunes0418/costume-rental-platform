@@ -9,6 +9,9 @@ import {
   requireCostumeId,
   vendorHasCostumeOnReservation,
   firstVendorOwnedCostumeId,
+  vendorOwnedCostumeIds,
+  preferExistingOrFirstCostumeId,
+  isPublicCostumeListing,
   toCostumeSummary
 } from "./conversationRules";
 
@@ -158,6 +161,62 @@ describe("firstVendorOwnedCostumeId", () => {
         7
       )
     ).toBeNull();
+  });
+});
+
+describe("preferExistingOrFirstCostumeId", () => {
+  const reservation = {
+    user_id: 4,
+    items: [
+      { Costume: { id: 3, owner_id: 7 } },
+      { Costume: { id: 9, owner_id: 7 } }
+    ]
+  };
+
+  it("returns the only vendor-owned costume without looking at existing threads", () => {
+    expect(
+      preferExistingOrFirstCostumeId(vendorOwnedCostumeIds(
+        { user_id: 4, items: [{ Costume: { id: 3, owner_id: 7 } }] },
+        7
+      ), [{ costume_id: 99, updated_at: new Date("2026-09-03") }])
+    ).toBe(3);
+  });
+
+  it("prefers the most recently updated matching conversation when several costumes are on the booking", () => {
+    const ids = vendorOwnedCostumeIds(reservation, 7);
+    expect(ids).toEqual([3, 9]);
+    expect(
+      preferExistingOrFirstCostumeId(ids, [
+        { costume_id: 3, updated_at: new Date("2026-01-01") },
+        { costume_id: 9, updated_at: new Date("2026-09-01") }
+      ])
+    ).toBe(9);
+  });
+
+  it("falls back to the first vendor-owned item when no matching thread exists", () => {
+    expect(
+      preferExistingOrFirstCostumeId(vendorOwnedCostumeIds(reservation, 7), [
+        { costume_id: 99, updated_at: new Date("2026-09-01") }
+      ])
+    ).toBe(3);
+  });
+
+  it("returns null when the vendor owns none", () => {
+    expect(preferExistingOrFirstCostumeId([], [])).toBeNull();
+  });
+});
+
+describe("isPublicCostumeListing", () => {
+  it("allows ACTIVE and is_active listings", () => {
+    expect(isPublicCostumeListing({ status: "ACTIVE", is_active: true })).toBe(true);
+  });
+
+  it("rejects unpublished or inactive listings", () => {
+    expect(isPublicCostumeListing({ status: "DRAFT", is_active: true })).toBe(false);
+    expect(isPublicCostumeListing({ status: "HIDDEN", is_active: true })).toBe(false);
+    expect(isPublicCostumeListing({ status: "FLAGGED", is_active: true })).toBe(false);
+    expect(isPublicCostumeListing({ status: "ACTIVE", is_active: false })).toBe(false);
+    expect(isPublicCostumeListing(null)).toBe(false);
   });
 });
 

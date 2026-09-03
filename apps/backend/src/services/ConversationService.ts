@@ -2,18 +2,22 @@ import { Op } from "sequelize";
 import {
   assertNotSelf,
   isParticipant,
+  isPublicCostumeListing,
   keepCostumeTag,
   keepReservationTag,
   parseOpenConversationRequest,
+  preferExistingOrFirstCostumeId,
   requireCostumeId,
   toCostumeSummary,
   toCounterpart,
   unreadCount,
   vendorHasCostumeOnReservation,
+  vendorOwnedCostumeIds,
   type ConversationCostumeSummary,
   type ConversationCounterpart,
   type CostumeForSummary,
-  type CostumeImageForSummary
+  type CostumeImageForSummary,
+  type ExistingCostumeConversation
 } from "../domain/conversationRules";
 import { Conversation } from "../models/Conversation";
 import { ConversationRead } from "../models/ConversationRead";
@@ -153,18 +157,21 @@ export class ConversationService {
       vendorUserId = asNumber(userId);
       renterUserId = asNumber(parsed.renter_user_id);
       counterpartUserId = renterUserId;
+      if (!parsed.reservation_id) {
+        throw new Error("Conversation not found");
+      }
+    }
+
+    if (parsed.reservation_id) {
       await this.assertVendorSharedBooking(vendorUserId, renterUserId, parsed.reservation_id);
     }
 
-    const costumeId = requireCostumeId(parsed.costume_id);
-    if (parsed.as === "vendor") {
-      await this.assertVendorCostumeOnReservation(
-        vendorUserId,
-        renterUserId,
-        parsed.reservation_id,
-        costumeId
-      );
-    }
+    const costumeId = await this.resolveOpenCostumeId(
+      parsed.costume_id,
+      parsed.reservation_id,
+      renterUserId,
+      vendorUserId
+    );
 
     assertNotSelf(renterUserId, vendorUserId);
 
@@ -175,7 +182,10 @@ export class ConversationService {
       throw new Error("User not found");
     }
 
-    const costume = await this.requireVendorOwnedCostume(costumeId, vendorUserId);
+    const requirePublic = parsed.as === "renter" && !parsed.reservation_id;
+    const costume = await this.requireVendorOwnedCostume(costumeId, vendorUserId, {
+      requirePublic
+    });
 
     const [conversation] = await Conversation.findOrCreate({
       where: {
@@ -436,13 +446,77 @@ export class ConversationService {
     }
   }
 
-  private async requireVendorOwnedCostume(costumeId: number, vendorUserId: number) {
+  private async resolveOpenCostumeId(
+    explicitCostumeId: number | undefined,
+    reservationId: number | undefined,
+    renterUserId: number,
+    vendorUserId: number
+  ): Promise<number> {
+    if (explicitCostumeId) {
+      if (reservationId) {
+        await this.assertVendorCostumeOnReservation(
+          vendorUserId,
+          renterUserId,
+          reservationId,
+          explicitCostumeId
+        );
+      }
+      return requireCostumeId(explicitCostumeId);
+    }
+    if (!reservationId) {
+      return requireCostumeId(explicitCostumeId);
+    }
+    const inferred = await this.inferCostumeIdFromReservation(
+      reservationId,
+      renterUserId,
+      vendorUserId
+    );
+    if (inferred == null) {
+      throw new Error("Conversation not found");
+    }
+    return inferred;
+  }
+
+  private async inferCostumeIdFromReservation(
+    reservationId: number,
+    renterUserId: number,
+    vendorUserId: number
+  ): Promise<number | null> {
+    const reservation = await this.loadReservationWithItems(reservationId);
+    const ids = vendorOwnedCostumeIds(
+      reservation
+        ? { user_id: asNumber(reservation.user_id), items: reservation.items }
+        : null,
+      vendorUserId
+    );
+    let existing: ExistingCostumeConversation[] = [];
+    if (ids.length > 1) {
+      existing =
+        ((await Conversation.findAll({
+          where: {
+            renter_user_id: renterUserId,
+            vendor_user_id: vendorUserId,
+            costume_id: { [Op.in]: ids }
+          }
+        })) as ExistingCostumeConversation[] | null) ?? [];
+    }
+    return preferExistingOrFirstCostumeId(ids, existing);
+  }
+
+  private async requireVendorOwnedCostume(
+    costumeId: number,
+    vendorUserId: number,
+    options: { requirePublic?: boolean } = {}
+  ) {
     const costume = (await Costume.findByPk(costumeId, {
       include: [{ model: CostumeImage }]
     })) as CostumeWithImages | null;
     const tag =
       costume && costume.owner_id != null ? { owner_id: asNumber(costume.owner_id) } : null;
     if (!keepCostumeTag(tag, asNumber(vendorUserId))) {
+      throw new Error("Costume not found");
+    }
+    if (options.requirePublic && !isPublicCostumeListing(costume)) {
       throw new Error("Costume not found");
     }
     return costume;
