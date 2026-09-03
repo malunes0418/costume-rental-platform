@@ -51,7 +51,11 @@ export function ReservationCostumePicker({
         if (!next) onClose();
       }}
     >
-      <DialogContent data-testid="reservation-costume-picker" className="max-w-md sm:rounded-xl">
+      <DialogContent
+        data-testid="reservation-costume-picker"
+        overlayClassName="z-[210]"
+        className="z-[210] max-w-md sm:rounded-xl"
+      >
         <DialogHeader>
           <DialogTitle>Which costume?</DialogTitle>
           <DialogDescription>
