@@ -33,7 +33,7 @@ export function MessengerDock() {
 
   const dockUi = (
     <div
-      className="pointer-events-auto fixed bottom-0 right-0 z-[200] flex flex-row items-end justify-end gap-3 p-4"
+      className="pointer-events-auto fixed bottom-0 right-0 z-[200] hidden flex-row items-end justify-end gap-3 p-4 lg:flex"
       role="complementary"
       aria-label="Messages"
     >
