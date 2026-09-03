@@ -31,8 +31,19 @@ function CostumeThumb({ costume, compact }: { costume: ConversationCostumeSummar
   );
 }
 
+const COSTUME_DETAIL_HREF = /^\/costumes\/\d+$/;
+
+function costumeDetailHref(costume: ConversationCostumeSummary): string | null {
+  if (costume.detail_url && COSTUME_DETAIL_HREF.test(costume.detail_url)) {
+    return costume.detail_url;
+  }
+  if (costume.detail_url == null) return null;
+  const built = `/costumes/${costume.id}`;
+  return COSTUME_DETAIL_HREF.test(built) ? built : null;
+}
+
 export function CostumeBanner({ costume, compact = false }: CostumeBannerProps) {
-  const detailUrl = costume.detail_url;
+  const detailUrl = costumeDetailHref(costume);
   const body = (
     <>
       <CostumeThumb costume={costume} compact={compact} />

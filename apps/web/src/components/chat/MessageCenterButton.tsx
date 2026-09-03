@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
@@ -28,11 +28,14 @@ function getPanelPosition(trigger: HTMLElement) {
   const rect = trigger.getBoundingClientRect();
   const width = Math.min(PANEL_WIDTH, window.innerWidth - 16);
   const left = Math.min(Math.max(8, rect.right - width), window.innerWidth - width - 8);
+  const top = rect.bottom + PANEL_GAP;
+  const maxHeight = Math.max(160, Math.min(window.innerHeight * 0.7, window.innerHeight - top - 8));
 
   return {
-    top: rect.bottom + PANEL_GAP,
+    top,
     left,
-    width
+    width,
+    maxHeight
   };
 }
 
@@ -80,6 +83,9 @@ function MessengerRow({ row, onSelect }: { row: InboxRow; onSelect: () => void }
     <button
       type="button"
       onClick={onSelect}
+      aria-label={
+        unread ? `Conversation with ${name}, ${row.unread_count} unread` : `Conversation with ${name}`
+      }
       className={cn(
         "flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors sm:px-5",
         unread ? "bg-muted/30" : "bg-transparent",
@@ -110,7 +116,6 @@ function MessengerRow({ row, onSelect }: { row: InboxRow; onSelect: () => void }
       </div>
       {unread ? (
         <span
-          aria-hidden="true"
           className="mt-0.5 flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold tabular-nums text-primary-foreground"
         >
           {row.unread_count > 9 ? "9+" : row.unread_count}
@@ -127,7 +132,14 @@ export function MessageCenterButton() {
   const { inbox, totalUnread, selectInboxConversation } = useMessenger();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [panelPosition, setPanelPosition] = useState({ top: 0, left: 0, width: PANEL_WIDTH });
+  const [panelPosition, setPanelPosition] = useState({
+    top: 0,
+    left: 0,
+    width: PANEL_WIDTH,
+    maxHeight: 420
+  });
+  const panelId = useId();
+  const wasOpenRef = useRef(false);
 
   const panelRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -169,6 +181,13 @@ export function MessageCenterButton() {
     return () => window.removeEventListener("keydown", handler);
   }, [open]);
 
+  useEffect(() => {
+    if (wasOpenRef.current && !open) {
+      triggerRef.current?.focus();
+    }
+    wasOpenRef.current = open;
+  }, [open]);
+
   if (!user || user.role === "ADMIN") return null;
 
   const inboxHref = isVendorConsolePath(pathname) ? "/vendor/messages" : "/messages";
@@ -187,18 +206,18 @@ export function MessageCenterButton() {
     open && mounted ? (
       <div
         ref={panelRef}
-        role="dialog"
-        aria-label="Messages"
+        id={panelId}
         data-testid="messenger-popover"
-        className={cn("floating-panel fixed z-[200] overflow-hidden animate-fade-up")}
+        className={cn("floating-panel fixed z-[200] flex flex-col overflow-hidden animate-fade-up")}
         style={{
           top: panelPosition.top,
           left: panelPosition.left,
           width: panelPosition.width,
+          maxHeight: panelPosition.maxHeight,
           animationDuration: "220ms"
         }}
       >
-        <div className="relative border-b border-border bg-brand-coral-soft/50 px-5 py-4">
+        <div className="relative shrink-0 border-b border-border bg-brand-coral-soft/50 px-5 py-4">
           <div className="pointer-events-none absolute inset-0 notification-panel-glow" aria-hidden="true" />
           <div className="relative">
             <p className="text-[9px] font-semibold uppercase tracking-[0.24em] text-primary">House calls</p>
@@ -206,7 +225,7 @@ export function MessageCenterButton() {
           </div>
         </div>
 
-        <div className="flex max-h-[min(420px,70vh)] flex-col overflow-y-auto divide-y divide-border bg-card">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto divide-y divide-border bg-card">
           {inbox.length === 0 ? (
             <div className="flex flex-col items-center gap-4 px-6 py-14 text-center">
               <div className="rounded-full border border-border bg-muted/30 p-4 text-muted-foreground/25">
@@ -224,7 +243,7 @@ export function MessageCenterButton() {
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-4 border-t border-border bg-muted/20 px-5 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-4 border-t border-border bg-muted/20 px-5 py-3">
           <p className={cn(actionLabelClass, "text-muted-foreground")}>
             {inbox.length} {inbox.length === 1 ? "thread" : "threads"}
             {totalUnread > 0 ? ` · ${totalUnread} unread` : ""}
@@ -247,8 +266,8 @@ export function MessageCenterButton() {
         type="button"
         data-testid="messenger-icon"
         aria-label={totalUnread > 0 ? `Messages (${totalUnread} unread)` : "Messages"}
-        aria-haspopup="true"
         aria-expanded={open}
+        aria-controls={panelId}
         onClick={() => setOpen((current) => !current)}
         className={cn(
           "navbar-utility-btn relative",

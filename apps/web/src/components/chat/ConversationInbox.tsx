@@ -363,9 +363,9 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
                             size="md"
                           />
                           <div className="min-w-0 flex-1">
-                            <h1 className="truncate font-display text-xl font-semibold text-foreground md:text-2xl">
+                            <h2 className="truncate font-display text-xl font-semibold text-foreground md:text-2xl">
                               {counterpartDisplayName(selectedRow.counterpart)}
-                            </h1>
+                            </h2>
                             <p className="truncate text-xs text-muted-foreground">
                               {formatActivityStatus(selectedRow.counterpart)}
                             </p>
@@ -374,7 +374,7 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
                       </header>
                     ) : (
                       <header className="border-b border-border px-4 py-3">
-                        <h1 className="font-display text-xl font-semibold text-foreground md:text-2xl">Conversation</h1>
+                        <h2 className="font-display text-xl font-semibold text-foreground md:text-2xl">Conversation</h2>
                       </header>
                     )}
                     <ConversationThread
