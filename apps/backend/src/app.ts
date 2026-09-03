@@ -91,6 +91,7 @@ app.use("/api/webhooks", webhookRateLimiter, routes.webhooks);
 // Public browse routes (Airbnb-like guest experience).
 app.use("/api/costumes", routes.costumes);
 app.use("/api/reviews", routes.reviews);
+app.use("/api/profiles", routes.profiles);
 
 // Everything below requires a valid JWT.
 app.use(routes.authMiddleware);

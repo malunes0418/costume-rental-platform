@@ -12,6 +12,7 @@ import admin from "./adminRoutes";
 import subscriptions from "./subscriptionRoutes";
 import account from "./accountRoutes";
 import webhooks from "./webhookRoutes";
+import profiles from "./profileRoutes";
 import { authMiddleware } from "../middleware/authMiddleware";
 
 export default {
@@ -29,5 +30,6 @@ export default {
   account,
   subscriptions,
   webhooks,
+  profiles,
   authMiddleware
 };
