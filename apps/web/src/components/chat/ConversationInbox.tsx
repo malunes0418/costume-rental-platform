@@ -161,6 +161,7 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
       }
       return;
     }
+    const vendorOwnerId = user.id;
     if (openedReservationRef.current === reservationId) return;
 
     let cancelled = false;
@@ -187,7 +188,7 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
             failOpen();
             return;
           }
-          const costumes = collectReservationPickerCostumes(reservation.items, user.id);
+          const costumes = collectReservationPickerCostumes(reservation.items, vendorOwnerId);
           if (costumes.length === 0) {
             failOpen();
             return;
