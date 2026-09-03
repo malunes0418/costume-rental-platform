@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { getDefaultPostLoginPath, resolvePostLoginPath } from "../../lib/authRedirects";
+import { resolvePostLoginPath } from "../../lib/authRedirects";
 import { ApiError } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 
@@ -62,7 +62,8 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (isAuthLoading || !user) return;
-    router.replace(getDefaultPostLoginPath(user));
+    const params = new URLSearchParams(window.location.search);
+    router.replace(resolvePostLoginPath(user, params.get("next")));
   }, [isAuthLoading, router, user]);
 
   async function onSubmit(e: React.FormEvent) {

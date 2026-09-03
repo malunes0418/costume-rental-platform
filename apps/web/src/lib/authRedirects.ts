@@ -49,6 +49,15 @@ export function sanitizeInternalNext(next: string | null | undefined, fallback =
 
 export function resolvePostLoginPath(user: RedirectUser | null | undefined, next: string | null | undefined) {
   const defaultPath = getDefaultPostLoginPath(user);
+  const trimmedNext = next?.trim() ?? "";
+  const pathname = trimmedNext.split(/[?#]/, 1)[0] || "/";
+
+  if (isAllowedPublicProfilePath(pathname)) {
+    const sanitized = sanitizeInternalNext(next, "");
+    if (sanitized) {
+      return sanitized;
+    }
+  }
 
   if (defaultPath !== "/") {
     return defaultPath;

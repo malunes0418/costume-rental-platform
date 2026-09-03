@@ -147,6 +147,12 @@ export type ReservationItem = {
     id: number;
     name: string;
     owner_id?: number | null;
+    CostumeImages?: Array<{
+      id: number;
+      costume_id: number;
+      image_url: string;
+      is_primary: boolean;
+    }>;
   };
 };
 

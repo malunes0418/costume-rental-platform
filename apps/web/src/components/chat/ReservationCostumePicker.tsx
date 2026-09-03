@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { ImageIcon } from "@radix-ui/react-icons";
 
 import {
@@ -31,6 +32,18 @@ export function ReservationCostumePicker({
   onClose,
   open
 }: ReservationCostumePickerProps) {
+  const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    if (!open) setPending(false);
+  }, [open]);
+
+  function handleSelect(costumeId: number) {
+    if (pending) return;
+    setPending(true);
+    onSelect(costumeId);
+  }
+
   return (
     <Dialog
       open={open}
@@ -45,17 +58,19 @@ export function ReservationCostumePicker({
             This reservation includes more than one costume. Choose which look to message about.
           </DialogDescription>
         </DialogHeader>
-        <ul className="grid gap-2">
+        <ul className="grid max-h-[min(24rem,60vh)] gap-2 overflow-y-auto pr-1">
           {items.map((item) => {
             const src = item.image ? resolveApiAsset(item.image) : "";
             return (
               <li key={item.id}>
                 <button
                   type="button"
-                  onClick={() => onSelect(item.id)}
+                  disabled={pending}
+                  onClick={() => handleSelect(item.id)}
                   className={cn(
                     "flex w-full items-center gap-3 rounded-xl border border-border bg-card p-2.5 text-left transition-colors",
-                    "hover:border-primary/30 hover:bg-brand-coral-soft/40"
+                    "hover:border-primary/30 hover:bg-brand-coral-soft/40",
+                    "disabled:pointer-events-none disabled:opacity-60"
                   )}
                 >
                   {src ? (
