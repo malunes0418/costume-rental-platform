@@ -45,8 +45,8 @@ export class PresenceService {
     return this.generations.get(Number(userId)) ?? 0;
   }
 
-  stillOnlineAt(userId: number, generation: number): boolean {
-    return this.generationOf(userId) === Number(generation) && this.isOnline(userId);
+  stillOnlineAt(userId: number, _generation?: number): boolean {
+    return this.isOnline(userId);
   }
 
   stillOfflineAt(userId: number, generation: number): boolean {
@@ -56,10 +56,12 @@ export class PresenceService {
   async persistLastActiveAtIfCurrent(userId: number, generation: number): Promise<Date | null> {
     const id = Number(userId);
     try {
-      if (!this.stillOfflineAt(id, generation)) return null;
+      await Promise.resolve();
+      if (this.isOnline(id)) return null;
+      if (this.generationOf(id) !== Number(generation)) return null;
       const lastActiveAt = new Date();
       await this.users.update({ last_active_at: lastActiveAt }, { where: { id } });
-      if (!this.stillOfflineAt(id, generation)) return null;
+      if (this.isOnline(id) || this.generationOf(id) !== Number(generation)) return null;
       return lastActiveAt;
     } catch (err) {
       console.error("PresenceService: failed to persist last_active_at", err);

@@ -68,12 +68,12 @@ export function attachConversationSocket(
     const userId = Number(socket.data.userId);
     socket.join(userRoom(userId));
 
-    const { becameOnline, generation: onlineGeneration } = presenceService.connect(userId, socket.id);
+    const { becameOnline } = presenceService.connect(userId, socket.id);
     if (becameOnline) {
       catchSocketError(
         "conversation socket: failed to emit online presence",
         User.findByPk(userId, { attributes: ["last_active_at"] }).then(async (user) => {
-          if (!presenceService.stillOnlineAt(userId, onlineGeneration)) return;
+          if (!presenceService.isOnline(userId)) return;
           await emitPresence(userId, true, user?.last_active_at ?? null);
         })
       );

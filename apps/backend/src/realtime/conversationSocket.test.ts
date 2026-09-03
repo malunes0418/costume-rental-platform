@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConversationService } from "../services/ConversationService";
-import type { PresenceService } from "./PresenceService";
 
 vi.mock("../config/env", () => ({
   env: { frontendBaseUrl: "http://localhost:3000" }
@@ -38,6 +37,7 @@ vi.mock("socket.io", () => ({
 
 import { User } from "../models/User";
 import { attachConversationSocket, parseSocketToken } from "./conversationSocket";
+import { PresenceService } from "./PresenceService";
 
 function fakeSocket(userId: number, id = "sock-a") {
   const handlers: Record<string, (payload?: unknown) => void> = {};
@@ -68,7 +68,7 @@ function fakePresenceService() {
     stillOnlineAt: vi.fn().mockReturnValue(true),
     stillOfflineAt: vi.fn().mockReturnValue(true),
     persistLastActiveAtIfCurrent: vi.fn().mockResolvedValue(null),
-    isOnline: vi.fn().mockReturnValue(false)
+    isOnline: vi.fn().mockReturnValue(true)
   };
 }
 
@@ -146,7 +146,47 @@ describe("attachConversationSocket emitters", () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    expect(presenceService.stillOnlineAt).toHaveBeenCalledWith(4, 3);
+    expect(presenceService.isOnline).toHaveBeenCalledWith(4);
+    expect(socketIo.to).toHaveBeenCalledWith("user:7");
+    expect(socketIo.emit).toHaveBeenCalledWith("presence", {
+      user_id: 4,
+      is_online: true,
+      last_active_at: null
+    });
+    expect(socketIo.server.emit).not.toHaveBeenCalled();
+  });
+
+  it("still emits online if a second tab connects during User.findByPk", async () => {
+    let release!: (value: unknown) => void;
+    vi.mocked(User.findByPk).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }) as Promise<never>
+    );
+
+    const presenceService = new PresenceService();
+    const conversationService = fakeConversationService();
+    attachConversationSocket(
+      {} as import("http").Server,
+      conversationService as unknown as ConversationService,
+      presenceService
+    );
+
+    const first = fakeSocket(4, "sock-a");
+    socketIo.state.onConnection?.(first);
+    expect(presenceService.isOnline(4)).toBe(true);
+
+    const second = fakeSocket(4, "sock-b");
+    socketIo.state.onConnection?.(second);
+    expect(presenceService.isOnline(4)).toBe(true);
+    expect(presenceService.generationOf(4)).toBeGreaterThan(1);
+
+    release({ last_active_at: null });
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
     expect(socketIo.to).toHaveBeenCalledWith("user:7");
     expect(socketIo.emit).toHaveBeenCalledWith("presence", {
       user_id: 4,

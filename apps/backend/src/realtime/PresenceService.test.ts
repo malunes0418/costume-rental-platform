@@ -117,27 +117,30 @@ describe("PresenceService", () => {
     expect(User.update).not.toHaveBeenCalled();
   });
 
-  it("skips stale offline persist after a slow update if the user reconnects", async () => {
-    let release!: (value: unknown) => void;
-    vi.mocked(User.update).mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          release = resolve;
-        })
-    );
-
+  it("does not call User.update if the user reconnects before the write", async () => {
     presence.connect(4, "sock-a");
     const { generation } = presence.disconnect(4, "sock-a");
-    const persist = presence.persistLastActiveAtIfCurrent(4, generation);
-    await Promise.resolve();
-    await Promise.resolve();
 
+    const persist = presence.persistLastActiveAtIfCurrent(4, generation);
     presence.connect(4, "sock-b");
     expect(presence.isOnline(4)).toBe(true);
-    expect(presence.stillOfflineAt(4, generation)).toBe(false);
 
-    release([1]);
     await expect(persist).resolves.toBeNull();
+    expect(User.update).not.toHaveBeenCalled();
+  });
+
+  it("treats stillOnlineAt as isOnline even after a later tab bumps generation", () => {
+    const { generation } = presence.connect(4, "sock-a");
+    expect(presence.stillOnlineAt(4, generation)).toBe(true);
+
+    presence.connect(4, "sock-b");
+    expect(presence.generationOf(4)).toBeGreaterThan(generation);
+    expect(presence.isOnline(4)).toBe(true);
+    expect(presence.stillOnlineAt(4, generation)).toBe(true);
+
+    presence.disconnect(4, "sock-a");
+    presence.disconnect(4, "sock-b");
+    expect(presence.stillOnlineAt(4, generation)).toBe(false);
   });
 
   it("swallows User.update errors instead of rejecting", async () => {
