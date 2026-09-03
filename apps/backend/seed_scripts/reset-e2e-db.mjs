@@ -74,8 +74,8 @@ run("node", ["seed_scripts/import-seed-sql.mjs"]);
 
 await withDb(async (db) => {
   await db.query(`
-    INSERT INTO conversations (renter_user_id, vendor_user_id, created_at, updated_at)
-    SELECT DISTINCT r.user_id, c.owner_id, NOW(), NOW()
+    INSERT INTO conversations (renter_user_id, vendor_user_id, costume_id, created_at, updated_at)
+    SELECT DISTINCT r.user_id, c.owner_id, c.id, NOW(), NOW()
     FROM messages m
     INNER JOIN reservations r ON r.id = m.reservation_id
     INNER JOIN reservation_items ri ON ri.reservation_id = r.id
@@ -92,6 +92,7 @@ await withDb(async (db) => {
     INNER JOIN conversations conv
       ON conv.renter_user_id = r.user_id
       AND conv.vendor_user_id = c.owner_id
+      AND conv.costume_id = c.id
     SET m.conversation_id = conv.id;
 
     DELETE FROM messages WHERE conversation_id IS NULL;
