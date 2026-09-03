@@ -837,4 +837,70 @@ describe("ConversationService", () => {
     expect(header.counterpart).not.toHaveProperty("email");
     expect(JSON.stringify(header)).not.toMatch(/vendor@hidden\.test/);
   });
+
+  it("includes counterpart is_online from the injected presence service", async () => {
+    vi.mocked(Conversation.findByPk).mockResolvedValue({
+      id: 1,
+      renter_user_id: 4,
+      vendor_user_id: 7,
+      costume_id: 3
+    } as never);
+    vi.mocked(User.findByPk).mockResolvedValue({
+      id: 7,
+      name: "Vendor",
+      avatar_url: null,
+      last_active_at: null
+    } as never);
+    vi.mocked(Costume.findByPk).mockResolvedValue({
+      id: 3,
+      name: "Elsa",
+      owner_id: 7,
+      status: "ACTIVE",
+      is_active: true,
+      pricing_mode: "PER_DAY",
+      base_price_per_day: 500,
+      CostumeImages: []
+    } as never);
+    const presence = { isOnline: vi.fn((id: number) => Number(id) === 7) };
+    const service = new ConversationService(presence);
+    const header = await service.getHeaderForUser(1, 4);
+    expect(header.counterpart.is_online).toBe(true);
+    expect(presence.isOnline).toHaveBeenCalledWith(7);
+  });
+
+  it("lists inbox counterpart is_online from presence", async () => {
+    vi.mocked(Conversation.findAll).mockResolvedValue([
+      {
+        id: 1,
+        renter_user_id: 4,
+        vendor_user_id: 7,
+        costume_id: null,
+        updated_at: new Date(),
+        vendor: { id: 7, name: "Vendor", avatar_url: null, last_active_at: null }
+      }
+    ] as never);
+    vi.mocked(Message.findAll).mockResolvedValue([] as never);
+    vi.mocked(ConversationRead.findOne).mockResolvedValue(null as never);
+    const presence = { isOnline: vi.fn(() => false) };
+    const service = new ConversationService(presence);
+    const rows = await service.listInbox(4);
+    expect(rows[0].counterpart.is_online).toBe(false);
+    expect(presence.isOnline).toHaveBeenCalledWith(7);
+  });
+
+  it("lists unique counterpart user ids for presence fan-out", async () => {
+    vi.mocked(Conversation.findAll).mockResolvedValue([
+      { renter_user_id: 4, vendor_user_id: 7 },
+      { renter_user_id: 4, vendor_user_id: 7 },
+      { renter_user_id: 4, vendor_user_id: 9 }
+    ] as never);
+    const service = new ConversationService();
+    await expect(service.listCounterpartIds(4)).resolves.toEqual([7, 9]);
+    expect(Conversation.findAll).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.anything(),
+        attributes: ["renter_user_id", "vendor_user_id"]
+      })
+    );
+  });
 });

@@ -26,6 +26,7 @@ import { CostumeImage } from "../models/CostumeImage";
 import { Message } from "../models/Message";
 import { Reservation } from "../models/Reservation";
 import { User } from "../models/User";
+import { presenceService } from "../realtime/presenceServiceSingleton";
 
 const MESSAGE_MAX_LENGTH = 2000;
 
@@ -121,7 +122,13 @@ type ReservationWithItems = Reservation & {
   items?: ReservationItemWithCostume[];
 };
 
+type PresenceReader = {
+  isOnline(userId: number): boolean;
+};
+
 export class ConversationService {
+  constructor(private readonly presence: PresenceReader = presenceService) {}
+
   onMessageCreated: ((payload: {
     conversationId: number;
     renterUserId: number;
@@ -204,7 +211,7 @@ export class ConversationService {
     return {
       conversation: toNumericConversation(conversation),
       costume: this.summaryFromCostume(costume),
-      counterpart: toCounterpart(counterpart, counterpartUserId, profileType),
+      counterpart: this.toCounterpartWithPresence(counterpart, counterpartUserId, profileType),
       costume_id: costumeId,
       reservation_id: parsed.reservation_id ?? null
     };
@@ -249,7 +256,7 @@ export class ConversationService {
         id: asNumber(conversation.id),
         costume_id: costumeId,
         costume: this.summaryFromCostume(conversation.costume ?? null),
-        counterpart: toCounterpart(
+        counterpart: this.toCounterpartWithPresence(
           counterpart,
           asNumber(counterpartId),
           isRenter ? "vendor" : "renter"
@@ -275,6 +282,24 @@ export class ConversationService {
     }
 
     return rows;
+  }
+
+  async listCounterpartIds(userId: number): Promise<number[]> {
+    const me = Number(userId);
+    const conversations = await Conversation.findAll({
+      where: {
+        [Op.or]: [{ renter_user_id: me }, { vendor_user_id: me }]
+      },
+      attributes: ["renter_user_id", "vendor_user_id"]
+    });
+    const ids = new Set<number>();
+    for (const conversation of conversations) {
+      const renter = Number(conversation.renter_user_id);
+      const vendor = Number(conversation.vendor_user_id);
+      if (renter === me && Number.isFinite(vendor)) ids.add(vendor);
+      else if (vendor === me && Number.isFinite(renter)) ids.add(renter);
+    }
+    return [...ids];
   }
 
   async getForUser(conversationId: number, userId: number): Promise<Conversation> {
@@ -305,7 +330,11 @@ export class ConversationService {
     return {
       conversation: toNumericConversation(conversation),
       costume,
-      counterpart: toCounterpart(counterpart, asNumber(counterpartId), isRenter ? "vendor" : "renter")
+      counterpart: this.toCounterpartWithPresence(
+        counterpart,
+        asNumber(counterpartId),
+        isRenter ? "vendor" : "renter"
+      )
     };
   }
 
@@ -390,6 +419,15 @@ export class ConversationService {
       unread_count
     });
     return { unread_count };
+  }
+
+  private toCounterpartWithPresence(
+    user: Parameters<typeof toCounterpart>[0],
+    fallbackId: number,
+    profileType: "vendor" | "renter"
+  ): ConversationCounterpart {
+    const id = Number(user?.id ?? fallbackId);
+    return toCounterpart(user, fallbackId, profileType, this.presence.isOnline(id));
   }
 
   private async assertVendorSharedBooking(

@@ -131,6 +131,7 @@ describe("PublicProfileService.getVendor", () => {
       business_name: "Sparkle Studio",
       bio: "Cosplay rentals",
       last_active_at: LAST_ACTIVE,
+      is_online: false,
       profile_url: "/vendors/7",
       costumes: [
         {
@@ -166,6 +167,27 @@ describe("PublicProfileService.getVendor", () => {
     vi.mocked(User.findByPk).mockResolvedValue(null);
 
     await expect(service.getVendor(7)).rejects.toThrow("Vendor not found");
+  });
+
+  it("sets is_online true when presence says the vendor is online", async () => {
+    vi.mocked(User.findByPk).mockResolvedValue(leakyVendorUser() as never);
+    const presence = { isOnline: vi.fn((id: number) => Number(id) === 7) };
+    const onlineService = new PublicProfileService(presence);
+
+    const result = await onlineService.getVendor(7);
+
+    expect(result.is_online).toBe(true);
+    expect(presence.isOnline).toHaveBeenCalledWith(7);
+  });
+
+  it("sets is_online false when presence says the vendor is offline", async () => {
+    vi.mocked(User.findByPk).mockResolvedValue(leakyVendorUser() as never);
+    const presence = { isOnline: vi.fn(() => false) };
+    const offlineService = new PublicProfileService(presence);
+
+    const result = await offlineService.getVendor(7);
+
+    expect(result.is_online).toBe(false);
   });
 
   it("loads a capped set of public listings with primary images only", async () => {
@@ -204,6 +226,7 @@ describe("PublicProfileService.getRenter", () => {
       name: "Casey",
       avatar_url: "/avatars/4.png",
       last_active_at: LAST_ACTIVE,
+      is_online: false,
       profile_url: "/users/4",
       placeholder: true
     });
@@ -212,6 +235,17 @@ describe("PublicProfileService.getRenter", () => {
     expect(json).not.toMatch(/email/i);
     expect(json).not.toContain("09171234567");
     expect(json).not.toMatch(/payment/i);
+  });
+
+  it("sets is_online from presence for a conversation counterpart", async () => {
+    vi.mocked(Conversation.findOne).mockResolvedValue({ id: 1 } as never);
+    const presence = { isOnline: vi.fn((id: number) => Number(id) === 4) };
+    const onlineService = new PublicProfileService(presence);
+
+    const result = await onlineService.getRenter(9, 4);
+
+    expect(result.is_online).toBe(true);
+    expect(presence.isOnline).toHaveBeenCalledWith(4);
   });
 
   it("includes last_active_at for a conversation counterpart", async () => {

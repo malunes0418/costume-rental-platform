@@ -231,6 +231,7 @@ export type ConversationCounterpart = {
   profile_type: "vendor" | "renter";
   profile_url: string;
   last_active_at: string | Date | null;
+  is_online: boolean;
 };
 
 export function toCounterpart(
@@ -241,7 +242,8 @@ export function toCounterpart(
     last_active_at?: string | Date | null;
   } | null | undefined,
   fallbackId: number,
-  profileType: "vendor" | "renter"
+  profileType: "vendor" | "renter",
+  isOnline = false
 ): ConversationCounterpart {
   const id = Number(user?.id ?? fallbackId);
   return {
@@ -250,6 +252,7 @@ export function toCounterpart(
     avatar_url: user?.avatar_url ?? null,
     profile_type: profileType,
     profile_url: profileType === "vendor" ? `/vendors/${id}` : `/users/${id}`,
-    last_active_at: user?.last_active_at ?? null
+    last_active_at: user?.last_active_at ?? null,
+    is_online: isOnline
   };
 }

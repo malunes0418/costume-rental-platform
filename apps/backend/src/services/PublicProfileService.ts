@@ -10,6 +10,7 @@ import { Costume } from "../models/Costume";
 import { CostumeImage } from "../models/CostumeImage";
 import { User } from "../models/User";
 import { VendorProfile } from "../models/VendorProfile";
+import { presenceService } from "../realtime/presenceServiceSingleton";
 
 const PUBLIC_VENDOR_COSTUME_LIMIT = 24;
 
@@ -24,6 +25,7 @@ export type VendorPublicProfile = {
   business_name: string | null;
   bio: string | null;
   last_active_at: Date | string | null;
+  is_online: boolean;
   profile_url: string;
   costumes: ConversationCostumeSummary[];
 };
@@ -33,6 +35,7 @@ export type RenterPublicProfile = {
   name: string | null;
   avatar_url: string | null;
   last_active_at: Date | string | null;
+  is_online: boolean;
   profile_url: string;
   placeholder: true;
 };
@@ -55,6 +58,8 @@ export async function isConversationCounterpart(viewerId: number, targetId: numb
 }
 
 export class PublicProfileService {
+  constructor(private readonly presence: { isOnline(userId: number): boolean } = presenceService) {}
+
   async getVendor(userId: number): Promise<VendorPublicProfile> {
     const id = Number(userId);
     const user = await User.findByPk(id, {
@@ -96,6 +101,7 @@ export class PublicProfileService {
       business_name: profile?.business_name ?? null,
       bio: profile?.bio ?? null,
       last_active_at: user.last_active_at ?? null,
+      is_online: this.presence.isOnline(Number(user.id)),
       profile_url: `/vendors/${Number(user.id)}`,
       costumes: summaries
     };
@@ -125,6 +131,7 @@ export class PublicProfileService {
       name: user.name ?? null,
       avatar_url: user.avatar_url ?? null,
       last_active_at: user.last_active_at ?? null,
+      is_online: this.presence.isOnline(Number(user.id)),
       profile_url: `/users/${Number(user.id)}`,
       placeholder: true
     };
