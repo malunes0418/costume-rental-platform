@@ -12,6 +12,7 @@ import {
 } from "@radix-ui/react-icons";
 import { toast } from "sonner";
 
+import { ReservationCostumePicker } from "@/components/chat/ReservationCostumePicker";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -30,6 +31,7 @@ import {
   type ReservationAdjustment
 } from "@/lib/fulfillment";
 import { useMessenger } from "@/lib/MessengerContext";
+import { collectReservationPickerCostumes } from "@/lib/reservationChatMeta";
 import { getReservationItemPricingSummary } from "@/lib/pricing";
 import {
   FULFILLMENT_OPERATION_STATUSES,
@@ -218,6 +220,8 @@ export default function VendorReservationsPage() {
   const [lalamoveQuote, setLalamoveQuote] = useState<LalamoveDispatchQuote | null>(null);
   const [lalamoveQuoteLoading, setLalamoveQuoteLoading] = useState(false);
   const [lalamoveQuoteError, setLalamoveQuoteError] = useState<string | null>(null);
+  const [costumePickerOpen, setCostumePickerOpen] = useState(false);
+  const [costumePickerReservation, setCostumePickerReservation] = useState<Reservation | null>(null);
   const [selectedDeliveryOrders, setSelectedDeliveryOrders] = useState<DeliveryOrder[]>([]);
 
   const fetchReservations = useCallback(
@@ -422,16 +426,48 @@ export default function VendorReservationsPage() {
     }
   }
 
+  function vendorPickerCostumes(reservation: Reservation) {
+    return collectReservationPickerCostumes(reservation.items, user?.id);
+  }
+
+  async function openVendorThread(reservation: Reservation, costumeId: number) {
+    await openThread(
+      {
+        as: "vendor",
+        renter_user_id: Number(reservation.user_id),
+        reservation_id: Number(reservation.id),
+        costume_id: costumeId
+      },
+      reservation.User?.name || "Renter"
+    );
+  }
+
   async function handleMessageRenter(reservation: Reservation) {
+    const costumes = vendorPickerCostumes(reservation);
+    if (costumes.length === 1) {
+      try {
+        await openVendorThread(reservation, costumes[0].id);
+      } catch (error: unknown) {
+        toast.error(getErrorMessage(error, "Could not open conversation."));
+      }
+      return;
+    }
+
+    if (costumes.length > 1) {
+      setCostumePickerReservation(reservation);
+      setCostumePickerOpen(true);
+      return;
+    }
+
+    toast.error("No costumes on this reservation to message about.");
+  }
+
+  async function handleCostumePicked(costumeId: number) {
+    const reservation = costumePickerReservation;
+    setCostumePickerOpen(false);
+    if (!reservation) return;
     try {
-      await openThread(
-        {
-          as: "vendor",
-          renter_user_id: Number(reservation.user_id),
-          reservation_id: Number(reservation.id)
-        },
-        reservation.User?.name || "Renter"
-      );
+      await openVendorThread(reservation, costumeId);
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, "Could not open conversation."));
     }
@@ -1385,6 +1421,12 @@ export default function VendorReservationsPage() {
           )}
         </DialogContent>
       </Dialog>
+      <ReservationCostumePicker
+        open={costumePickerOpen}
+        items={costumePickerReservation ? vendorPickerCostumes(costumePickerReservation) : []}
+        onSelect={(costumeId) => void handleCostumePicked(costumeId)}
+        onClose={() => setCostumePickerOpen(false)}
+      />
     </div>
   );
 }

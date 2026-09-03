@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ExternalLinkIcon as ExternalLink, ImageIcon, UploadIcon as Upload } from "@radix-ui/react-icons";
 import { toast } from "sonner";
 
+import { ReservationCostumePicker } from "@/components/chat/ReservationCostumePicker";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -13,7 +14,11 @@ import type { Payment, ReservationWithItems } from "@/lib/account";
 import type { DeliveryOrder, ReservationAdjustment } from "@/lib/fulfillment";
 import { useMessenger } from "@/lib/MessengerContext";
 import { countRentalDaysInclusive } from "@/lib/pricing";
-import { renterCounterpartName } from "@/lib/reservationChatMeta";
+import {
+  collectReservationPickerCostumes,
+  renterCounterpartName,
+  type ReservationPickerCostume
+} from "@/lib/reservationChatMeta";
 import { getReservationDelivery } from "@/lib/vendor";
 import {
   buildReserveAgainHref,
@@ -64,6 +69,7 @@ export function ActiveReservationCard({
 }: ActiveReservationCardProps) {
   const { openThread } = useMessenger();
   const [deliveryOrders, setDeliveryOrders] = useState<DeliveryOrder[]>([]);
+  const [costumePickerOpen, setCostumePickerOpen] = useState(false);
 
   const isLalamoveReservation = reservation.fulfillment?.delivery_provider === "LALAMOVE";
   const isActiveDeliveryStatus =
@@ -111,17 +117,49 @@ export function ActiveReservationCard({
   const showsJourney = journeyIndex >= 0;
   const nextJourneyStep = showsJourney ? journey[journeyIndex + 1] : undefined;
   const journeyCompletion = showsJourney ? ((journeyIndex + 1) / journey.length) * 100 : 0;
-  const ownerId = Number(
-    reservation.items?.[0]?.Costume?.owner?.id ?? reservation.items?.[0]?.Costume?.owner_id
-  );
-  const canMessageVendor = Number.isFinite(ownerId) && ownerId > 0;
+  const pickerCostumes = collectReservationPickerCostumes(reservation.items);
+  const canMessageVendor = pickerCostumes.length > 0;
+
+  function counterpartNameForCostume(costumeId: number) {
+    const match = reservation.items?.find(
+      (item) => Number(item.Costume?.id ?? item.costume_id) === costumeId
+    );
+    return renterCounterpartName({ items: match ? [match] : reservation.items });
+  }
+
+  async function openRenterThread(costume: ReservationPickerCostume) {
+    await openThread(
+      {
+        as: "renter",
+        vendor_user_id: costume.ownerId,
+        costume_id: costume.id,
+        reservation_id: reservation.id
+      },
+      counterpartNameForCostume(costume.id)
+    );
+  }
 
   async function handleMessageVendor() {
+    if (pickerCostumes.length === 1) {
+      try {
+        await openRenterThread(pickerCostumes[0]);
+      } catch (error: unknown) {
+        toast.error(error instanceof Error ? error.message : "Could not open conversation");
+      }
+      return;
+    }
+
+    if (pickerCostumes.length > 1) {
+      setCostumePickerOpen(true);
+    }
+  }
+
+  async function handleCostumePicked(costumeId: number) {
+    const costume = pickerCostumes.find((item) => item.id === costumeId);
+    setCostumePickerOpen(false);
+    if (!costume) return;
     try {
-      await openThread(
-        { as: "renter", vendor_user_id: ownerId, reservation_id: reservation.id },
-        renterCounterpartName(reservation)
-      );
+      await openRenterThread(costume);
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : "Could not open conversation");
     }
@@ -132,6 +170,12 @@ export function ActiveReservationCard({
 
   return (
     <article className="panel-card shadow-coral-hover overflow-hidden">
+      <ReservationCostumePicker
+        open={costumePickerOpen}
+        items={pickerCostumes}
+        onSelect={(costumeId) => void handleCostumePicked(costumeId)}
+        onClose={() => setCostumePickerOpen(false)}
+      />
       <div className="flex flex-col lg:flex-row">
         <div className="reservation-spotlight relative aspect-[4/5] w-full shrink-0 overflow-hidden bg-muted lg:w-44 xl:w-52">
           {image ? (

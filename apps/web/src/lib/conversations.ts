@@ -16,7 +16,7 @@ export type ConversationMessage = {
 
 export type OpenConversationRequest =
   | { as: "renter"; vendor_user_id: number; costume_id?: number; reservation_id?: number }
-  | { as: "vendor"; renter_user_id: number; reservation_id: number };
+  | { as: "vendor"; renter_user_id: number; reservation_id: number; costume_id?: number };
 
 export type ConversationCostumeSummary = {
   id: number;
