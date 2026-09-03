@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChatBubbleIcon, ChevronLeftIcon } from "@radix-ui/react-icons";
 import { toast } from "sonner";
@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { ConversationThread } from "@/components/chat/ConversationThread";
 import { CounterpartMenu } from "@/components/chat/CounterpartMenu";
 import { MessageAvatar } from "@/components/chat/MessageAvatar";
+import { ReservationCostumePicker } from "@/components/chat/ReservationCostumePicker";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { myReservations } from "@/lib/account";
@@ -21,6 +22,10 @@ import {
 } from "@/lib/conversations";
 import { useMessenger } from "@/lib/MessengerContext";
 import { relativeNotificationTime } from "@/lib/notificationDisplay";
+import {
+  collectReservationPickerCostumes,
+  type ReservationPickerCostume
+} from "@/lib/reservationChatMeta";
 import { cn } from "@/lib/utils";
 import { listVendorReservations } from "@/lib/vendor";
 
@@ -33,18 +38,6 @@ export type ConversationInboxProps = {
 function parsePositiveInt(value: string | null): number | null {
   if (!value) return null;
   const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed <= 0) return null;
-  return parsed;
-}
-
-function vendorUserIdFromReservation(reservation: {
-  items?: Array<{
-    Costume?: { owner_id?: number | null; owner?: { id: number } };
-  }>;
-}): number | null {
-  const costume = reservation.items?.[0]?.Costume;
-  const raw = costume?.owner?.id ?? costume?.owner_id;
-  const parsed = Number(raw);
   if (!Number.isFinite(parsed) || parsed <= 0) return null;
   return parsed;
 }
@@ -91,6 +84,12 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
 
   const [opening, setOpening] = useState(Boolean(reservationId));
   const [inboxReady, setInboxReady] = useState(inbox.length > 0);
+  const [reservationPicker, setReservationPicker] = useState<{
+    bookingId: number;
+    costumes: ReservationPickerCostume[];
+    as: "renter" | "vendor";
+    renterUserId?: number;
+  } | null>(null);
   const openedReservationRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -118,9 +117,48 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
     };
   }, [conversationId, refreshInbox]);
 
+  const openInboxFromCostume = useCallback(
+    async (
+      payload: {
+        bookingId: number;
+        as: "renter" | "vendor";
+        renterUserId?: number;
+      },
+      costume: ReservationPickerCostume
+    ) => {
+      if (payload.as === "vendor") {
+        if (!payload.renterUserId || payload.renterUserId <= 0) {
+          throw new Error("Unable to open this conversation.");
+        }
+        const opened = await openConversation({
+          as: "vendor",
+          renter_user_id: payload.renterUserId,
+          reservation_id: payload.bookingId,
+          costume_id: costume.id
+        });
+        await refreshInbox();
+        router.replace(`${basePath}?c=${opened.conversation.id}`);
+        return;
+      }
+      const opened = await openConversation({
+        as: "renter",
+        vendor_user_id: costume.ownerId,
+        reservation_id: payload.bookingId,
+        costume_id: costume.id
+      });
+      await refreshInbox();
+      router.replace(`${basePath}?c=${opened.conversation.id}`);
+    },
+    [basePath, refreshInbox, router]
+  );
+
   useEffect(() => {
     if (!user || !reservationId) {
       setOpening(false);
+      if (!reservationId) {
+        setReservationPicker(null);
+        openedReservationRef.current = null;
+      }
       return;
     }
     if (openedReservationRef.current === reservationId) return;
@@ -128,9 +166,11 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
     let cancelled = false;
     openedReservationRef.current = reservationId;
     setOpening(true);
+    setReservationPicker(null);
 
     function failOpen() {
       openedReservationRef.current = null;
+      setReservationPicker(null);
       toast.error("Unable to open this conversation.");
       router.replace(basePath);
     }
@@ -147,36 +187,44 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
             failOpen();
             return;
           }
-          const opened = await openConversation({
-            as: "vendor",
-            renter_user_id: renterUserId,
-            reservation_id: bookingId
-          });
-          if (cancelled) return;
-          await refreshInbox();
-          if (cancelled) return;
-          router.replace(`${basePath}?c=${opened.conversation.id}`);
+          const costumes = collectReservationPickerCostumes(reservation.items, user.id);
+          if (costumes.length === 0) {
+            failOpen();
+            return;
+          }
+          if (costumes.length > 1) {
+            if (cancelled) return;
+            setReservationPicker({
+              bookingId,
+              costumes,
+              as: "vendor",
+              renterUserId
+            });
+            return;
+          }
+          await openInboxFromCostume({ bookingId, as: "vendor", renterUserId }, costumes[0]);
           return;
         }
 
         const rows = await myReservations();
         if (cancelled) return;
         const reservation = rows.find((row) => Number(row.id) === reservationId);
-        const vendorUserId = reservation ? vendorUserIdFromReservation(reservation) : null;
         const bookingId = Number(reservation?.id);
-        if (!reservation || !vendorUserId || !Number.isFinite(bookingId) || bookingId <= 0) {
+        if (!reservation || !Number.isFinite(bookingId) || bookingId <= 0) {
           failOpen();
           return;
         }
-        const opened = await openConversation({
-          as: "renter",
-          vendor_user_id: vendorUserId,
-          reservation_id: bookingId
-        });
-        if (cancelled) return;
-        await refreshInbox();
-        if (cancelled) return;
-        router.replace(`${basePath}?c=${opened.conversation.id}`);
+        const costumes = collectReservationPickerCostumes(reservation.items);
+        if (costumes.length === 0) {
+          failOpen();
+          return;
+        }
+        if (costumes.length > 1) {
+          if (cancelled) return;
+          setReservationPicker({ bookingId, costumes, as: "renter" });
+          return;
+        }
+        await openInboxFromCostume({ bookingId, as: "renter" }, costumes[0]);
       } catch {
         if (cancelled) return;
         failOpen();
@@ -190,7 +238,7 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
       cancelled = true;
       openedReservationRef.current = null;
     };
-  }, [basePath, isVendor, refreshInbox, reservationId, router, user]);
+  }, [basePath, isVendor, openInboxFromCostume, reservationId, router, user]);
 
   const selectedRow = useMemo(
     () => (conversationId ? inbox.find((row) => Number(row.id) === conversationId) ?? null : null),
@@ -201,10 +249,34 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
     ? "Inquiries from renters will show up here."
     : "Browse costumes to message a house.";
 
+  async function handleReservationCostumePicked(costumeId: number) {
+    const pending = reservationPicker;
+    if (!pending) return;
+    const costume = pending.costumes.find((item) => item.id === costumeId);
+    setReservationPicker(null);
+    if (!costume) return;
+    try {
+      await openInboxFromCostume(pending, costume);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Unable to open this conversation.");
+      router.replace(basePath);
+    }
+  }
+
   if (!user) return null;
 
   return (
     <div className={cn("min-h-screen", !isVendor && "account-page-shell")}>
+      <ReservationCostumePicker
+        open={Boolean(reservationPicker)}
+        items={reservationPicker?.costumes ?? []}
+        onSelect={(costumeId) => void handleReservationCostumePicked(costumeId)}
+        onClose={() => {
+          setReservationPicker(null);
+          openedReservationRef.current = null;
+          router.replace(basePath);
+        }}
+      />
       <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-10">
         <header className="relative mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
           <div
@@ -220,7 +292,7 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
             </h1>
             <p className="animate-fade-up-delay-2 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
               {isVendor
-                ? "Questions about looks and bookings land here — one thread per renter."
+                ? "Questions about looks and bookings land here — one thread per costume."
                 : "Talk with costume houses about looks, fittings, and bookings."}
             </p>
           </div>

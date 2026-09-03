@@ -84,6 +84,14 @@ test("navbar messenger icon and costume banner appear on desktop", async ({ rent
   await expect(renterPage.getByTestId("messenger-popover")).toBeVisible();
 });
 
+test("approved vendor desktop console shows the message popover", async ({ vendorPage }) => {
+  await vendorPage.setViewportSize(DESKTOP);
+  await vendorPage.goto("/vendor");
+  await expect(vendorPage.getByTestId("messenger-icon")).toBeVisible();
+  await vendorPage.getByTestId("messenger-icon").click();
+  await expect(vendorPage.getByTestId("messenger-popover")).toBeVisible();
+});
+
 test("counterpart menu opens the public vendor profile", async ({ renterPage }) => {
   await openDesktopCostumeThread(renterPage);
 

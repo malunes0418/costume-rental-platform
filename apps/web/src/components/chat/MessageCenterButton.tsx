@@ -28,8 +28,12 @@ function getPanelPosition(trigger: HTMLElement) {
   const rect = trigger.getBoundingClientRect();
   const width = Math.min(PANEL_WIDTH, window.innerWidth - 16);
   const left = Math.min(Math.max(8, rect.right - width), window.innerWidth - width - 8);
-  const top = rect.bottom + PANEL_GAP;
-  const maxHeight = Math.max(160, Math.min(window.innerHeight * 0.7, window.innerHeight - top - 8));
+  const spaceBelow = window.innerHeight - rect.bottom - PANEL_GAP - 8;
+  const spaceAbove = rect.top - PANEL_GAP - 8;
+  const preferred = Math.min(window.innerHeight * 0.7, 420);
+  const openUpward = spaceBelow < 200 && spaceAbove > spaceBelow;
+  const maxHeight = Math.max(160, Math.min(preferred, openUpward ? spaceAbove : spaceBelow));
+  const top = openUpward ? Math.max(8, rect.top - PANEL_GAP - maxHeight) : rect.bottom + PANEL_GAP;
 
   return {
     top,
