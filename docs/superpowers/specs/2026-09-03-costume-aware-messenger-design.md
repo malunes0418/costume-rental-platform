@@ -123,11 +123,9 @@ Entry
 | `created_at` | |
 | `updated_at` | Bump on new message (inbox sort). |
 
-**Drop** unique index `conversations_renter_vendor_unique` on `(renter_user_id, vendor_user_id)`.
+Pair unique `conversations_renter_vendor_unique` on `(renter_user_id, vendor_user_id)` **remains until Task 2 / service change**; this migration only **adds** unique index `conversations_renter_vendor_costume_unique` on `(renter_user_id, vendor_user_id, costume_id)`.
 
-**Add** unique index `conversations_renter_vendor_costume_unique` on `(renter_user_id, vendor_user_id, costume_id)`.
-
-MySQL unique indexes treat NULL as distinct, so multiple General (`costume_id` NULL) rows per pair are allowed at the DB layer. That is acceptable for **legacy** data. Application code still must not insert new NULL `costume_id` rows. Do **not** use a sentinel `0` costume_id.
+MySQL unique indexes treat NULL as distinct, so the triple unique alone would allow multiple General (`costume_id` NULL) rows per pair. The pair unique stays as the race safety net while `open()` still `findOrCreate`s on renter+vendor with NULL `costume_id`. Application code still must not insert new NULL `costume_id` rows after Task 2. Do **not** use a sentinel `0` costume_id.
 
 ### `users` (evolve)
 
@@ -154,7 +152,7 @@ Not every message must be tagged when all non-null tags agree. Example: `[null, 
 
 Only **valid** tags count: the costume row must exist. Do not derive a costume from `reservation_id` unless the message already has a valid `costume_id`. Do not split rows; do not insert extra conversations.
 
-**Down:** reverse columns/indexes best-effort. Because this migration does not split rows, restoring `conversations_renter_vendor_unique` remains valid (still one row per pair).
+**Down:** drop the triple unique and the new columns. Do not re-add the pair unique (it was never removed).
 
 ---
 

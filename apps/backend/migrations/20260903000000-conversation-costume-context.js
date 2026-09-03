@@ -45,7 +45,7 @@ module.exports = {
       );
     }
 
-    await queryInterface.removeIndex("conversations", "conversations_renter_vendor_unique");
+    // Keep conversations_renter_vendor_unique until Task 2 makes inserts costume-bound.
     await queryInterface.addIndex("conversations", ["renter_user_id", "vendor_user_id", "costume_id"], {
       unique: true,
       name: "conversations_renter_vendor_costume_unique"
@@ -53,13 +53,7 @@ module.exports = {
   },
 
   async down(queryInterface) {
-    // Best-effort reverse. This migration does not split conversations, so each
-    // pair still has a single row and restoring the pair unique index is valid.
     await queryInterface.removeIndex("conversations", "conversations_renter_vendor_costume_unique");
-    await queryInterface.addIndex("conversations", ["renter_user_id", "vendor_user_id"], {
-      unique: true,
-      name: "conversations_renter_vendor_unique"
-    });
     await queryInterface.removeColumn("conversations", "costume_id");
     await queryInterface.removeColumn("users", "last_active_at");
   }
