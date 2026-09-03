@@ -30,7 +30,10 @@ export class ConversationController {
 
   async get(req: Request, res: Response) {
     try {
-      ApiResponse.ok(res, await conversationService.getForUser(Number(req.params.id), req.user!.id));
+      ApiResponse.ok(
+        res,
+        await conversationService.getHeaderForUser(Number(req.params.id), req.user!.id)
+      );
     } catch (e: unknown) {
       failFromConversationError(res, e);
     }

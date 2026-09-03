@@ -14,6 +14,7 @@ import {
 import { presentFulfillmentHandoffProofs } from "../domain/handoffProofs";
 import type { ReservationFulfillmentApprovalStatus } from "../domain/fulfillment";
 import { Costume, type CostumeCreationAttributes } from "../models/Costume";
+import { CostumeImage } from "../models/CostumeImage";
 import { Payment } from "../models/Payment";
 import { Reservation } from "../models/Reservation";
 import { ReservationAdjustment } from "../models/ReservationAdjustment";
@@ -28,8 +29,8 @@ import {
   type CostumePricingConfigInput,
   type PricingMode
 } from "../utils/pricing";
-import { conversationService } from "./conversationServiceSingleton";
 import { FulfillmentService } from "./FulfillmentService";
+import { conversationService } from "./conversationServiceSingleton";
 import { HandoffService } from "./HandoffService";
 import { assertInitialPaymentApprovedForVendorReview } from "./reservationPaymentGuards";
 import {
@@ -180,7 +181,6 @@ export class VendorService {
     const { reservation } = await this.findReservationForParticipant(reservationId, userId);
     const renterUserId = Number(reservation.user_id);
     const vendorUserId = this.vendorUserIdFromReservation(reservation);
-
     const opened =
       Number(userId) === vendorUserId
         ? await conversationService.open(userId, {
@@ -514,7 +514,8 @@ export class VendorService {
               model: Costume,
               attributes: ["id", "name", "owner_id"],
               where: { owner_id: vendorId },
-              required: true
+              required: true,
+              include: [{ model: CostumeImage }]
             }
           ],
           required: true

@@ -15,6 +15,9 @@ vi.mock("../models/User", () => ({
 vi.mock("../models/Costume", () => ({
   Costume: { findByPk: vi.fn() }
 }));
+vi.mock("../models/CostumeImage", () => ({
+  CostumeImage: {}
+}));
 vi.mock("../models/Reservation", () => ({
   Reservation: { findByPk: vi.fn() }
 }));
@@ -31,25 +34,43 @@ describe("ConversationService", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("opens a renter-vendor conversation", async () => {
-    vi.mocked(User.findByPk).mockResolvedValue({ id: 7 } as never);
+    vi.mocked(User.findByPk).mockResolvedValue({
+      id: 7,
+      name: "Vendor",
+      avatar_url: null,
+      last_active_at: null
+    } as never);
+    vi.mocked(Costume.findByPk).mockResolvedValue({
+      id: 3,
+      name: "Elsa",
+      owner_id: 7,
+      status: "ACTIVE",
+      is_active: true,
+      pricing_mode: "PER_DAY",
+      base_price_per_day: 500,
+      CostumeImages: []
+    } as never);
     vi.mocked(Conversation.findOrCreate).mockResolvedValue([
-      { id: 1, renter_user_id: 4, vendor_user_id: 7 },
+      { id: 1, renter_user_id: 4, vendor_user_id: 7, costume_id: 3 },
       true
     ] as never);
     const service = new ConversationService();
     const result = await service.open(4, { as: "renter", vendor_user_id: 7, costume_id: 3 });
     expect(Conversation.findOrCreate).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { renter_user_id: 4, vendor_user_id: 7 }
+        where: { renter_user_id: 4, vendor_user_id: 7, costume_id: 3 }
       })
     );
     expect(result.conversation.id).toBe(1);
+    expect(result.conversation.costume_id).toBe(3);
     expect(result.costume_id).toBe(3);
   });
 
   it("rejects messaging yourself", async () => {
     const service = new ConversationService();
-    await expect(service.open(9, { as: "renter", vendor_user_id: 9 })).rejects.toThrow(/yourself/);
+    await expect(
+      service.open(9, { as: "renter", vendor_user_id: 9, costume_id: 3 })
+    ).rejects.toThrow(/yourself/);
   });
 
   it("rejects vendor open without reservation_id", async () => {
@@ -76,7 +97,7 @@ describe("ConversationService", () => {
   it("rejects messaging yourself when caller id is a string BIGINT", async () => {
     const service = new ConversationService();
     await expect(
-      service.open("9" as unknown as number, { as: "renter", vendor_user_id: 9 })
+      service.open("9" as unknown as number, { as: "renter", vendor_user_id: 9, costume_id: 3 })
     ).rejects.toThrow(/yourself/);
   });
 
@@ -182,9 +203,24 @@ describe("ConversationService", () => {
   });
 
   it("returns numeric ids from open, listMessages, and send", async () => {
-    vi.mocked(User.findByPk).mockResolvedValue({ id: 7 } as never);
+    vi.mocked(User.findByPk).mockResolvedValue({
+      id: 7,
+      name: "Vendor",
+      avatar_url: null,
+      last_active_at: null
+    } as never);
+    vi.mocked(Costume.findByPk).mockResolvedValue({
+      id: 3,
+      name: "Elsa",
+      owner_id: 7,
+      status: "ACTIVE",
+      is_active: true,
+      pricing_mode: "PER_DAY",
+      base_price_per_day: 500,
+      CostumeImages: []
+    } as never);
     vi.mocked(Conversation.findOrCreate).mockResolvedValue([
-      { id: "1", renter_user_id: "4", vendor_user_id: "7" },
+      { id: "1", renter_user_id: "4", vendor_user_id: "7", costume_id: "3" },
       true
     ] as never);
     vi.mocked(Conversation.findByPk).mockResolvedValue({
@@ -214,10 +250,11 @@ describe("ConversationService", () => {
     } as never);
 
     const service = new ConversationService();
-    const opened = await service.open(4, { as: "renter", vendor_user_id: 7 });
+    const opened = await service.open(4, { as: "renter", vendor_user_id: 7, costume_id: 3 });
     expect(opened.conversation.id).toBe(1);
     expect(opened.conversation.renter_user_id).toBe(4);
     expect(opened.conversation.vendor_user_id).toBe(7);
+    expect(opened.conversation.costume_id).toBe(3);
 
     const messages = await service.listMessages(1, 4);
     expect(messages[0]).toEqual(
@@ -308,5 +345,593 @@ describe("ConversationService", () => {
       userId: 4,
       unread_count: 0
     });
+  });
+
+  it("rejects renter open without costume_id", async () => {
+    const service = new ConversationService();
+    await expect(service.open(4, { as: "renter", vendor_user_id: 7 })).rejects.toThrow(
+      /costume_id is required/
+    );
+    expect(Conversation.findOrCreate).not.toHaveBeenCalled();
+  });
+
+  it("rejects renter open when the costume is not owned by the vendor", async () => {
+    vi.mocked(User.findByPk).mockResolvedValue({
+      id: 7,
+      name: "Vendor",
+      avatar_url: null,
+      last_active_at: null
+    } as never);
+    vi.mocked(Costume.findByPk).mockResolvedValue({
+      id: 3,
+      name: "Elsa",
+      owner_id: 99,
+      status: "ACTIVE",
+      is_active: true,
+      CostumeImages: []
+    } as never);
+    const service = new ConversationService();
+    await expect(
+      service.open(4, { as: "renter", vendor_user_id: 7, costume_id: 3 })
+    ).rejects.toThrow();
+    expect(Conversation.findOrCreate).not.toHaveBeenCalled();
+  });
+
+  it("findOrCreates a renter open on renter, vendor, and costume_id", async () => {
+    vi.mocked(User.findByPk).mockResolvedValue({
+      id: 7,
+      name: "Vendor",
+      avatar_url: "https://cdn/v.png",
+      last_active_at: null
+    } as never);
+    vi.mocked(Costume.findByPk).mockResolvedValue({
+      id: 3,
+      name: "Elsa",
+      owner_id: 7,
+      status: "ACTIVE",
+      is_active: true,
+      pricing_mode: "PER_DAY",
+      base_price_per_day: 500,
+      CostumeImages: [{ image_url: "/hero.jpg", is_primary: true }]
+    } as never);
+    vi.mocked(Conversation.findOrCreate).mockResolvedValue([
+      { id: 1, renter_user_id: 4, vendor_user_id: 7, costume_id: 3 },
+      true
+    ] as never);
+    const service = new ConversationService();
+    const result = await service.open(4, { as: "renter", vendor_user_id: 7, costume_id: 3 });
+    expect(Conversation.findOrCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { renter_user_id: 4, vendor_user_id: 7, costume_id: 3 },
+        defaults: { renter_user_id: 4, vendor_user_id: 7, costume_id: 3 }
+      })
+    );
+    expect(result.conversation.costume_id).toBe(3);
+    expect(result.costume).toEqual(
+      expect.objectContaining({
+        id: 3,
+        name: "Elsa",
+        primary_image: "/hero.jpg",
+        detail_url: "/costumes/3"
+      })
+    );
+    expect(result.counterpart).toEqual(
+      expect.objectContaining({
+        id: 7,
+        name: "Vendor",
+        avatar_url: "https://cdn/v.png",
+        profile_type: "vendor",
+        profile_url: "/vendors/7"
+      })
+    );
+    expect(result.counterpart).not.toHaveProperty("email");
+  });
+
+  it("infers costume_id for vendor open when reservation_id is present without costume_id", async () => {
+    vi.mocked(Reservation.findByPk).mockResolvedValue({
+      id: 25,
+      user_id: 4,
+      items: [{ costume_id: 3, Costume: { id: 3, owner_id: 7 } }]
+    } as never);
+    vi.mocked(User.findByPk).mockResolvedValue({
+      id: 4,
+      name: "Renter",
+      avatar_url: null,
+      last_active_at: null
+    } as never);
+    vi.mocked(Costume.findByPk).mockResolvedValue({
+      id: 3,
+      name: "Elsa",
+      owner_id: 7,
+      status: "ACTIVE",
+      is_active: true,
+      pricing_mode: "PER_DAY",
+      base_price_per_day: 500,
+      CostumeImages: []
+    } as never);
+    vi.mocked(Conversation.findOrCreate).mockResolvedValue([
+      { id: 1, renter_user_id: 4, vendor_user_id: 7, costume_id: 3 },
+      true
+    ] as never);
+    const service = new ConversationService();
+    const result = await service.open(7, { as: "vendor", renter_user_id: 4, reservation_id: 25 });
+    expect(Conversation.findOrCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { renter_user_id: 4, vendor_user_id: 7, costume_id: 3 }
+      })
+    );
+    expect(result.costume_id).toBe(3);
+  });
+
+  it("rejects vendor open when the costume is not on that reservation", async () => {
+    vi.mocked(Reservation.findByPk).mockResolvedValue({
+      id: 25,
+      user_id: 4,
+      items: [{ costume_id: 3, Costume: { id: 3, owner_id: 7 } }]
+    } as never);
+    const service = new ConversationService();
+    await expect(
+      service.open(7, { as: "vendor", renter_user_id: 4, reservation_id: 25, costume_id: 99 })
+    ).rejects.toThrow();
+    expect(Conversation.findOrCreate).not.toHaveBeenCalled();
+  });
+
+  it("findOrCreates a vendor open on the renter-vendor-costume triple", async () => {
+    vi.mocked(Reservation.findByPk).mockResolvedValue({
+      id: 25,
+      user_id: 4,
+      items: [{ costume_id: 3, Costume: { id: 3, owner_id: 7 } }]
+    } as never);
+    vi.mocked(User.findByPk).mockResolvedValue({
+      id: 4,
+      name: "Renter",
+      avatar_url: null,
+      last_active_at: null
+    } as never);
+    vi.mocked(Costume.findByPk).mockResolvedValue({
+      id: 3,
+      name: "Elsa",
+      owner_id: 7,
+      status: "ACTIVE",
+      is_active: true,
+      pricing_mode: "PER_DAY",
+      base_price_per_day: 500,
+      CostumeImages: []
+    } as never);
+    vi.mocked(Conversation.findOrCreate).mockResolvedValue([
+      { id: 2, renter_user_id: 4, vendor_user_id: 7, costume_id: 3 },
+      true
+    ] as never);
+    const service = new ConversationService();
+    const result = await service.open(7, {
+      as: "vendor",
+      renter_user_id: 4,
+      reservation_id: 25,
+      costume_id: 3
+    });
+    expect(Conversation.findOrCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { renter_user_id: 4, vendor_user_id: 7, costume_id: 3 },
+        defaults: { renter_user_id: 4, vendor_user_id: 7, costume_id: 3 }
+      })
+    );
+    expect(result.conversation.costume_id).toBe(3);
+    expect(result.reservation_id).toBe(25);
+    expect(result.counterpart.profile_type).toBe("renter");
+    expect(result.counterpart.profile_url).toBe("/users/4");
+  });
+
+  it("never findOrCreates a General conversation with null costume_id", async () => {
+    const service = new ConversationService();
+    await expect(service.open(4, { as: "renter", vendor_user_id: 7 })).rejects.toThrow(
+      /costume_id is required/
+    );
+    expect(Conversation.findOrCreate).not.toHaveBeenCalled();
+    const calls = vi.mocked(Conversation.findOrCreate).mock.calls;
+    for (const [args] of calls) {
+      expect(args?.where).not.toEqual(expect.objectContaining({ costume_id: null }));
+      expect(args?.defaults).not.toEqual(expect.objectContaining({ costume_id: null }));
+    }
+  });
+
+  it("infers the first vendor-owned costume when a renter opens with reservation_id only", async () => {
+    vi.mocked(Reservation.findByPk).mockResolvedValue({
+      id: 25,
+      user_id: 4,
+      items: [
+        { Costume: { id: 11, owner_id: 99 } },
+        { Costume: { id: 3, owner_id: 7 } },
+        { Costume: { id: 9, owner_id: 7 } }
+      ]
+    } as never);
+    vi.mocked(User.findByPk).mockResolvedValue({
+      id: 7,
+      name: "Vendor",
+      avatar_url: null,
+      last_active_at: null
+    } as never);
+    vi.mocked(Costume.findByPk).mockResolvedValue({
+      id: 3,
+      name: "Elsa",
+      owner_id: 7,
+      status: "ACTIVE",
+      is_active: true,
+      pricing_mode: "PER_DAY",
+      base_price_per_day: 500,
+      CostumeImages: []
+    } as never);
+    vi.mocked(Conversation.findOrCreate).mockResolvedValue([
+      { id: 1, renter_user_id: 4, vendor_user_id: 7, costume_id: 3 },
+      true
+    ] as never);
+    const service = new ConversationService();
+    const result = await service.open(4, {
+      as: "renter",
+      vendor_user_id: 7,
+      reservation_id: 25
+    });
+    expect(Conversation.findOrCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { renter_user_id: 4, vendor_user_id: 7, costume_id: 3 }
+      })
+    );
+    expect(result.costume_id).toBe(3);
+    expect(result.reservation_id).toBe(25);
+  });
+
+  it("uses an explicit costume_id when provided with reservation_id", async () => {
+    vi.mocked(Reservation.findByPk).mockResolvedValue({
+      id: 25,
+      user_id: 4,
+      items: [
+        { Costume: { id: 3, owner_id: 7 } },
+        { Costume: { id: 9, owner_id: 7 } }
+      ]
+    } as never);
+    vi.mocked(User.findByPk).mockResolvedValue({
+      id: 7,
+      name: "Vendor",
+      avatar_url: null,
+      last_active_at: null
+    } as never);
+    vi.mocked(Costume.findByPk).mockResolvedValue({
+      id: 9,
+      name: "Thor",
+      owner_id: 7,
+      status: "ACTIVE",
+      is_active: true,
+      pricing_mode: "PER_DAY",
+      base_price_per_day: 200,
+      CostumeImages: []
+    } as never);
+    vi.mocked(Conversation.findOrCreate).mockResolvedValue([
+      { id: 4, renter_user_id: 4, vendor_user_id: 7, costume_id: 9 },
+      true
+    ] as never);
+    const service = new ConversationService();
+    await service.open(4, {
+      as: "renter",
+      vendor_user_id: 7,
+      reservation_id: 25,
+      costume_id: 9
+    });
+    expect(Conversation.findOrCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { renter_user_id: 4, vendor_user_id: 7, costume_id: 9 }
+      })
+    );
+  });
+
+  it("rejects renter open of a DRAFT costume without a shared booking", async () => {
+    vi.mocked(User.findByPk).mockResolvedValue({
+      id: 7,
+      name: "Vendor",
+      avatar_url: null,
+      last_active_at: null
+    } as never);
+    vi.mocked(Costume.findByPk).mockResolvedValue({
+      id: 3,
+      name: "Secret Elsa",
+      owner_id: 7,
+      status: "DRAFT",
+      is_active: true,
+      CostumeImages: [{ image_url: "/secret.jpg", is_primary: true }]
+    } as never);
+    const service = new ConversationService();
+    await expect(
+      service.open(4, { as: "renter", vendor_user_id: 7, costume_id: 3 })
+    ).rejects.toThrow(/Costume not found/);
+    expect(Conversation.findOrCreate).not.toHaveBeenCalled();
+  });
+
+  it("allows vendor open of a HIDDEN costume that is on the shared reservation", async () => {
+    vi.mocked(Reservation.findByPk).mockResolvedValue({
+      id: 25,
+      user_id: 4,
+      items: [{ costume_id: 3, Costume: { id: 3, owner_id: 7 } }]
+    } as never);
+    vi.mocked(User.findByPk).mockResolvedValue({
+      id: 4,
+      name: "Renter",
+      avatar_url: null,
+      last_active_at: null
+    } as never);
+    vi.mocked(Costume.findByPk).mockResolvedValue({
+      id: 3,
+      name: "Elsa",
+      owner_id: 7,
+      status: "HIDDEN",
+      is_active: false,
+      CostumeImages: []
+    } as never);
+    vi.mocked(Conversation.findOrCreate).mockResolvedValue([
+      { id: 2, renter_user_id: 4, vendor_user_id: 7, costume_id: 3 },
+      true
+    ] as never);
+    const service = new ConversationService();
+    const result = await service.open(7, {
+      as: "vendor",
+      renter_user_id: 4,
+      reservation_id: 25,
+      costume_id: 3
+    });
+    expect(Conversation.findOrCreate).toHaveBeenCalled();
+    expect(result.costume_id).toBe(3);
+    expect(result.costume?.price_or_status).toBe("Unavailable");
+  });
+
+  it("infers a backfilled costume_id when a reservation has several vendor-owned items", async () => {
+    vi.mocked(Reservation.findByPk).mockResolvedValue({
+      id: 25,
+      user_id: 4,
+      items: [
+        { Costume: { id: 3, owner_id: 7 } },
+        { Costume: { id: 9, owner_id: 7 } }
+      ]
+    } as never);
+    vi.mocked(Conversation.findAll).mockResolvedValue([
+      { costume_id: 9, updated_at: new Date("2026-09-01") },
+      { costume_id: 3, updated_at: new Date("2026-01-01") }
+    ] as never);
+    vi.mocked(User.findByPk).mockResolvedValue({
+      id: 7,
+      name: "Vendor",
+      avatar_url: null,
+      last_active_at: null
+    } as never);
+    vi.mocked(Costume.findByPk).mockResolvedValue({
+      id: 9,
+      name: "Thor",
+      owner_id: 7,
+      status: "ACTIVE",
+      is_active: true,
+      pricing_mode: "PER_DAY",
+      base_price_per_day: 200,
+      CostumeImages: []
+    } as never);
+    vi.mocked(Conversation.findOrCreate).mockResolvedValue([
+      { id: 8, renter_user_id: 4, vendor_user_id: 7, costume_id: 9 },
+      true
+    ] as never);
+    const service = new ConversationService();
+    const result = await service.open(4, {
+      as: "renter",
+      vendor_user_id: 7,
+      reservation_id: 25
+    });
+    expect(result.costume_id).toBe(9);
+    expect(Conversation.findOrCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { renter_user_id: 4, vendor_user_id: 7, costume_id: 9 }
+      })
+    );
+  });
+
+  it("lists inbox counterpart avatar and a costume summary when costume_id is set", async () => {
+    vi.mocked(Conversation.findAll).mockResolvedValue([
+      {
+        id: 1,
+        renter_user_id: 4,
+        vendor_user_id: 7,
+        costume_id: 3,
+        updated_at: new Date(),
+        vendor: {
+          id: 7,
+          name: "Vendor",
+          avatar_url: "https://cdn/v.png",
+          last_active_at: null
+        },
+        costume: {
+          id: 3,
+          name: "Elsa",
+          status: "ACTIVE",
+          is_active: true,
+          pricing_mode: "PER_DAY",
+          base_price_per_day: 500,
+          CostumeImages: [{ image_url: "/hero.jpg", is_primary: true }]
+        }
+      }
+    ] as never);
+    vi.mocked(Message.findAll).mockResolvedValue([] as never);
+    vi.mocked(ConversationRead.findOne).mockResolvedValue(null as never);
+    const service = new ConversationService();
+    const rows = await service.listInbox(4);
+    expect(rows[0].counterpart).toEqual(
+      expect.objectContaining({
+        id: 7,
+        name: "Vendor",
+        avatar_url: "https://cdn/v.png",
+        profile_type: "vendor",
+        profile_url: "/vendors/7"
+      })
+    );
+    expect(rows[0].counterpart).not.toHaveProperty("email");
+    expect(rows[0].costume).toEqual(
+      expect.objectContaining({
+        id: 3,
+        name: "Elsa",
+        primary_image: "/hero.jpg",
+        detail_url: "/costumes/3"
+      })
+    );
+  });
+
+  it("lists legacy General inbox rows with costume null", async () => {
+    vi.mocked(Conversation.findAll).mockResolvedValue([
+      {
+        id: 9,
+        renter_user_id: 4,
+        vendor_user_id: 7,
+        costume_id: null,
+        updated_at: new Date(),
+        vendor: { id: 7, name: "Vendor", avatar_url: null, last_active_at: null }
+      }
+    ] as never);
+    vi.mocked(Message.findAll).mockResolvedValue([] as never);
+    vi.mocked(ConversationRead.findOne).mockResolvedValue(null as never);
+    const service = new ConversationService();
+    const rows = await service.listInbox(4);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].id).toBe(9);
+    expect(rows[0].costume).toBeNull();
+  });
+
+  it("getHeaderForUser omits email from the counterpart", async () => {
+    vi.mocked(Conversation.findByPk).mockResolvedValue({
+      id: 1,
+      renter_user_id: 4,
+      vendor_user_id: 7,
+      costume_id: 3
+    } as never);
+    vi.mocked(User.findByPk).mockResolvedValue({
+      id: 7,
+      name: "Vendor",
+      email: "vendor@hidden.test",
+      avatar_url: "https://cdn/v.png",
+      last_active_at: null
+    } as never);
+    vi.mocked(Costume.findByPk).mockResolvedValue({
+      id: 3,
+      name: "Elsa",
+      owner_id: 7,
+      status: "ACTIVE",
+      is_active: true,
+      pricing_mode: "PER_DAY",
+      base_price_per_day: 500,
+      CostumeImages: []
+    } as never);
+    const service = new ConversationService();
+    const header = await service.getHeaderForUser(1, 4);
+    expect(header.conversation).toEqual(
+      expect.objectContaining({ id: 1, costume_id: 3 })
+    );
+    expect(header.counterpart).toEqual(
+      expect.objectContaining({
+        id: 7,
+        name: "Vendor",
+        avatar_url: "https://cdn/v.png",
+        profile_type: "vendor",
+        profile_url: "/vendors/7"
+      })
+    );
+    expect(header.counterpart).not.toHaveProperty("email");
+    expect(JSON.stringify(header)).not.toMatch(/vendor@hidden\.test/);
+  });
+
+  it("includes counterpart is_online from the injected presence service", async () => {
+    vi.mocked(Conversation.findByPk).mockResolvedValue({
+      id: 1,
+      renter_user_id: 4,
+      vendor_user_id: 7,
+      costume_id: 3
+    } as never);
+    vi.mocked(User.findByPk).mockResolvedValue({
+      id: 7,
+      name: "Vendor",
+      avatar_url: null,
+      last_active_at: null
+    } as never);
+    vi.mocked(Costume.findByPk).mockResolvedValue({
+      id: 3,
+      name: "Elsa",
+      owner_id: 7,
+      status: "ACTIVE",
+      is_active: true,
+      pricing_mode: "PER_DAY",
+      base_price_per_day: 500,
+      CostumeImages: []
+    } as never);
+    const presence = { isOnline: vi.fn((id: number) => Number(id) === 7) };
+    const service = new ConversationService(presence);
+    const header = await service.getHeaderForUser(1, 4);
+    expect(header.counterpart.is_online).toBe(true);
+    expect(presence.isOnline).toHaveBeenCalledWith(7);
+  });
+
+  it("defaults counterpart is_online to false without process-wide presence", async () => {
+    const { presenceService } = await import("../realtime/presenceServiceSingleton");
+    presenceService.connect(7, "sock-review");
+    vi.mocked(Conversation.findByPk).mockResolvedValue({
+      id: 1,
+      renter_user_id: 4,
+      vendor_user_id: 7,
+      costume_id: 3
+    } as never);
+    vi.mocked(User.findByPk).mockResolvedValue({
+      id: 7,
+      name: "Vendor",
+      avatar_url: null,
+      last_active_at: null
+    } as never);
+    vi.mocked(Costume.findByPk).mockResolvedValue({
+      id: 3,
+      name: "Elsa",
+      owner_id: 7,
+      status: "ACTIVE",
+      is_active: true,
+      pricing_mode: "PER_DAY",
+      base_price_per_day: 500,
+      CostumeImages: []
+    } as never);
+    const service = new ConversationService();
+    const header = await service.getHeaderForUser(1, 4);
+    expect(header.counterpart.is_online).toBe(false);
+    presenceService.disconnect(7, "sock-review");
+  });
+
+  it("lists inbox counterpart is_online from presence", async () => {
+    vi.mocked(Conversation.findAll).mockResolvedValue([
+      {
+        id: 1,
+        renter_user_id: 4,
+        vendor_user_id: 7,
+        costume_id: null,
+        updated_at: new Date(),
+        vendor: { id: 7, name: "Vendor", avatar_url: null, last_active_at: null }
+      }
+    ] as never);
+    vi.mocked(Message.findAll).mockResolvedValue([] as never);
+    vi.mocked(ConversationRead.findOne).mockResolvedValue(null as never);
+    const presence = { isOnline: vi.fn(() => false) };
+    const service = new ConversationService(presence);
+    const rows = await service.listInbox(4);
+    expect(rows[0].counterpart.is_online).toBe(false);
+    expect(presence.isOnline).toHaveBeenCalledWith(7);
+  });
+
+  it("lists unique counterpart user ids for presence fan-out", async () => {
+    vi.mocked(Conversation.findAll).mockResolvedValue([
+      { renter_user_id: 4, vendor_user_id: 7 },
+      { renter_user_id: 4, vendor_user_id: 7 },
+      { renter_user_id: 4, vendor_user_id: 9 }
+    ] as never);
+    const service = new ConversationService();
+    await expect(service.listCounterpartIds(4)).resolves.toEqual([7, 9]);
+    expect(Conversation.findAll).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.anything(),
+        attributes: ["renter_user_id", "vendor_user_id"]
+      })
+    );
   });
 });

@@ -4,10 +4,14 @@ import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 import { Navbar } from "./Navbar";
 
+function isVendorConsolePath(pathname: string) {
+  return pathname === "/vendor" || pathname.startsWith("/vendor/");
+}
+
 function ConditionalNavbarInner() {
   const pathname = usePathname();
 
-  if (pathname.startsWith("/admin") || pathname.startsWith("/vendor") || pathname.startsWith("/oauth")) {
+  if (pathname.startsWith("/admin") || pathname.startsWith("/oauth") || isVendorConsolePath(pathname)) {
     return null;
   }
 

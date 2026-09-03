@@ -4,8 +4,16 @@ export type RedirectUser = {
 };
 
 const BLOCKED_POST_LOGIN_PREFIXES = ["/admin", "/vendor", "/login", "/register", "/oauth"];
+const ALLOWED_PUBLIC_PROFILE_PREFIXES = ["/users/", "/vendors/"];
+
+function isAllowedPublicProfilePath(pathname: string) {
+  return ALLOWED_PUBLIC_PROFILE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+}
 
 function isBlockedPostLoginPath(pathname: string) {
+  if (isAllowedPublicProfilePath(pathname)) {
+    return false;
+  }
   return BLOCKED_POST_LOGIN_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
 }
 
@@ -41,6 +49,15 @@ export function sanitizeInternalNext(next: string | null | undefined, fallback =
 
 export function resolvePostLoginPath(user: RedirectUser | null | undefined, next: string | null | undefined) {
   const defaultPath = getDefaultPostLoginPath(user);
+  const trimmedNext = next?.trim() ?? "";
+  const pathname = trimmedNext.split(/[?#]/, 1)[0] || "/";
+
+  if (isAllowedPublicProfilePath(pathname)) {
+    const sanitized = sanitizeInternalNext(next, "");
+    if (sanitized) {
+      return sanitized;
+    }
+  }
 
   if (defaultPath !== "/") {
     return defaultPath;

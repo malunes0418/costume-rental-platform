@@ -9,10 +9,12 @@ import {
   conversationEvents,
   createConversationMessage,
   listConversationMessages,
-  type ConversationMessage
+  type ConversationMessage,
+  type TypingPayload
 } from "./conversations";
 
 export const THREAD_POLL_MS = 12_000;
+export const TYPING_IDLE_MS = 6_000;
 
 function errorMessage(error: unknown, fallback: string) {
   if (error instanceof ApiError) return error.message;
@@ -31,6 +33,7 @@ export function useConversationThread(
   const [loadError, setLoadError] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [counterpartTyping, setCounterpartTyping] = useState(false);
   const tempIdRef = useRef(-1);
   const sendingRef = useRef(false);
   const generationRef = useRef(0);
@@ -124,6 +127,40 @@ export function useConversationThread(
       conversationEvents.removeEventListener("message", onMessage);
     };
   }, [conversationId]);
+
+  useEffect(() => {
+    setCounterpartTyping(false);
+    if (!conversationId || conversationId <= 0) return;
+
+    let idleId: number | undefined;
+
+    const clearIdle = () => {
+      if (idleId != null) {
+        window.clearTimeout(idleId);
+        idleId = undefined;
+      }
+    };
+
+    const onTyping = (event: Event) => {
+      const detail = (event as CustomEvent<TypingPayload>).detail;
+      if (!detail || Number(detail.conversation_id) !== Number(conversationId)) return;
+      if (user?.id != null && Number(detail.user_id) === Number(user.id)) return;
+
+      clearIdle();
+      if (detail.typing) {
+        setCounterpartTyping(true);
+        idleId = window.setTimeout(() => setCounterpartTyping(false), TYPING_IDLE_MS);
+        return;
+      }
+      setCounterpartTyping(false);
+    };
+
+    conversationEvents.addEventListener("typing", onTyping);
+    return () => {
+      conversationEvents.removeEventListener("typing", onTyping);
+      clearIdle();
+    };
+  }, [conversationId, user?.id]);
 
   useEffect(() => {
     if (!conversationId || conversationId <= 0) return;
@@ -236,6 +273,7 @@ export function useConversationThread(
     loadError,
     sendError,
     sending,
+    counterpartTyping,
     send,
     retryLoad
   };

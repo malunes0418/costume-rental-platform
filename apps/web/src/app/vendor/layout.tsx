@@ -17,6 +17,7 @@ import {
 } from "@radix-ui/react-icons";
 
 import { ThemeToggle } from "@/components/theme-toggle";
+import { MessageCenterButton } from "@/components/chat/MessageCenterButton";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Sparkle } from "@/components/brand/Sparkle";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -295,7 +296,10 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
             <p className="truncate text-xs font-semibold leading-none text-foreground">{user.name || storeName}</p>
             <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{user.email}</p>
           </div>
-          <ThemeToggle />
+          <div className="flex shrink-0 items-center gap-0.5">
+            {user.role !== "ADMIN" && <MessageCenterButton />}
+            <ThemeToggle />
+          </div>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <Link
@@ -339,6 +343,7 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
               >
                 {vendorStatus}
               </span>
+              {user && user.role !== "ADMIN" && <MessageCenterButton />}
               <ThemeToggle />
             </div>
           </div>
@@ -382,7 +387,10 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
               {vendorStatus === "APPROVED" ? "House plan · Active" : vendorStatus}
             </p>
           </div>
-          <ThemeToggle />
+          <div className="flex items-center gap-1">
+            {user && user.role !== "ADMIN" && <MessageCenterButton />}
+            <ThemeToggle />
+          </div>
         </div>
 
         <main className="flex-1 overflow-y-auto bg-muted/40">{children}</main>
