@@ -14,21 +14,31 @@ import { io, type Socket } from "socket.io-client";
 import { useAuth, type AuthUser } from "./auth";
 import {
   conversationEvents,
+  counterpartDisplayName,
+  getConversation,
   listConversations,
   markConversationRead,
   openConversation,
+  type ConversationCostumeSummary,
+  type ConversationCounterpart,
+  type ConversationOpened,
   type InboxRow,
-  type OpenConversationRequest
+  type OpenConversationRequest,
+  type PresencePayload,
+  type TypingPayload
 } from "./conversations";
 import { THREAD_POLL_MS } from "./useConversationThread";
 
 const MAX_EXPANDED = 3;
+const TYPING_START_THROTTLE_MS = 2000;
+const DESKTOP_MESSENGER_MQ = "(min-width: 768px)";
 
 export type DockItem = {
   conversationId: number;
   counterpartName: string;
   expanded: boolean;
-  costumeId: number | null;
+  counterpart?: ConversationCounterpart;
+  costume: ConversationCostumeSummary | null;
   reservationId: number | null;
 };
 
@@ -38,7 +48,8 @@ type MessengerContextValue = {
   closeThread: (conversationId: number) => void;
   minimizeThread: (conversationId: number) => void;
   expandThread: (conversationId: number) => void;
-  clearThreadTag: (conversationId: number) => void;
+  selectInboxConversation: (conversationId: number) => Promise<void>;
+  emitTyping: (conversationId: number, typing: boolean) => void;
   inbox: InboxRow[];
   refreshInbox: () => Promise<void>;
   totalUnread: number;
@@ -51,13 +62,75 @@ function isMessengerEligible(user: AuthUser | null): user is AuthUser {
   return Boolean(user && user.role !== "ADMIN");
 }
 
-function resolveTag(
-  returned: number | null,
-  fromBody: number | undefined
-): number | null {
-  if (typeof returned === "number" && returned > 0) return returned;
-  if (typeof fromBody === "number" && fromBody > 0) return fromBody;
-  return returned ?? fromBody ?? null;
+function inboxBasePath(pathname: string): "/messages" | "/vendor/messages" {
+  return pathname.startsWith("/vendor") ? "/vendor/messages" : "/messages";
+}
+
+function isDesktopMessengerViewport() {
+  return window.matchMedia(DESKTOP_MESSENGER_MQ).matches;
+}
+
+function asPositiveInt(value: unknown): number | null {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return n;
+}
+
+function normalizeLastActiveAt(value: unknown): string | null {
+  if (value == null || value === "") return null;
+  if (typeof value === "string") {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : value;
+  }
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  }
+  return null;
+}
+
+function parseTypingPayload(payload: unknown): TypingPayload | null {
+  if (!payload || typeof payload !== "object") return null;
+  const raw = payload as { conversation_id?: unknown; user_id?: unknown; typing?: unknown };
+  const conversation_id = asPositiveInt(raw.conversation_id);
+  const user_id = asPositiveInt(raw.user_id);
+  if (conversation_id == null || user_id == null) return null;
+  return { conversation_id, user_id, typing: Boolean(raw.typing) };
+}
+
+function parsePresencePayload(payload: unknown): PresencePayload | null {
+  if (!payload || typeof payload !== "object") return null;
+  const raw = payload as { user_id?: unknown; is_online?: unknown; last_active_at?: unknown };
+  const user_id = asPositiveInt(raw.user_id);
+  if (user_id == null) return null;
+  return {
+    user_id,
+    is_online: Boolean(raw.is_online),
+    last_active_at: normalizeLastActiveAt(raw.last_active_at)
+  };
+}
+
+function dockNameFromOpened(opened: ConversationOpened, fallback: string): string {
+  return counterpartDisplayName(opened.counterpart, fallback.trim() || "Conversation");
+}
+
+function upsertExpandedDockItem(
+  items: DockItem[],
+  next: Omit<DockItem, "expanded"> & { expanded?: boolean }
+): DockItem[] {
+  const conversationId = next.conversationId;
+  const existing = items.some((item) => item.conversationId === conversationId);
+  const mapped = existing
+    ? items.map((item) =>
+        item.conversationId === conversationId
+          ? {
+              ...item,
+              ...next,
+              expanded: true
+            }
+          : item
+      )
+    : [...items, { ...next, expanded: true }];
+  return collapseOldestExpanded(mapped, conversationId);
 }
 
 function collapseOldestExpanded(items: DockItem[], keepId: number): DockItem[] {
@@ -70,6 +143,18 @@ function collapseOldestExpanded(items: DockItem[], keepId: number): DockItem[] {
   );
 }
 
+function applyPresenceToCounterpart(
+  counterpart: ConversationCounterpart | undefined,
+  presence: PresencePayload
+): ConversationCounterpart | undefined {
+  if (!counterpart || Number(counterpart.id) !== Number(presence.user_id)) return counterpart;
+  return {
+    ...counterpart,
+    is_online: presence.is_online,
+    last_active_at: presence.last_active_at
+  };
+}
+
 export function MessengerProvider({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
   const [dock, setDock] = useState<DockItem[]>([]);
@@ -77,6 +162,10 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
   const [socketConnected, setSocketConnected] = useState(false);
   const eligibleUserIdRef = useRef<number | null>(null);
   eligibleUserIdRef.current = isMessengerEligible(user) ? user.id : null;
+  const socketRef = useRef<Socket | null>(null);
+  const typingStartAtRef = useRef<Map<number, number>>(new Map());
+  const inboxRef = useRef<InboxRow[]>([]);
+  inboxRef.current = inbox;
 
   const refreshInbox = useCallback(async () => {
     const uid = eligibleUserIdRef.current;
@@ -118,6 +207,7 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
     }
 
     const socket: Socket = io(process.env.NEXT_PUBLIC_API_URL, { withCredentials: true });
+    socketRef.current = socket;
 
     const onConnect = () => setSocketConnected(true);
     const onDisconnect = () => setSocketConnected(false);
@@ -128,18 +218,48 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
     const onUnread = () => {
       void refreshInbox();
     };
+    const onTyping = (payload: unknown) => {
+      const detail = parseTypingPayload(payload) ?? payload;
+      conversationEvents.dispatchEvent(new CustomEvent("typing", { detail }));
+    };
+    const onPresence = (payload: unknown) => {
+      const presence = parsePresencePayload(payload);
+      conversationEvents.dispatchEvent(
+        new CustomEvent("presence", { detail: presence ?? payload })
+      );
+      if (!presence) return;
+
+      setInbox((rows) =>
+        rows.map((row) => {
+          const counterpart = applyPresenceToCounterpart(row.counterpart, presence);
+          return counterpart && counterpart !== row.counterpart ? { ...row, counterpart } : row;
+        })
+      );
+      setDock((items) =>
+        items.map((item) => {
+          const counterpart = applyPresenceToCounterpart(item.counterpart, presence);
+          return counterpart !== item.counterpart ? { ...item, counterpart } : item;
+        })
+      );
+    };
 
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
     socket.on("message:new", onMessageNew);
     socket.on("unread", onUnread);
+    socket.on("typing", onTyping);
+    socket.on("presence", onPresence);
 
     return () => {
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
       socket.off("message:new", onMessageNew);
       socket.off("unread", onUnread);
+      socket.off("typing", onTyping);
+      socket.off("presence", onPresence);
       socket.disconnect();
+      if (socketRef.current === socket) socketRef.current = null;
+      typingStartAtRef.current.clear();
       setSocketConnected(false);
     };
   }, [isLoading, user?.id, user?.role, refreshInbox]);
@@ -173,6 +293,25 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
     };
   }, [isLoading, user?.id, user?.role, refreshInbox, socketConnected]);
 
+  const emitTyping = useCallback((conversationId: number, typing: boolean) => {
+    const socket = socketRef.current;
+    if (!socket?.connected) return;
+    const id = asPositiveInt(conversationId);
+    if (id == null) return;
+
+    if (typing) {
+      const last = typingStartAtRef.current.get(id) ?? 0;
+      const now = Date.now();
+      if (now - last < TYPING_START_THROTTLE_MS) return;
+      typingStartAtRef.current.set(id, now);
+      socket.emit("typing:start", { conversation_id: id });
+      return;
+    }
+
+    typingStartAtRef.current.delete(id);
+    socket.emit("typing:stop", { conversation_id: id });
+  }, []);
+
   const openThread = useCallback(
     async (body: OpenConversationRequest, counterpartName: string) => {
       if (!eligibleUserIdRef.current) return;
@@ -180,41 +319,20 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
       if (!eligibleUserIdRef.current) return;
 
       const conversationId = opened.conversation.id;
-      const costumeId = resolveTag(
-        opened.costume_id,
-        "costume_id" in body ? body.costume_id : undefined
-      );
-      const reservationId = resolveTag(
-        opened.reservation_id,
-        "reservation_id" in body ? body.reservation_id : undefined
-      );
+      const reservationId =
+        typeof opened.reservation_id === "number" && opened.reservation_id > 0
+          ? opened.reservation_id
+          : null;
 
-      setDock((current) => {
-        const existing = current.some((item) => item.conversationId === conversationId);
-        const next = existing
-          ? current.map((item) =>
-              item.conversationId === conversationId
-                ? {
-                    ...item,
-                    counterpartName,
-                    expanded: true,
-                    costumeId,
-                    reservationId
-                  }
-                : item
-            )
-          : [
-              ...current,
-              {
-                conversationId,
-                counterpartName,
-                expanded: true,
-                costumeId,
-                reservationId
-              }
-            ];
-        return collapseOldestExpanded(next, conversationId);
-      });
+      setDock((current) =>
+        upsertExpandedDockItem(current, {
+          conversationId,
+          counterpartName: dockNameFromOpened(opened, counterpartName),
+          counterpart: opened.counterpart,
+          costume: opened.costume ?? null,
+          reservationId
+        })
+      );
 
       void markReadAndRefresh(conversationId);
     },
@@ -250,16 +368,48 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
     [markReadAndRefresh]
   );
 
-  const clearThreadTag = useCallback((conversationId: number) => {
-    if (!eligibleUserIdRef.current) return;
-    setDock((current) =>
-      current.map((item) =>
-        item.conversationId === conversationId
-          ? { ...item, costumeId: null, reservationId: null }
-          : item
-      )
-    );
-  }, []);
+  const selectInboxConversation = useCallback(
+    async (conversationId: number) => {
+      if (!eligibleUserIdRef.current) return;
+      const id = asPositiveInt(conversationId);
+      if (id == null) return;
+
+      if (!isDesktopMessengerViewport()) {
+        window.location.assign(`${inboxBasePath(window.location.pathname)}?c=${id}`);
+        return;
+      }
+
+      const row = inboxRef.current.find((item) => Number(item.id) === id);
+      let counterpart: ConversationCounterpart | undefined = row?.counterpart;
+      let costume: ConversationCostumeSummary | null = row?.costume ?? null;
+      let counterpartName = counterpartDisplayName(row?.counterpart, "Conversation");
+
+      if (!row) {
+        try {
+          const header = await getConversation(id);
+          if (!eligibleUserIdRef.current) return;
+          counterpart = header.counterpart;
+          costume = header.costume ?? null;
+          counterpartName = counterpartDisplayName(header.counterpart, "Conversation");
+        } catch {
+          return;
+        }
+      }
+
+      setDock((current) =>
+        upsertExpandedDockItem(current, {
+          conversationId: id,
+          counterpartName,
+          counterpart,
+          costume,
+          reservationId: current.find((item) => item.conversationId === id)?.reservationId ?? null
+        })
+      );
+
+      void markReadAndRefresh(id);
+    },
+    [markReadAndRefresh]
+  );
 
   const totalUnread = useMemo(
     () => inbox.reduce((sum, row) => sum + (row.unread_count || 0), 0),
@@ -273,7 +423,8 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
       closeThread,
       minimizeThread,
       expandThread,
-      clearThreadTag,
+      selectInboxConversation,
+      emitTyping,
       inbox,
       refreshInbox,
       totalUnread,
@@ -285,7 +436,8 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
       closeThread,
       minimizeThread,
       expandThread,
-      clearThreadTag,
+      selectInboxConversation,
+      emitTyping,
       inbox,
       refreshInbox,
       totalUnread,
@@ -300,4 +452,37 @@ export function useMessenger() {
   const ctx = useContext(MessengerContext);
   if (!ctx) throw new Error("useMessenger must be used within MessengerProvider");
   return ctx;
+}
+
+export function useTypingEmitter(conversationId: number) {
+  const { emitTyping } = useMessenger();
+
+  const stop = useCallback(() => {
+    const id = asPositiveInt(conversationId);
+    if (id == null) return;
+    emitTyping(id, false);
+  }, [conversationId, emitTyping]);
+
+  const onDraftChange = useCallback(
+    (value: string) => {
+      const id = asPositiveInt(conversationId);
+      if (id == null) return;
+      if (!value.trim()) {
+        emitTyping(id, false);
+        return;
+      }
+      emitTyping(id, true);
+    },
+    [conversationId, emitTyping]
+  );
+
+  useEffect(() => {
+    return () => {
+      const id = asPositiveInt(conversationId);
+      if (id == null) return;
+      emitTyping(id, false);
+    };
+  }, [conversationId, emitTyping]);
+
+  return { onDraftChange, onBlur: stop, stop };
 }

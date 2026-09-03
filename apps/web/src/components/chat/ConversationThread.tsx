@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MESSAGE_MAX_LENGTH } from "@/lib/conversations";
+import { useTypingEmitter } from "@/lib/MessengerContext";
 import { useConversationThread } from "@/lib/useConversationThread";
 import { cn } from "@/lib/utils";
 
@@ -17,9 +18,8 @@ export type ConversationThreadProps = {
   currentUserId: number;
   counterpartName: string;
   density: "dock" | "inbox";
-  tagCostumeId?: number | null;
-  tagReservationId?: number | null;
-  onClearTag?: () => void;
+  costumeId?: number | null;
+  reservationId?: number | null;
   pausePoll?: boolean;
 };
 
@@ -39,23 +39,20 @@ export function ConversationThread({
   currentUserId,
   counterpartName,
   density,
-  tagCostumeId,
-  tagReservationId,
-  onClearTag,
+  costumeId,
+  reservationId,
   pausePoll
 }: ConversationThreadProps) {
   const { messages, loading, loadError, sendError, sending, send, retryLoad } = useConversationThread(
     conversationId,
     { pausePoll: pausePoll ?? false }
   );
+  const { onDraftChange, onBlur } = useTypingEmitter(conversationId);
   const [draft, setDraft] = useState("");
   const logRef = useRef<HTMLDivElement | null>(null);
   const stickToBottomRef = useRef(true);
 
   const lastMessageId = messages[messages.length - 1]?.id;
-  const hasTag =
-    (typeof tagCostumeId === "number" && tagCostumeId > 0) ||
-    (typeof tagReservationId === "number" && tagReservationId > 0);
 
   useEffect(() => {
     const node = logRef.current;
@@ -65,11 +62,12 @@ export function ConversationThread({
 
   async function handleSend() {
     const failed = await send(draft, {
-      costume_id: tagCostumeId ?? null,
-      reservation_id: tagReservationId ?? null
+      costume_id: costumeId ?? undefined,
+      reservation_id: reservationId ?? undefined
     });
     if (failed === null) {
       setDraft("");
+      onDraftChange("");
       stickToBottomRef.current = true;
       return;
     }
@@ -79,20 +77,6 @@ export function ConversationThread({
 
   const canSend = draft.trim().length > 0 && draft.trim().length <= MESSAGE_MAX_LENGTH && !sending;
   const composerDisabled = sending || loading;
-
-  const tagChip = hasTag ? (
-    <div className="flex items-center justify-between gap-2 rounded-full border border-border bg-muted/40 px-3 py-1">
-      <p className={cn(actionLabelClass, "text-muted-foreground")}>About this look / booking</p>
-      <button
-        type="button"
-        onClick={() => onClearTag?.()}
-        aria-label="Clear tag"
-        className="flex size-5 shrink-0 items-center justify-center rounded-full text-sm leading-none text-muted-foreground hover:bg-muted hover:text-foreground"
-      >
-        ×
-      </button>
-    </div>
-  ) : null;
 
   const composer = (
     <form
@@ -109,7 +93,12 @@ export function ConversationThread({
           maxLength={MESSAGE_MAX_LENGTH}
           placeholder="Write a message…"
           disabled={composerDisabled}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => {
+            const next = event.target.value;
+            setDraft(next);
+            onDraftChange(next);
+          }}
+          onBlur={onBlur}
           aria-label="Message"
           data-testid="messenger-composer"
         />
@@ -120,7 +109,12 @@ export function ConversationThread({
           placeholder="Write a message…"
           disabled={composerDisabled}
           rows={3}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => {
+            const next = event.target.value;
+            setDraft(next);
+            onDraftChange(next);
+          }}
+          onBlur={onBlur}
           aria-label="Message"
           data-testid="messenger-composer"
           className="min-h-20 w-full rounded-xl border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:opacity-50"
@@ -194,7 +188,6 @@ export function ConversationThread({
     return (
       <div className="flex min-h-0 flex-1 flex-col gap-3">
         {loadError ? loadErrorBar : log}
-        {tagChip}
         {composer}
       </div>
     );
@@ -205,7 +198,6 @@ export function ConversationThread({
       <h1 className="font-display text-3xl font-semibold text-foreground md:text-4xl">{counterpartName}</h1>
       <div className="panel-card flex min-h-0 flex-1 flex-col gap-4 p-5 sm:p-6">
         {loadError ? loadErrorBar : log}
-        {tagChip}
         {composer}
       </div>
     </div>

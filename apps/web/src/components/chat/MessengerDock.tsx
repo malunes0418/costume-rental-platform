@@ -19,7 +19,6 @@ export function MessengerDock() {
     closeThread,
     minimizeThread,
     expandThread,
-    clearThreadTag,
     socketConnected
   } = useMessenger();
   const [mounted, setMounted] = useState(false);
@@ -107,9 +106,8 @@ export function MessengerDock() {
                 currentUserId={user.id}
                 counterpartName={item.counterpartName}
                 density="dock"
-                tagCostumeId={item.costumeId}
-                tagReservationId={item.reservationId}
-                onClearTag={() => clearThreadTag(item.conversationId)}
+                costumeId={item.costume?.id ?? null}
+                reservationId={item.reservationId}
                 pausePoll={socketConnected}
               />
             </div>

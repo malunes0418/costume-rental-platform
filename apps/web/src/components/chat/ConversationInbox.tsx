@@ -341,7 +341,8 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
                     currentUserId={user.id}
                     counterpartName={selectedRow?.counterpart.name ?? "Conversation"}
                     density="inbox"
-                    tagReservationId={reservationId}
+                    costumeId={selectedRow?.costume?.id ?? selectedRow?.costume_id ?? null}
+                    reservationId={reservationId}
                     pausePoll={socketConnected}
                   />
                 </div>
