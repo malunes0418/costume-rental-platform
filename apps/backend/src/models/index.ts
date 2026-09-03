@@ -170,6 +170,7 @@ User.hasMany(Conversation, { foreignKey: "renter_user_id", as: "renterConversati
 User.hasMany(Conversation, { foreignKey: "vendor_user_id", as: "vendorConversations" });
 Conversation.belongsTo(User, { foreignKey: "renter_user_id", as: "renter" });
 Conversation.belongsTo(User, { foreignKey: "vendor_user_id", as: "vendor" });
+Conversation.belongsTo(Costume, { foreignKey: "costume_id", as: "costume" });
 
 Conversation.hasMany(Message, { foreignKey: "conversation_id" });
 Message.belongsTo(Conversation, { foreignKey: "conversation_id" });

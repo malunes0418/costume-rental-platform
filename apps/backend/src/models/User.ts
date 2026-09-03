@@ -10,6 +10,7 @@ export interface UserAttributes {
   push_token?: string | null;
   role: "USER" | "ADMIN";
   vendor_status: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
+  last_active_at?: Date | null;
   created_at?: Date;
   updated_at?: Date;
 }
@@ -25,6 +26,7 @@ export class User extends Model<UserAttributes, UserCreationAttributes> implemen
   public push_token!: string | null;
   public role!: "USER" | "ADMIN";
   public vendor_status!: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
+  public last_active_at!: Date | null;
   public created_at!: Date;
   public updated_at!: Date;
 }
@@ -39,6 +41,7 @@ User.init(
     push_token: { type: DataTypes.STRING(255), allowNull: true },
     role: { type: DataTypes.ENUM("USER", "ADMIN"), allowNull: false, defaultValue: "USER" },
     vendor_status: { type: DataTypes.ENUM("NONE", "PENDING", "APPROVED", "REJECTED"), allowNull: false, defaultValue: "NONE" },
+    last_active_at: { type: DataTypes.DATE, allowNull: true, defaultValue: null },
     created_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
     updated_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW }
   },
