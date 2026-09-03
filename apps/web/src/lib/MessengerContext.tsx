@@ -207,7 +207,11 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
     try {
       const rows = await listConversations();
       if (eligibleUserIdRef.current !== uid) return;
-      setInbox(mergePresenceIntoInbox(rows, presenceByUserRef.current));
+      setInbox(
+        socketRef.current?.connected
+          ? mergePresenceIntoInbox(rows, presenceByUserRef.current)
+          : rows
+      );
     } catch {
       // Keep the last snapshot until the next successful poll.
     }
@@ -245,7 +249,10 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
     socketRef.current = socket;
 
     const onConnect = () => setSocketConnected(true);
-    const onDisconnect = () => setSocketConnected(false);
+    const onDisconnect = () => {
+      presenceByUserRef.current.clear();
+      setSocketConnected(false);
+    };
     const onMessageNew = (payload: unknown) => {
       conversationEvents.dispatchEvent(new CustomEvent("message", { detail: payload }));
       void refreshInbox();
@@ -295,6 +302,7 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
       socket.disconnect();
       if (socketRef.current === socket) socketRef.current = null;
       typingStartAtRef.current.clear();
+      presenceByUserRef.current.clear();
       setSocketConnected(false);
     };
   }, [isLoading, user?.id, user?.role, refreshInbox]);
@@ -356,9 +364,10 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
       const conversationId = asPositiveInt(opened.conversation.id);
       if (conversationId == null) return;
       const reservationId = asPositiveInt(opened.reservation_id);
-      const counterpart =
-        mergePresenceIntoCounterpart(opened.counterpart, presenceByUserRef.current) ??
-        opened.counterpart;
+      const counterpart = socketRef.current?.connected
+        ? mergePresenceIntoCounterpart(opened.counterpart, presenceByUserRef.current) ??
+          opened.counterpart
+        : opened.counterpart;
 
       if (!isDesktopMessengerViewport()) {
         router.push(`${inboxBasePath(pathnameRef.current)}?c=${conversationId}`);
@@ -422,10 +431,10 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
       }
 
       const row = inboxRef.current.find((item) => Number(item.id) === id);
-      let counterpart: ConversationCounterpart | undefined = mergePresenceIntoCounterpart(
-        row?.counterpart,
-        presenceByUserRef.current
-      );
+      const overlayPresence = Boolean(socketRef.current?.connected);
+      let counterpart: ConversationCounterpart | undefined = overlayPresence
+        ? mergePresenceIntoCounterpart(row?.counterpart, presenceByUserRef.current)
+        : row?.counterpart;
       let costume: ConversationCostumeSummary | null = row?.costume ?? null;
       let counterpartName = counterpartDisplayName(counterpart ?? row?.counterpart, "Conversation");
 
@@ -434,8 +443,10 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
           const header = await getConversation(id);
           if (!eligibleUserIdRef.current) return;
           counterpart =
-            mergePresenceIntoCounterpart(header.counterpart, presenceByUserRef.current) ??
-            header.counterpart;
+            overlayPresence && socketRef.current?.connected
+              ? mergePresenceIntoCounterpart(header.counterpart, presenceByUserRef.current) ??
+                header.counterpart
+              : header.counterpart;
           costume = header.costume ?? null;
           counterpartName = counterpartDisplayName(counterpart, "Conversation");
         } catch {
