@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Op } from "sequelize";
 
 vi.mock("../models/User", () => ({
   User: { findByPk: vi.fn() }
@@ -60,6 +61,21 @@ function leakyVendorProfile() {
       return { ...this };
     }
   };
+}
+
+function expectBothCounterpartPairings(viewerId: number, targetId: number) {
+  expect(Conversation.findOne).toHaveBeenCalled();
+  const arg = vi.mocked(Conversation.findOne).mock.calls[0][0] as {
+    where?: { [key: symbol]: Array<{ renter_user_id: number; vendor_user_id: number }> };
+  };
+  const or = arg.where?.[Op.or];
+  expect(or).toEqual(
+    expect.arrayContaining([
+      { renter_user_id: viewerId, vendor_user_id: targetId },
+      { renter_user_id: targetId, vendor_user_id: viewerId }
+    ])
+  );
+  expect(or).toHaveLength(2);
 }
 
 function leakyRenterUser(overrides: Record<string, unknown> = {}) {
@@ -206,6 +222,23 @@ describe("PublicProfileService.getRenter", () => {
     expect(result.last_active_at).toEqual(LAST_ACTIVE);
     expect(result.placeholder).toBe(true);
     expect(result.profile_url).toBe("/users/4");
+    expectBothCounterpartPairings(9, 4);
+  });
+
+  it("treats a string BIGINT viewer id as self", async () => {
+    const result = await service.getRenter("4" as unknown as number, 4);
+
+    expect(Conversation.findOne).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ id: 4, placeholder: true, profile_url: "/users/4" });
+  });
+
+  it("treats a string BIGINT viewer id as a counterpart when a conversation exists", async () => {
+    vi.mocked(Conversation.findOne).mockResolvedValue({ id: 1 } as never);
+
+    const result = await service.getRenter("9" as unknown as number, 4);
+
+    expect(result).toMatchObject({ id: 4, placeholder: true, last_active_at: LAST_ACTIVE });
+    expectBothCounterpartPairings(9, 4);
   });
 
   it("throws Profile not found for a stranger before building a payload", async () => {
