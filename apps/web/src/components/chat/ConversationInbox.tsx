@@ -7,11 +7,18 @@ import { ChatBubbleIcon, ChevronLeftIcon } from "@radix-ui/react-icons";
 import { toast } from "sonner";
 
 import { ConversationThread } from "@/components/chat/ConversationThread";
+import { CounterpartMenu } from "@/components/chat/CounterpartMenu";
+import { MessageAvatar } from "@/components/chat/MessageAvatar";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { myReservations } from "@/lib/account";
 import { useAuth } from "@/lib/auth";
-import { openConversation, markConversationRead } from "@/lib/conversations";
+import {
+  counterpartDisplayName,
+  formatActivityStatus,
+  markConversationRead,
+  openConversation
+} from "@/lib/conversations";
 import { useMessenger } from "@/lib/MessengerContext";
 import { relativeNotificationTime } from "@/lib/notificationDisplay";
 import { cn } from "@/lib/utils";
@@ -269,9 +276,11 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
                 {inbox.map((row) => {
                   const unread = row.unread_count > 0;
                   const isActive = Number(row.id) === conversationId;
-                  const name = row.counterpart.name ?? "Conversation";
+                  const name = counterpartDisplayName(row.counterpart);
+                  const costumeTitle = row.costume?.name ?? "General";
                   const preview = previewText(row.last_message?.content);
                   const when = relativeNotificationTime(row.last_message?.created_at ?? row.updated_at);
+                  const activity = formatActivityStatus(row.counterpart);
 
                   return (
                     <button
@@ -291,6 +300,12 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
                         "hover:bg-muted/45"
                       )}
                     >
+                      <MessageAvatar
+                        name={name}
+                        avatarUrl={row.counterpart.avatar_url}
+                        isOnline={row.counterpart.is_online}
+                        size="md"
+                      />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-3">
                           <p
@@ -305,7 +320,9 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
                             <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">{when}</span>
                           ) : null}
                         </div>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">{costumeTitle}</p>
                         <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{preview}</p>
+                        <p className="mt-1 text-[10px] text-muted-foreground">{activity}</p>
                       </div>
                       {unread ? (
                         <span
@@ -335,16 +352,44 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
                     <ChevronLeftIcon className="size-3.5" />
                     All messages
                   </button>
-                  <ConversationThread
-                    key={conversationId}
-                    conversationId={conversationId}
-                    currentUserId={user.id}
-                    counterpartName={selectedRow?.counterpart.name ?? "Conversation"}
-                    density="inbox"
-                    costumeId={selectedRow?.costume?.id ?? selectedRow?.costume_id ?? null}
-                    reservationId={reservationId}
-                    pausePoll={socketConnected}
-                  />
+                  <div className="panel-card flex min-h-[70vh] flex-col overflow-hidden shadow-coral">
+                    {selectedRow ? (
+                      <header className="flex items-center gap-2 border-b border-border px-4 py-3">
+                        <CounterpartMenu counterpart={selectedRow.counterpart} className="min-w-0 flex-1">
+                          <MessageAvatar
+                            name={counterpartDisplayName(selectedRow.counterpart)}
+                            avatarUrl={selectedRow.counterpart.avatar_url}
+                            isOnline={selectedRow.counterpart.is_online}
+                            size="md"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <h1 className="truncate font-display text-xl font-semibold text-foreground md:text-2xl">
+                              {counterpartDisplayName(selectedRow.counterpart)}
+                            </h1>
+                            <p className="truncate text-xs text-muted-foreground">
+                              {formatActivityStatus(selectedRow.counterpart)}
+                            </p>
+                          </div>
+                        </CounterpartMenu>
+                      </header>
+                    ) : (
+                      <header className="border-b border-border px-4 py-3">
+                        <h1 className="font-display text-xl font-semibold text-foreground md:text-2xl">Conversation</h1>
+                      </header>
+                    )}
+                    <ConversationThread
+                      key={conversationId}
+                      conversationId={conversationId}
+                      currentUserId={user.id}
+                      counterpartName={counterpartDisplayName(selectedRow?.counterpart, "Conversation")}
+                      counterpart={selectedRow?.counterpart}
+                      density="inbox"
+                      costume={selectedRow?.costume ?? null}
+                      costumeId={selectedRow?.costume?.id ?? selectedRow?.costume_id ?? null}
+                      reservationId={reservationId}
+                      pausePoll={socketConnected}
+                    />
+                  </div>
                 </div>
               ) : (
                 <div className="panel-card flex min-h-[70vh] flex-col items-center justify-center gap-3 px-8 py-20 text-center">

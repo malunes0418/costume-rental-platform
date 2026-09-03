@@ -29,6 +29,7 @@ import { CreditCard, ShoppingBag } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./theme-toggle";
 import { NotificationBell } from "./NotificationBell";
+import { MessageCenterButton } from "@/components/chat/MessageCenterButton";
 import { useCart } from "../lib/CartContext";
 import { CartDrawer } from "./CartDrawer";
 import { BrandLogo } from "@/components/brand/BrandLogo";
@@ -162,6 +163,7 @@ function NavbarInner() {
           </Suspense>
 
           <div className="ml-auto flex items-center gap-1.5 md:gap-2">
+            {user && user.role !== "ADMIN" && <MessageCenterButton />}
             {user && <NotificationBell />}
             {user && user.role !== "ADMIN" && (
               <button

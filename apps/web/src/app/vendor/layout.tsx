@@ -17,6 +17,7 @@ import {
 } from "@radix-ui/react-icons";
 
 import { ThemeToggle } from "@/components/theme-toggle";
+import { MessageCenterButton } from "@/components/chat/MessageCenterButton";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Sparkle } from "@/components/brand/Sparkle";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -339,6 +340,7 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
               >
                 {vendorStatus}
               </span>
+              {user && user.role !== "ADMIN" && <MessageCenterButton />}
               <ThemeToggle />
             </div>
           </div>
@@ -382,7 +384,10 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
               {vendorStatus === "APPROVED" ? "House plan · Active" : vendorStatus}
             </p>
           </div>
-          <ThemeToggle />
+          <div className="flex items-center gap-1">
+            {user && user.role !== "ADMIN" && <MessageCenterButton />}
+            <ThemeToggle />
+          </div>
         </div>
 
         <main className="flex-1 overflow-y-auto bg-muted/40">{children}</main>
