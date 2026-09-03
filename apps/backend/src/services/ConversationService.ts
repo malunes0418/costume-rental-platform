@@ -5,11 +5,20 @@ import {
   keepCostumeTag,
   keepReservationTag,
   parseOpenConversationRequest,
-  unreadCount
+  requireCostumeId,
+  toCostumeSummary,
+  toCounterpart,
+  unreadCount,
+  vendorHasCostumeOnReservation,
+  type ConversationCostumeSummary,
+  type ConversationCounterpart,
+  type CostumeForSummary,
+  type CostumeImageForSummary
 } from "../domain/conversationRules";
 import { Conversation } from "../models/Conversation";
 import { ConversationRead } from "../models/ConversationRead";
 import { Costume } from "../models/Costume";
+import { CostumeImage } from "../models/CostumeImage";
 import { Message } from "../models/Message";
 import { Reservation } from "../models/Reservation";
 import { User } from "../models/User";
@@ -37,22 +46,31 @@ export type ConversationDto = {
   id: number;
   renter_user_id: number;
   vendor_user_id: number;
+  costume_id: number | null;
 };
 
 export type ConversationOpened = {
   conversation: ConversationDto;
+  costume: ConversationCostumeSummary | null;
+  counterpart: ConversationCounterpart;
   costume_id: number | null;
   reservation_id: number | null;
+};
+
+export type ConversationHeader = {
+  conversation: ConversationDto;
+  costume: ConversationCostumeSummary | null;
+  counterpart: ConversationCounterpart;
 };
 
 function toNumericConversation(conversation: Conversation): ConversationDto {
   const plain = toPlainRecord(conversation);
   return {
-    ...plain,
     id: asNumber(plain.id ?? conversation.id),
     renter_user_id: asNumber(plain.renter_user_id ?? conversation.renter_user_id),
-    vendor_user_id: asNumber(plain.vendor_user_id ?? conversation.vendor_user_id)
-  } as ConversationDto;
+    vendor_user_id: asNumber(plain.vendor_user_id ?? conversation.vendor_user_id),
+    costume_id: asNumberOrNull(plain.costume_id ?? conversation.costume_id)
+  };
 }
 
 function toNumericMessage(message: Message): Message {
@@ -69,19 +87,30 @@ function toNumericMessage(message: Message): Message {
 
 export type InboxRow = {
   id: number;
-  counterpart: { id: number; name: string | null };
+  costume_id: number | null;
+  costume: ConversationCostumeSummary | null;
+  counterpart: ConversationCounterpart;
   last_message: { id: number; content: string; created_at: Date; sender_id: number } | null;
   unread_count: number;
   updated_at: Date;
 };
 
+const COUNTERPART_ATTRIBUTES = ["id", "name", "avatar_url", "last_active_at"] as const;
+
+type CostumeWithImages = CostumeForSummary & {
+  owner_id?: number | string | null;
+  CostumeImages?: CostumeImageForSummary[];
+};
+
 type ConversationWithParties = Conversation & {
   renter?: User;
   vendor?: User;
+  costume?: CostumeWithImages | null;
 };
 
 type ReservationItemWithCostume = {
-  Costume?: { owner_id?: number | null } | null;
+  costume_id?: number | null;
+  Costume?: { id?: number | null; owner_id?: number | null } | null;
 };
 
 type ReservationWithItems = Reservation & {
@@ -127,21 +156,46 @@ export class ConversationService {
       await this.assertVendorSharedBooking(vendorUserId, renterUserId, parsed.reservation_id);
     }
 
+    const costumeId = requireCostumeId(parsed.costume_id);
+    if (parsed.as === "vendor") {
+      await this.assertVendorCostumeOnReservation(
+        vendorUserId,
+        renterUserId,
+        parsed.reservation_id,
+        costumeId
+      );
+    }
+
     assertNotSelf(renterUserId, vendorUserId);
 
-    const counterpart = await User.findByPk(counterpartUserId);
+    const counterpart = await User.findByPk(counterpartUserId, {
+      attributes: [...COUNTERPART_ATTRIBUTES]
+    });
     if (!counterpart) {
       throw new Error("User not found");
     }
 
+    const costume = await this.requireVendorOwnedCostume(costumeId, vendorUserId);
+
     const [conversation] = await Conversation.findOrCreate({
-      where: { renter_user_id: renterUserId, vendor_user_id: vendorUserId },
-      defaults: { renter_user_id: renterUserId, vendor_user_id: vendorUserId }
+      where: {
+        renter_user_id: renterUserId,
+        vendor_user_id: vendorUserId,
+        costume_id: costumeId
+      },
+      defaults: {
+        renter_user_id: renterUserId,
+        vendor_user_id: vendorUserId,
+        costume_id: costumeId
+      }
     });
 
+    const profileType = parsed.as === "renter" ? "vendor" : "renter";
     return {
       conversation: toNumericConversation(conversation),
-      costume_id: parsed.costume_id ?? null,
+      costume: this.summaryFromCostume(costume),
+      counterpart: toCounterpart(counterpart, counterpartUserId, profileType),
+      costume_id: costumeId,
       reservation_id: parsed.reservation_id ?? null
     };
   }
@@ -153,8 +207,9 @@ export class ConversationService {
       },
       order: [["updated_at", "DESC"]],
       include: [
-        { model: User, as: "renter", attributes: ["id", "name"] },
-        { model: User, as: "vendor", attributes: ["id", "name"] }
+        { model: User, as: "renter", attributes: [...COUNTERPART_ATTRIBUTES] },
+        { model: User, as: "vendor", attributes: [...COUNTERPART_ATTRIBUTES] },
+        { model: Costume, as: "costume", include: [{ model: CostumeImage }] }
       ]
     });
 
@@ -164,7 +219,10 @@ export class ConversationService {
       const counterpartId = isRenter ? conversation.vendor_user_id : conversation.renter_user_id;
       let counterpart = isRenter ? conversation.vendor : conversation.renter;
       if (!counterpart) {
-        counterpart = (await User.findByPk(counterpartId)) ?? undefined;
+        counterpart =
+          ((await User.findByPk(counterpartId, {
+            attributes: [...COUNTERPART_ATTRIBUTES]
+          })) as User | null) ?? undefined;
       }
 
       const messages = await Message.findAll({
@@ -175,13 +233,17 @@ export class ConversationService {
         where: { conversation_id: conversation.id, user_id: userId }
       });
       const last = messages[messages.length - 1] ?? null;
+      const costumeId = asNumberOrNull(conversation.costume_id);
 
       rows.push({
         id: asNumber(conversation.id),
-        counterpart: {
-          id: asNumber(counterpart?.id ?? counterpartId),
-          name: counterpart?.name ?? null
-        },
+        costume_id: costumeId,
+        costume: this.summaryFromCostume(conversation.costume ?? null),
+        counterpart: toCounterpart(
+          counterpart,
+          asNumber(counterpartId),
+          isRenter ? "vendor" : "renter"
+        ),
         last_message: last
           ? {
               id: asNumber(last.id),
@@ -220,6 +282,21 @@ export class ConversationService {
       throw new Error("Conversation not found");
     }
     return conversation;
+  }
+
+  async getHeaderForUser(conversationId: number, userId: number): Promise<ConversationHeader> {
+    const conversation = await this.getForUser(conversationId, userId);
+    const isRenter = asNumber(conversation.renter_user_id) === asNumber(userId);
+    const counterpartId = isRenter ? conversation.vendor_user_id : conversation.renter_user_id;
+    const counterpart = await User.findByPk(counterpartId, {
+      attributes: [...COUNTERPART_ATTRIBUTES]
+    });
+    const costume = await this.loadCostumeSummary(asNumberOrNull(conversation.costume_id));
+    return {
+      conversation: toNumericConversation(conversation),
+      costume,
+      counterpart: toCounterpart(counterpart, asNumber(counterpartId), isRenter ? "vendor" : "renter")
+    };
   }
 
   async listMessages(conversationId: number, userId: number): Promise<Message[]> {
@@ -333,6 +410,59 @@ export class ConversationService {
         }
       ]
     })) as ReservationWithItems | null;
+  }
+
+  private async assertVendorCostumeOnReservation(
+    vendorUserId: number,
+    renterUserId: number,
+    reservationId: number | undefined,
+    costumeId: number
+  ) {
+    if (!reservationId) {
+      throw new Error("Conversation not found");
+    }
+    const reservation = await this.loadReservationWithItems(reservationId);
+    if (
+      !vendorHasCostumeOnReservation(
+        reservation
+          ? { user_id: asNumber(reservation.user_id), items: reservation.items }
+          : null,
+        asNumber(renterUserId),
+        asNumber(vendorUserId),
+        costumeId
+      )
+    ) {
+      throw new Error("Conversation not found");
+    }
+  }
+
+  private async requireVendorOwnedCostume(costumeId: number, vendorUserId: number) {
+    const costume = (await Costume.findByPk(costumeId, {
+      include: [{ model: CostumeImage }]
+    })) as CostumeWithImages | null;
+    const tag =
+      costume && costume.owner_id != null ? { owner_id: asNumber(costume.owner_id) } : null;
+    if (!keepCostumeTag(tag, asNumber(vendorUserId))) {
+      throw new Error("Costume not found");
+    }
+    return costume;
+  }
+
+  private async loadCostumeSummary(
+    costumeId: number | null
+  ): Promise<ConversationCostumeSummary | null> {
+    if (!costumeId) return null;
+    const costume = (await Costume.findByPk(costumeId, {
+      include: [{ model: CostumeImage }]
+    })) as CostumeWithImages | null;
+    return this.summaryFromCostume(costume);
+  }
+
+  private summaryFromCostume(
+    costume: CostumeWithImages | null | undefined
+  ): ConversationCostumeSummary | null {
+    if (!costume) return null;
+    return toCostumeSummary(costume, costume.CostumeImages ?? []);
   }
 
   private async resolveCostumeTag(

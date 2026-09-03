@@ -28,6 +28,7 @@ import {
   type CostumePricingConfigInput,
   type PricingMode
 } from "../utils/pricing";
+import { firstVendorOwnedCostumeId } from "../domain/conversationRules";
 import { conversationService } from "./conversationServiceSingleton";
 import { FulfillmentService } from "./FulfillmentService";
 import { HandoffService } from "./HandoffService";
@@ -180,18 +181,32 @@ export class VendorService {
     const { reservation } = await this.findReservationForParticipant(reservationId, userId);
     const renterUserId = Number(reservation.user_id);
     const vendorUserId = this.vendorUserIdFromReservation(reservation);
+    const costumeId = firstVendorOwnedCostumeId(
+      {
+        user_id: renterUserId,
+        items: ((reservation as any).items || []) as Array<{
+          Costume?: { id?: number | null; owner_id?: number | null };
+        }>
+      },
+      vendorUserId
+    );
+    if (costumeId == null) {
+      throw new Error("Conversation not found");
+    }
 
     const opened =
       Number(userId) === vendorUserId
         ? await conversationService.open(userId, {
             as: "vendor",
             renter_user_id: renterUserId,
-            reservation_id: reservation.id
+            reservation_id: reservation.id,
+            costume_id: costumeId
           })
         : await conversationService.open(userId, {
             as: "renter",
             vendor_user_id: vendorUserId,
-            reservation_id: reservation.id
+            reservation_id: reservation.id,
+            costume_id: costumeId
           });
 
     return { reservation, opened };

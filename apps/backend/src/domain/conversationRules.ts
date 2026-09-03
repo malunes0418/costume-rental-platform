@@ -71,3 +71,143 @@ export function keepReservationTag(
   if (reservation.user_id !== renterUserId) return false;
   return reservation.vendor_owner_ids.includes(vendorUserId);
 }
+
+export function requireCostumeId(costumeId: number | null | undefined): number {
+  const n = Number(costumeId);
+  if (costumeId == null || !Number.isFinite(n) || n <= 0) {
+    throw new Error("costume_id is required");
+  }
+  return n;
+}
+
+export type ReservationCostumeItem = {
+  costume_id?: number | null;
+  Costume?: { id?: number | null; owner_id?: number | null } | null;
+};
+
+export type ReservationCostumeAccess = {
+  user_id: number;
+  items?: ReservationCostumeItem[];
+};
+
+function itemCostumeId(item: ReservationCostumeItem): number {
+  return Number(item.costume_id ?? item.Costume?.id);
+}
+
+function itemOwnerId(item: ReservationCostumeItem): number {
+  return Number(item.Costume?.owner_id);
+}
+
+export function vendorHasCostumeOnReservation(
+  reservation: ReservationCostumeAccess | null,
+  renterUserId: number,
+  vendorUserId: number,
+  costumeId: number
+) {
+  if (!reservation) return false;
+  if (Number(reservation.user_id) !== Number(renterUserId)) return false;
+  return (reservation.items ?? []).some(
+    (item) =>
+      itemCostumeId(item) === Number(costumeId) &&
+      itemOwnerId(item) === Number(vendorUserId)
+  );
+}
+
+export function firstVendorOwnedCostumeId(
+  reservation: ReservationCostumeAccess | null,
+  vendorUserId: number
+): number | null {
+  if (!reservation) return null;
+  const match = (reservation.items ?? []).find(
+    (item) => itemOwnerId(item) === Number(vendorUserId)
+  );
+  if (!match) return null;
+  const id = itemCostumeId(match);
+  return Number.isFinite(id) && id > 0 ? id : null;
+}
+
+export type ConversationCostumeSummary = {
+  id: number;
+  name: string;
+  primary_image: string | null;
+  price_or_status: string;
+  detail_url: string | null;
+};
+
+export type CostumeForSummary = {
+  id: number;
+  name: string;
+  status: string;
+  is_active: boolean;
+  pricing_mode?: string | null;
+  base_price_per_day?: number | string | null;
+  package_price?: number | string | null;
+};
+
+export type CostumeImageForSummary = {
+  image_url: string;
+  is_primary?: boolean;
+};
+
+function compactPrice(value: number | string | null | undefined): string | null {
+  if (value == null || value === "") return null;
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  return String(n);
+}
+
+export function toCostumeSummary(
+  costume: CostumeForSummary | null | undefined,
+  images: CostumeImageForSummary[] = []
+): ConversationCostumeSummary | null {
+  if (!costume) return null;
+  const primary = images.find((image) => image.is_primary) ?? images[0];
+  const viewable = costume.status === "ACTIVE" && Boolean(costume.is_active);
+  let price_or_status = "Unavailable";
+  if (viewable) {
+    if (costume.pricing_mode === "PACKAGE") {
+      const packagePrice = compactPrice(costume.package_price);
+      price_or_status = packagePrice ? `₱${packagePrice} package` : "Unavailable";
+    } else {
+      const perDay = compactPrice(costume.base_price_per_day);
+      price_or_status = perDay ? `₱${perDay} / day` : "Unavailable";
+    }
+  }
+  return {
+    id: Number(costume.id),
+    name: costume.name,
+    primary_image: primary?.image_url ?? null,
+    price_or_status,
+    detail_url: viewable ? `/costumes/${Number(costume.id)}` : null
+  };
+}
+
+export type ConversationCounterpart = {
+  id: number;
+  name: string | null;
+  avatar_url: string | null;
+  profile_type: "vendor" | "renter";
+  profile_url: string;
+  last_active_at: string | Date | null;
+};
+
+export function toCounterpart(
+  user: {
+    id?: number | string | null;
+    name?: string | null;
+    avatar_url?: string | null;
+    last_active_at?: string | Date | null;
+  } | null | undefined,
+  fallbackId: number,
+  profileType: "vendor" | "renter"
+): ConversationCounterpart {
+  const id = Number(user?.id ?? fallbackId);
+  return {
+    id,
+    name: user?.name ?? null,
+    avatar_url: user?.avatar_url ?? null,
+    profile_type: profileType,
+    profile_url: profileType === "vendor" ? `/vendors/${id}` : `/users/${id}`,
+    last_active_at: user?.last_active_at ?? null
+  };
+}

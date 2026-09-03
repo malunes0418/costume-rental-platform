@@ -41,7 +41,7 @@ Everything else from 2026-08-31 still applies unless this table or the decisions
 | New General | **Forbidden.** APIs must not insert a new row with `costume_id` NULL. |
 | Legacy General | Rows with `costume_id` NULL stay listable and readable. Do not delete or split them. |
 | Open costume chat | Must include a **valid costume owned by that vendor**. Otherwise reject (do not silently open General). |
-| Compact costume summary | Conversation APIs return `{ id, name, primary_image, price_or_status, detail_url }`. Documented here; DTO wiring is a later task. |
+| Compact costume summary | Conversation APIs return `{ id, name, primary_image, price_or_status, detail_url }`. Task 2 wires this DTO on open/inbox/get. |
 | Reservation “Message …” | First show a **costume picker** (costumes on that reservation that this vendor owns), then open **that costume’s** thread. |
 | History migration | **Not destructive.** Do not split conversations or create extra rows. |
 | Backfill | If all **valid** `messages.costume_id` tags on a conversation resolve to **exactly one** costume, set `conversations.costume_id` to it. Mixed or untagged → leave NULL (General). |
@@ -123,9 +123,9 @@ Entry
 | `created_at` | |
 | `updated_at` | Bump on new message (inbox sort). |
 
-Pair unique `conversations_renter_vendor_unique` on `(renter_user_id, vendor_user_id)` **remains until Task 2 / service change**; this migration only **adds** unique index `conversations_renter_vendor_costume_unique` on `(renter_user_id, vendor_user_id, costume_id)`.
+Pair unique `conversations_renter_vendor_unique` on `(renter_user_id, vendor_user_id)` **is dropped in Task 2** in the same change that switches `ConversationService.open()` to find-or-create on `(renter_user_id, vendor_user_id, costume_id)`. Task 1 only **adds** unique index `conversations_renter_vendor_costume_unique` on that triple; keeping the pair unique while inserting costume-bound rows would reject a second costume between the same pair.
 
-MySQL unique indexes treat NULL as distinct, so the triple unique alone would allow multiple General (`costume_id` NULL) rows per pair. The pair unique stays as the race safety net while `open()` still `findOrCreate`s on renter+vendor with NULL `costume_id`. Application code still must not insert new NULL `costume_id` rows after Task 2. Do **not** use a sentinel `0` costume_id.
+MySQL unique indexes treat NULL as distinct, so the triple unique alone would allow multiple General (`costume_id` NULL) rows per pair. The pair unique was the race safety net while `open()` still `findOrCreate`d on renter+vendor with NULL `costume_id`. After Task 2, application code must not insert new NULL `costume_id` rows. Do **not** use a sentinel `0` costume_id. Down of the drop migration re-adds the pair unique best-effort (it may fail if duplicate pairs already exist).
 
 ### `users` (evolve)
 
@@ -152,15 +152,15 @@ Not every message must be tagged when all non-null tags agree. Example: `[null, 
 
 Only **valid** tags count: the costume row must exist. Do not derive a costume from `reservation_id` unless the message already has a valid `costume_id`. Do not split rows; do not insert extra conversations.
 
-**Down:** drop the triple unique and the new columns. Do not re-add the pair unique (it was never removed).
+**Down (Task 1):** drop the triple unique and the new columns. Do not re-add the pair unique (it was never removed in Task 1).
+
+**Down (Task 2 drop):** re-add `conversations_renter_vendor_unique` best-effort.
 
 ---
 
-## HTTP / DTO notes (later tasks)
+## HTTP / DTO notes
 
-Documented so later work does not invent a second shape. **Not implemented in the schema task.**
-
-Opening a costume chat requires a valid costume owned by that vendor.
+Opening a costume chat requires a valid costume owned by that vendor. Task 2 wires these shapes on `open`, `listInbox`, and `getHeaderForUser` (HTTP `GET /api/conversations/:id`).
 
 Compact costume summary on conversation payloads:
 
@@ -232,7 +232,7 @@ SnapCos tokens unchanged. Navbar popover is compact (Messenger-like) using exist
 ## Implementation sequence
 
 1. **Schema + spec + backfill helper** (this file’s data-model section).
-2. **ConversationService open/list/send** unique on pair+costume; compact costume summary; no new General.
+2. **ConversationService open/list/send** unique on pair+costume; drop `conversations_renter_vendor_unique` in the same change; compact costume summary; no new General.
 3. **UI:** picker, banner, popover, avatars, profile menus, hybrid dock/inbox behavior.
 4. **Typing + PresenceService** + `last_active_at`.
 
