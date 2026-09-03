@@ -17,24 +17,29 @@ describe("PresenceService", () => {
   });
 
   it("treats a user as online while at least one connection remains", () => {
-    expect(presence.connect(4, "sock-a")).toEqual({ becameOnline: true });
-    expect(presence.connect(4, "sock-b")).toEqual({ becameOnline: false });
+    expect(presence.connect(4, "sock-a")).toEqual(expect.objectContaining({ becameOnline: true }));
+    expect(presence.connect(4, "sock-b")).toEqual(expect.objectContaining({ becameOnline: false }));
     expect(presence.isOnline(4)).toBe(true);
 
-    expect(presence.disconnect(4, "sock-a")).toEqual({ wentOffline: false });
+    expect(presence.disconnect(4, "sock-a")).toEqual(expect.objectContaining({ wentOffline: false }));
     expect(presence.isOnline(4)).toBe(true);
     expect(User.update).not.toHaveBeenCalled();
   });
 
-  it("persists last_active_at only when the last connection disconnects", () => {
+  it("persists last_active_at only when the last connection disconnects", async () => {
     presence.connect(4, "sock-a");
     presence.connect(4, "sock-b");
 
-    presence.disconnect(4, "sock-a");
+    const first = presence.disconnect(4, "sock-a");
+    expect(User.update).not.toHaveBeenCalled();
+    await expect(presence.persistLastActiveAtIfCurrent(4, first.generation)).resolves.toBeNull();
     expect(User.update).not.toHaveBeenCalled();
 
-    expect(presence.disconnect(4, "sock-b")).toEqual({ wentOffline: true });
+    const last = presence.disconnect(4, "sock-b");
+    expect(last.wentOffline).toBe(true);
     expect(presence.isOnline(4)).toBe(false);
+    const persisted = await presence.persistLastActiveAtIfCurrent(4, last.generation);
+    expect(persisted).toEqual(expect.any(Date));
     expect(User.update).toHaveBeenCalledTimes(1);
     expect(User.update).toHaveBeenCalledWith(
       { last_active_at: expect.any(Date) },
@@ -49,16 +54,16 @@ describe("PresenceService", () => {
     expect(presence.isOnline(9)).toBe(false);
   });
 
-  it("normalizes BIGINT string userIds with Number()", () => {
-    expect(presence.connect("12" as unknown as number, "sock-a")).toEqual({
-      becameOnline: true
-    });
+  it("normalizes BIGINT string userIds with Number()", async () => {
+    expect(presence.connect("12" as unknown as number, "sock-a")).toEqual(
+      expect.objectContaining({ becameOnline: true })
+    );
     expect(presence.isOnline("12" as unknown as number)).toBe(true);
     expect(presence.isOnline(12)).toBe(true);
 
-    expect(presence.disconnect("12" as unknown as number, "sock-a")).toEqual({
-      wentOffline: true
-    });
+    const { wentOffline, generation } = presence.disconnect("12" as unknown as number, "sock-a");
+    expect(wentOffline).toBe(true);
+    await presence.persistLastActiveAtIfCurrent(12, generation);
     expect(User.update).toHaveBeenCalledWith(
       { last_active_at: expect.any(Date) },
       { where: { id: 12 } }
@@ -66,22 +71,84 @@ describe("PresenceService", () => {
   });
 
   it("treats a duplicate connect of the same connectionId as idempotent", () => {
-    expect(presence.connect(4, "sock-a")).toEqual({ becameOnline: true });
-    expect(presence.connect(4, "sock-a")).toEqual({ becameOnline: false });
+    expect(presence.connect(4, "sock-a")).toEqual(expect.objectContaining({ becameOnline: true }));
+    expect(presence.connect(4, "sock-a")).toEqual(expect.objectContaining({ becameOnline: false }));
     expect(presence.isOnline(4)).toBe(true);
 
-    expect(presence.disconnect(4, "sock-a")).toEqual({ wentOffline: true });
+    expect(presence.disconnect(4, "sock-a")).toEqual(expect.objectContaining({ wentOffline: true }));
     expect(presence.isOnline(4)).toBe(false);
   });
 
   it("treats disconnect of an unknown connection as safe", () => {
-    expect(presence.disconnect(4, "missing")).toEqual({ wentOffline: false });
+    expect(presence.disconnect(4, "missing")).toEqual(
+      expect.objectContaining({ wentOffline: false })
+    );
     expect(presence.isOnline(4)).toBe(false);
     expect(User.update).not.toHaveBeenCalled();
 
     presence.connect(4, "sock-a");
-    expect(presence.disconnect(4, "other")).toEqual({ wentOffline: false });
+    expect(presence.disconnect(4, "other")).toEqual(
+      expect.objectContaining({ wentOffline: false })
+    );
     expect(presence.isOnline(4)).toBe(true);
     expect(User.update).not.toHaveBeenCalled();
+  });
+
+  it("increments generation when membership changes, not on duplicate or unknown ids", () => {
+    const first = presence.connect(4, "sock-a");
+    expect(first).toEqual({ becameOnline: true, generation: 1 });
+    expect(presence.connect(4, "sock-a")).toEqual({ becameOnline: false, generation: 1 });
+    expect(presence.connect(4, "sock-b")).toEqual({ becameOnline: false, generation: 2 });
+    expect(presence.disconnect(4, "missing")).toEqual({ wentOffline: false, generation: 2 });
+    expect(presence.disconnect(4, "sock-a")).toEqual({ wentOffline: false, generation: 3 });
+    expect(presence.disconnect(4, "sock-b")).toEqual({ wentOffline: true, generation: 4 });
+  });
+
+  it("does not persist last_active_at when a new connection arrives before update runs", async () => {
+    presence.connect(4, "sock-a");
+    const { wentOffline, generation } = presence.disconnect(4, "sock-a");
+    expect(wentOffline).toBe(true);
+    expect(User.update).not.toHaveBeenCalled();
+
+    presence.connect(4, "sock-b");
+    expect(presence.isOnline(4)).toBe(true);
+
+    await expect(presence.persistLastActiveAtIfCurrent(4, generation)).resolves.toBeNull();
+    expect(User.update).not.toHaveBeenCalled();
+  });
+
+  it("skips stale offline persist after a slow update if the user reconnects", async () => {
+    let release!: (value: unknown) => void;
+    vi.mocked(User.update).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        })
+    );
+
+    presence.connect(4, "sock-a");
+    const { generation } = presence.disconnect(4, "sock-a");
+    const persist = presence.persistLastActiveAtIfCurrent(4, generation);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    presence.connect(4, "sock-b");
+    expect(presence.isOnline(4)).toBe(true);
+    expect(presence.stillOfflineAt(4, generation)).toBe(false);
+
+    release([1]);
+    await expect(persist).resolves.toBeNull();
+  });
+
+  it("swallows User.update errors instead of rejecting", async () => {
+    const err = new Error("db down");
+    vi.mocked(User.update).mockRejectedValue(err);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    presence.connect(4, "sock-a");
+    const { generation } = presence.disconnect(4, "sock-a");
+    await expect(presence.persistLastActiveAtIfCurrent(4, generation)).resolves.toBeNull();
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
   });
 });

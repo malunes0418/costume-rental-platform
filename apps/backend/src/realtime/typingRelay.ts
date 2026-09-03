@@ -38,27 +38,59 @@ export async function assertCanRelayTyping(
   }
 }
 
-export class TypingTimeouts {
-  private readonly timeouts = new Map<string, ReturnType<typeof setTimeout>>();
+type TypingTimeoutEntry = {
+  timeout: ReturnType<typeof setTimeout>;
+  conversationId: number;
+  userId: number;
+  otherUserId: number;
+};
 
-  schedule(conversationId: number, userId: number, onExpire: () => void, ms = 5000): void {
+export class TypingTimeouts {
+  private readonly timeouts = new Map<string, TypingTimeoutEntry>();
+
+  schedule(
+    conversationId: number,
+    userId: number,
+    onExpire: () => void,
+    otherUserId = 0,
+    ms = 5000
+  ): void {
     this.clear(conversationId, userId);
     const key = this.key(conversationId, userId);
-    this.timeouts.set(
-      key,
-      setTimeout(() => {
+    const entry: TypingTimeoutEntry = {
+      conversationId: Number(conversationId),
+      userId: Number(userId),
+      otherUserId: Number(otherUserId),
+      timeout: setTimeout(() => {
         this.timeouts.delete(key);
         onExpire();
       }, ms)
-    );
+    };
+    this.timeouts.set(key, entry);
   }
 
   clear(conversationId: number, userId: number): void {
     const key = this.key(conversationId, userId);
-    const timeout = this.timeouts.get(key);
-    if (!timeout) return;
-    clearTimeout(timeout);
+    const entry = this.timeouts.get(key);
+    if (!entry) return;
+    clearTimeout(entry.timeout);
     this.timeouts.delete(key);
+  }
+
+  clearUser(userId: number): Array<{ conversationId: number; userId: number; otherUserId: number }> {
+    const me = Number(userId);
+    const stopped: Array<{ conversationId: number; userId: number; otherUserId: number }> = [];
+    for (const [key, entry] of this.timeouts) {
+      if (entry.userId !== me) continue;
+      clearTimeout(entry.timeout);
+      this.timeouts.delete(key);
+      stopped.push({
+        conversationId: entry.conversationId,
+        userId: entry.userId,
+        otherUserId: entry.otherUserId
+      });
+    }
+    return stopped;
   }
 
   private key(conversationId: number, userId: number): string {
@@ -98,10 +130,29 @@ export async function relayTypingEvent(params: {
   params.emitTyping(relay.otherUserId, event);
 
   if (params.typing) {
-    params.timeouts.schedule(relay.conversationId, Number(params.userId), () => {
-      params.emitTyping(relay.otherUserId, { ...event, typing: false });
-    });
+    params.timeouts.schedule(
+      relay.conversationId,
+      Number(params.userId),
+      () => {
+        params.emitTyping(relay.otherUserId, { ...event, typing: false });
+      },
+      relay.otherUserId
+    );
   } else {
     params.timeouts.clear(relay.conversationId, Number(params.userId));
+  }
+}
+
+export function stopTypingOnDisconnect(
+  timeouts: TypingTimeouts,
+  userId: number,
+  emitTyping: (otherUserId: number, payload: TypingPayload) => void
+): void {
+  for (const entry of timeouts.clearUser(userId)) {
+    emitTyping(entry.otherUserId, {
+      conversation_id: entry.conversationId,
+      user_id: Number(userId),
+      typing: false
+    });
   }
 }

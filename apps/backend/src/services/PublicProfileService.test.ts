@@ -190,6 +190,17 @@ describe("PublicProfileService.getVendor", () => {
     expect(result.is_online).toBe(false);
   });
 
+  it("defaults is_online to false without process-wide presence", async () => {
+    vi.mocked(User.findByPk).mockResolvedValue(leakyVendorUser() as never);
+    const { presenceService } = await import("../realtime/presenceServiceSingleton");
+    presenceService.connect(7, "sock-review");
+
+    const result = await service.getVendor(7);
+
+    expect(result.is_online).toBe(false);
+    presenceService.disconnect(7, "sock-review");
+  });
+
   it("loads a capped set of public listings with primary images only", async () => {
     vi.mocked(User.findByPk).mockResolvedValue(leakyVendorUser() as never);
     await service.getVendor(7);

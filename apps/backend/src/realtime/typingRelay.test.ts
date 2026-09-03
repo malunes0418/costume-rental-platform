@@ -4,6 +4,7 @@ import {
   otherParticipant,
   parsePositiveInt,
   relayTypingEvent,
+  stopTypingOnDisconnect,
   TypingTimeouts
 } from "./typingRelay";
 
@@ -110,6 +111,24 @@ describe("TypingTimeouts", () => {
 
     vi.advanceTimersByTime(5000);
     expect(onExpire).not.toHaveBeenCalled();
+  });
+
+  it("clearUser clears every timeout for that user and not other users", () => {
+    const timeouts = new TypingTimeouts();
+    const forFour = vi.fn();
+    const forNine = vi.fn();
+    timeouts.schedule(11, 4, forFour, 7);
+    timeouts.schedule(12, 4, forFour, 8);
+    timeouts.schedule(11, 9, forNine, 7);
+
+    expect(timeouts.clearUser(4)).toEqual([
+      { conversationId: 11, userId: 4, otherUserId: 7 },
+      { conversationId: 12, userId: 4, otherUserId: 8 }
+    ]);
+
+    vi.advanceTimersByTime(5000);
+    expect(forFour).not.toHaveBeenCalled();
+    expect(forNine).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -229,6 +248,48 @@ describe("relayTypingEvent", () => {
       getForUser,
       emitTyping,
       timeouts
+    });
+
+    emitTyping.mockClear();
+    vi.advanceTimersByTime(5000);
+    expect(emitTyping).not.toHaveBeenCalled();
+  });
+});
+
+describe("stopTypingOnDisconnect", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("emits typing false for active conversations and does not fire the later timeout", async () => {
+    const emitTyping = vi.fn();
+    const getForUser = vi.fn().mockResolvedValue({
+      renter_user_id: 4,
+      vendor_user_id: 7
+    });
+    const timeouts = new TypingTimeouts();
+
+    await relayTypingEvent({
+      payload: { conversation_id: 11 },
+      userId: 4,
+      typing: true,
+      getForUser,
+      emitTyping,
+      timeouts
+    });
+
+    emitTyping.mockClear();
+    stopTypingOnDisconnect(timeouts, 4, emitTyping);
+
+    expect(emitTyping).toHaveBeenCalledTimes(1);
+    expect(emitTyping).toHaveBeenCalledWith(7, {
+      conversation_id: 11,
+      user_id: 4,
+      typing: false
     });
 
     emitTyping.mockClear();

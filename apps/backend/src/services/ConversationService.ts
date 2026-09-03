@@ -26,7 +26,6 @@ import { CostumeImage } from "../models/CostumeImage";
 import { Message } from "../models/Message";
 import { Reservation } from "../models/Reservation";
 import { User } from "../models/User";
-import { presenceService } from "../realtime/presenceServiceSingleton";
 
 const MESSAGE_MAX_LENGTH = 2000;
 
@@ -127,7 +126,7 @@ type PresenceReader = {
 };
 
 export class ConversationService {
-  constructor(private readonly presence: PresenceReader = presenceService) {}
+  constructor(private readonly presence: PresenceReader = { isOnline: () => false }) {}
 
   onMessageCreated: ((payload: {
     conversationId: number;

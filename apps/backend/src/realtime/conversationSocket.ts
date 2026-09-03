@@ -5,7 +5,8 @@ import { User } from "../models/User";
 import type { ConversationService } from "../services/ConversationService";
 import { emitPresenceToCounterparts } from "./presenceEmit";
 import type { PresenceService } from "./PresenceService";
-import { relayTypingEvent, TypingTimeouts } from "./typingRelay";
+import { createSocketEmitters, userRoom } from "./socketEmitters";
+import { relayTypingEvent, stopTypingOnDisconnect, TypingTimeouts } from "./typingRelay";
 
 export function parseSocketToken(cookieHeader?: string, authToken?: string) {
   if (authToken && authToken.trim()) return authToken.trim();
@@ -13,6 +14,12 @@ export function parseSocketToken(cookieHeader?: string, authToken?: string) {
   const match = cookieHeader.match(/(?:^|;\s*)crp\.token=([^;]+)/);
   if (!match) return null;
   return decodeURIComponent(match[1]);
+}
+
+function catchSocketError(label: string, work: Promise<unknown>): void {
+  void work.catch((err) => {
+    console.error(label, err);
+  });
 }
 
 export function attachConversationSocket(
@@ -24,9 +31,10 @@ export function attachConversationSocket(
     cors: { origin: env.frontendBaseUrl, credentials: true }
   });
   const typingTimeouts = new TypingTimeouts();
+  const { emitToUser } = createSocketEmitters(io);
 
   const emitTyping = (otherUserId: number, payload: { conversation_id: number; user_id: number; typing: boolean }) => {
-    io.to(`user:${otherUserId}`).emit("typing", payload);
+    emitToUser(otherUserId, "typing", payload);
   };
 
   const emitPresence = async (userId: number, isOnline: boolean, lastActiveAt: Date | string | null) => {
@@ -36,7 +44,7 @@ export function attachConversationSocket(
       lastActiveAt,
       listCounterpartIds: (id) => conversationService.listCounterpartIds(id),
       emitToUser: (counterpartId, payload) => {
-        io.to(`user:${counterpartId}`).emit("presence", payload);
+        emitToUser(counterpartId, "presence", payload);
       }
     });
   };
@@ -58,42 +66,63 @@ export function attachConversationSocket(
 
   io.on("connection", (socket) => {
     const userId = Number(socket.data.userId);
-    socket.join(`user:${userId}`);
+    socket.join(userRoom(userId));
 
-    const { becameOnline } = presenceService.connect(userId, socket.id);
+    const { becameOnline, generation: onlineGeneration } = presenceService.connect(userId, socket.id);
     if (becameOnline) {
-      void User.findByPk(userId, { attributes: ["last_active_at"] }).then((user) =>
-        emitPresence(userId, true, user?.last_active_at ?? null)
+      catchSocketError(
+        "conversation socket: failed to emit online presence",
+        User.findByPk(userId, { attributes: ["last_active_at"] }).then(async (user) => {
+          if (!presenceService.stillOnlineAt(userId, onlineGeneration)) return;
+          await emitPresence(userId, true, user?.last_active_at ?? null);
+        })
       );
     }
 
     socket.on("typing:start", (payload: unknown) => {
-      void relayTypingEvent({
-        payload,
-        userId,
-        typing: true,
-        getForUser: (conversationId, uid) => conversationService.getForUser(conversationId, uid),
-        emitTyping,
-        timeouts: typingTimeouts
-      });
+      catchSocketError(
+        "conversation socket: failed to relay typing:start",
+        relayTypingEvent({
+          payload,
+          userId,
+          typing: true,
+          getForUser: (conversationId, uid) => conversationService.getForUser(conversationId, uid),
+          emitTyping,
+          timeouts: typingTimeouts
+        })
+      );
     });
 
     socket.on("typing:stop", (payload: unknown) => {
-      void relayTypingEvent({
-        payload,
-        userId,
-        typing: false,
-        getForUser: (conversationId, uid) => conversationService.getForUser(conversationId, uid),
-        emitTyping,
-        timeouts: typingTimeouts
-      });
+      catchSocketError(
+        "conversation socket: failed to relay typing:stop",
+        relayTypingEvent({
+          payload,
+          userId,
+          typing: false,
+          getForUser: (conversationId, uid) => conversationService.getForUser(conversationId, uid),
+          emitTyping,
+          timeouts: typingTimeouts
+        })
+      );
     });
 
     socket.on("disconnect", () => {
-      const { wentOffline } = presenceService.disconnect(userId, socket.id);
-      if (wentOffline) {
-        void emitPresence(userId, false, new Date());
-      }
+      stopTypingOnDisconnect(typingTimeouts, userId, emitTyping);
+      const { wentOffline, generation: offlineGeneration } = presenceService.disconnect(userId, socket.id);
+      if (!wentOffline) return;
+      catchSocketError(
+        "conversation socket: failed to persist/emit offline presence",
+        (async () => {
+          const lastActiveAt = await presenceService.persistLastActiveAtIfCurrent(
+            userId,
+            offlineGeneration
+          );
+          if (lastActiveAt == null) return;
+          if (!presenceService.stillOfflineAt(userId, offlineGeneration)) return;
+          await emitPresence(userId, false, lastActiveAt);
+        })()
+      );
     });
   });
 
@@ -105,12 +134,12 @@ export function attachConversationSocket(
     recipientUserId
   }) => {
     const payload = { conversation_id: conversationId, message };
-    io.to(`user:${renterUserId}`).to(`user:${vendorUserId}`).emit("message:new", payload);
-    io.to(`user:${recipientUserId}`).emit("unread", { conversation_id: conversationId });
+    io.to(userRoom(renterUserId)).to(userRoom(vendorUserId)).emit("message:new", payload);
+    emitToUser(recipientUserId, "unread", { conversation_id: conversationId });
   };
 
   conversationService.onRead = ({ conversationId, userId, unread_count }) => {
-    io.to(`user:${userId}`).emit("unread", { conversation_id: conversationId, unread_count });
+    emitToUser(userId, "unread", { conversation_id: conversationId, unread_count });
   };
 
   return io;

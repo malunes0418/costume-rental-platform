@@ -10,7 +10,6 @@ import { Costume } from "../models/Costume";
 import { CostumeImage } from "../models/CostumeImage";
 import { User } from "../models/User";
 import { VendorProfile } from "../models/VendorProfile";
-import { presenceService } from "../realtime/presenceServiceSingleton";
 
 const PUBLIC_VENDOR_COSTUME_LIMIT = 24;
 
@@ -58,7 +57,7 @@ export async function isConversationCounterpart(viewerId: number, targetId: numb
 }
 
 export class PublicProfileService {
-  constructor(private readonly presence: { isOnline(userId: number): boolean } = presenceService) {}
+  constructor(private readonly presence: { isOnline(userId: number): boolean } = { isOnline: () => false }) {}
 
   async getVendor(userId: number): Promise<VendorPublicProfile> {
     const id = Number(userId);

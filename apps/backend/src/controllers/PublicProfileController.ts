@@ -1,8 +1,6 @@
 import { Request, Response } from "express";
 import { ApiResponse } from "../helpers/ApiResponse";
-import { PublicProfileService } from "../services/PublicProfileService";
-
-const publicProfileService = new PublicProfileService();
+import { publicProfileService } from "../services/publicProfileServiceSingleton";
 
 function failFromProfileError(res: Response, e: unknown) {
   const message = e instanceof Error ? e.message : "Request failed";

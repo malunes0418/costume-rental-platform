@@ -868,6 +868,37 @@ describe("ConversationService", () => {
     expect(presence.isOnline).toHaveBeenCalledWith(7);
   });
 
+  it("defaults counterpart is_online to false without process-wide presence", async () => {
+    const { presenceService } = await import("../realtime/presenceServiceSingleton");
+    presenceService.connect(7, "sock-review");
+    vi.mocked(Conversation.findByPk).mockResolvedValue({
+      id: 1,
+      renter_user_id: 4,
+      vendor_user_id: 7,
+      costume_id: 3
+    } as never);
+    vi.mocked(User.findByPk).mockResolvedValue({
+      id: 7,
+      name: "Vendor",
+      avatar_url: null,
+      last_active_at: null
+    } as never);
+    vi.mocked(Costume.findByPk).mockResolvedValue({
+      id: 3,
+      name: "Elsa",
+      owner_id: 7,
+      status: "ACTIVE",
+      is_active: true,
+      pricing_mode: "PER_DAY",
+      base_price_per_day: 500,
+      CostumeImages: []
+    } as never);
+    const service = new ConversationService();
+    const header = await service.getHeaderForUser(1, 4);
+    expect(header.counterpart.is_online).toBe(false);
+    presenceService.disconnect(7, "sock-review");
+  });
+
   it("lists inbox counterpart is_online from presence", async () => {
     vi.mocked(Conversation.findAll).mockResolvedValue([
       {
