@@ -74,26 +74,42 @@ run("node", ["seed_scripts/import-seed-sql.mjs"]);
 
 await withDb(async (db) => {
   await db.query(`
-    INSERT INTO conversations (renter_user_id, vendor_user_id, costume_id, created_at, updated_at)
-    SELECT DISTINCT r.user_id, c.owner_id, c.id, NOW(), NOW()
+    CREATE TEMPORARY TABLE message_costume_map (
+      message_id BIGINT UNSIGNED PRIMARY KEY,
+      renter_user_id BIGINT UNSIGNED NOT NULL,
+      vendor_user_id BIGINT UNSIGNED NOT NULL,
+      costume_id BIGINT UNSIGNED NOT NULL
+    );
+
+    INSERT INTO message_costume_map (message_id, renter_user_id, vendor_user_id, costume_id)
+    SELECT m.id, r.user_id, c.owner_id, c.id
     FROM messages m
     INNER JOIN reservations r ON r.id = m.reservation_id
-    INNER JOIN reservation_items ri ON ri.reservation_id = r.id
-    INNER JOIN costumes c ON c.id = ri.costume_id
+    LEFT JOIN (
+      SELECT reservation_id, MIN(id) AS item_id
+      FROM reservation_items
+      GROUP BY reservation_id
+    ) fallback ON fallback.reservation_id = r.id AND m.costume_id IS NULL
+    LEFT JOIN reservation_items ri ON ri.id = fallback.item_id
+    INNER JOIN costumes c ON c.id = COALESCE(m.costume_id, ri.costume_id)
     WHERE r.user_id IS NOT NULL
       AND c.owner_id IS NOT NULL
-      AND r.user_id <> c.owner_id
+      AND r.user_id <> c.owner_id;
+
+    INSERT INTO conversations (renter_user_id, vendor_user_id, costume_id, created_at, updated_at)
+    SELECT DISTINCT renter_user_id, vendor_user_id, costume_id, NOW(), NOW()
+    FROM message_costume_map
     ON DUPLICATE KEY UPDATE updated_at = NOW();
 
     UPDATE messages m
-    INNER JOIN reservations r ON r.id = m.reservation_id
-    INNER JOIN reservation_items ri ON ri.reservation_id = r.id
-    INNER JOIN costumes c ON c.id = ri.costume_id
+    INNER JOIN message_costume_map map ON map.message_id = m.id
     INNER JOIN conversations conv
-      ON conv.renter_user_id = r.user_id
-      AND conv.vendor_user_id = c.owner_id
-      AND conv.costume_id = c.id
+      ON conv.renter_user_id = map.renter_user_id
+      AND conv.vendor_user_id = map.vendor_user_id
+      AND conv.costume_id = map.costume_id
     SET m.conversation_id = conv.id;
+
+    DROP TEMPORARY TABLE message_costume_map;
 
     DELETE FROM messages WHERE conversation_id IS NULL;
     ALTER TABLE messages MODIFY conversation_id BIGINT UNSIGNED NOT NULL;

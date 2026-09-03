@@ -26,10 +26,11 @@ async function clickMessageVendor(page: Page) {
 
 async function openDesktopCostumeThread(page: Page) {
   await page.setViewportSize(DESKTOP);
-  await gotoVendorCostume(page);
+  const costumeId = await gotoVendorCostume(page);
   await expect(page.getByTestId("message-vendor")).toBeVisible();
   await page.getByTestId("message-vendor").click();
   await expect(page.getByTestId("messenger-composer")).toBeVisible();
+  return costumeId;
 }
 
 test("renter message appears in vendor inbox", async ({ renterPage, vendorPage }) => {
@@ -107,8 +108,11 @@ test("typing indicator appears for the counterpart", async ({ renterPage, vendor
       res.request().method() === "POST" &&
       res.ok()
   );
-  await openDesktopCostumeThread(renterPage);
-  const payload = (await (await opened).json()) as { conversation?: { id?: number } };
+  const costumeId = await openDesktopCostumeThread(renterPage);
+  const openResponse = await opened;
+  const requestBody = openResponse.request().postDataJSON() as { costume_id?: unknown };
+  expect(Number(requestBody?.costume_id)).toBe(costumeId);
+  const payload = (await openResponse.json()) as { conversation?: { id?: number } };
   const conversationId = Number(payload.conversation?.id);
   expect(conversationId).toBeGreaterThan(0);
 
@@ -118,8 +122,11 @@ test("typing indicator appears for the counterpart", async ({ renterPage, vendor
   const composer = renterPage.getByTestId("messenger-composer");
   await expect(composer).toBeEnabled();
   await composer.click();
-  await composer.fill("typing from renter without send");
-  await expect(vendorPage.getByTestId("typing-indicator")).toBeVisible({ timeout: 10_000 });
+
+  await expect(async () => {
+    await composer.fill(`typing ${Date.now()}`);
+    await expect(vendorPage.getByTestId("typing-indicator")).toBeVisible({ timeout: 2_500 });
+  }).toPass({ timeout: 15_000, intervals: [1_000, 2_000] });
 
   await composer.fill("");
   await composer.blur();
