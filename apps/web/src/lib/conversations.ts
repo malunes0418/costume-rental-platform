@@ -128,6 +128,7 @@ export function formatActivityStatus(status: ActivityStatus, now: Date = new Dat
   if (Number.isNaN(at.getTime())) return "Offline";
 
   const from = at.getTime() > now.getTime() ? now : at;
+  if (now.getTime() - from.getTime() < 60_000) return "Active now";
   return `Last active ${formatDistanceStrict(from, now, { addSuffix: true })}`;
 }
 

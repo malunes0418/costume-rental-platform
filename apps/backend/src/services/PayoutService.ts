@@ -22,6 +22,45 @@ function money(n: number) {
   return Math.round(n * 100) / 100;
 }
 
+export type EarningBucket = {
+  available: number;
+  held: number;
+  pending_payout: number;
+  paid: number;
+  gross: number;
+};
+
+/** Ledger vendor ids can arrive as strings from BIGINT columns. Match them numerically. */
+export function sumEarningBuckets(
+  vendorIds: Array<number | string>,
+  entries: Array<{
+    vendor_id: number | string;
+    status: string;
+    net_amount: number | string;
+    gross_amount: number | string;
+  }>
+): Map<number, EarningBucket> {
+  const byVendor = new Map<number, EarningBucket>();
+  for (const id of vendorIds) {
+    const key = Number(id);
+    if (!Number.isFinite(key)) continue;
+    byVendor.set(key, { available: 0, held: 0, pending_payout: 0, paid: 0, gross: 0 });
+  }
+  for (const entry of entries) {
+    const bucket = byVendor.get(Number(entry.vendor_id));
+    if (!bucket) continue;
+    const net = Number(entry.net_amount);
+    const gross = Number(entry.gross_amount);
+    if (Number.isFinite(gross)) bucket.gross += gross;
+    if (!Number.isFinite(net)) continue;
+    if (entry.status === "AVAILABLE") bucket.available += net;
+    else if (entry.status === "HELD") bucket.held += net;
+    else if (entry.status === "INCLUDED_IN_PAYOUT") bucket.pending_payout += net;
+    else if (entry.status === "PAID") bucket.paid += net;
+  }
+  return byVendor;
+}
+
 function grossFromReservation(reservation: {
   total_price: number | string;
   adjustments?: Array<{ status: string; amount: number | string }>;
@@ -122,28 +161,17 @@ export class PayoutService {
         })
       : [];
 
-    const byVendor = new Map<
-      number,
-      { available: number; held: number; pending_payout: number; paid: number; gross: number }
-    >();
-    for (const id of vendorIds) {
-      byVendor.set(id, { available: 0, held: 0, pending_payout: 0, paid: 0, gross: 0 });
-    }
-    for (const entry of entries) {
-      const bucket = byVendor.get(entry.vendor_id);
-      if (!bucket) continue;
-      const net = Number(entry.net_amount);
-      const gross = Number(entry.gross_amount);
-      bucket.gross += gross;
-      if (entry.status === "AVAILABLE") bucket.available += net;
-      else if (entry.status === "HELD") bucket.held += net;
-      else if (entry.status === "INCLUDED_IN_PAYOUT") bucket.pending_payout += net;
-      else if (entry.status === "PAID") bucket.paid += net;
-    }
+    const byVendor = sumEarningBuckets(vendorIds, entries);
 
     const data = rows.map((user) => {
       const json = user.toJSON() as any;
-      const bal = byVendor.get(user.id)!;
+      const bal = byVendor.get(Number(user.id)) ?? {
+        available: 0,
+        held: 0,
+        pending_payout: 0,
+        paid: 0,
+        gross: 0
+      };
       return {
         vendor_id: user.id,
         name: json.name,

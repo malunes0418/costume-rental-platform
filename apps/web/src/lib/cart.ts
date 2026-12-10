@@ -64,6 +64,41 @@ export function isCartReservationSelectable(reservation: ReservationWithItems) {
   return getCartDraftMissing(reservation).length === 0;
 }
 
+export function housePayTotals(reservations: ReservationWithItems[]) {
+  let costumeSubtotal = 0;
+  let delivery = 0;
+  let total = 0;
+  let hasDeliveryPayload = false;
+
+  for (const reservation of reservations) {
+    const fees = reservation.fulfillment
+      ? Number(reservation.fulfillment.outbound_fee || 0) + Number(reservation.fulfillment.return_fee || 0)
+      : 0;
+    if (reservation.fulfillment) hasDeliveryPayload = true;
+    delivery += fees;
+    total += Number(reservation.total_price || 0);
+    const itemSubtotal =
+      reservation.items?.reduce((sum, item) => sum + Number(item.subtotal || 0), 0) ?? 0;
+    costumeSubtotal += itemSubtotal > 0 ? itemSubtotal : Math.max(0, Number(reservation.total_price || 0) - fees);
+  }
+
+  return { costumeSubtotal, delivery, total, hasDeliveryPayload };
+}
+
+/** A look still missing dates is counted, and it is not presented as a paid ₱0. */
+export function cartHousePayState(
+  groupItems: ReservationWithItems[],
+  selectedItems: ReservationWithItems[]
+) {
+  const payable = selectedItems.filter((item) => getCartDraftMissing(item).length === 0);
+  return {
+    lookCount: groupItems.length,
+    payableCount: payable.length,
+    priced: payable.length > 0,
+    totals: housePayTotals(payable)
+  };
+}
+
 export function vendorIdForReservation(reservation: ReservationWithItems) {
   return Number(
     reservation.items?.[0]?.Costume?.owner?.id || reservation.items?.[0]?.Costume?.owner_id || 0

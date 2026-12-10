@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
+import { sumEarningBuckets } from "./PayoutService";
 
 const { findByPk } = vi.hoisted(() => ({
   findByPk: vi.fn()
@@ -110,5 +111,18 @@ describe("PayoutService fee math helpers via sync", () => {
 
     const service = new PayoutService();
     await expect(service.setEntryHold(2, true, 1)).rejects.toThrow(/available\/pending/);
+  });
+});
+
+describe("sumEarningBuckets", () => {
+  it("adds nets when the ledger vendor id is a string and the user id is a number", () => {
+    const buckets = sumEarningBuckets(
+      [11],
+      [
+        { vendor_id: "11", status: "AVAILABLE", net_amount: "54.00", gross_amount: "60.00" },
+        { vendor_id: "11", status: "AVAILABLE", net_amount: "82.80", gross_amount: "92.00" }
+      ]
+    );
+    expect(buckets.get(11)?.available).toBeCloseTo(136.8);
   });
 });
