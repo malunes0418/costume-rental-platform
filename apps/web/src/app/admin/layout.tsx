@@ -221,7 +221,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
       )}
 
-      <div className="flex flex-1 flex-col overflow-hidden">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <div className="flex h-16 items-center justify-between border-b border-border px-4 md:hidden">
           <button
             type="button"

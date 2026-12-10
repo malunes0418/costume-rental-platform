@@ -7,6 +7,7 @@ import type { ReservationWithItems } from "@/lib/account";
 import { isCartReservationDraft } from "@/lib/account";
 import { isCheckoutSelectable } from "@/lib/cart";
 import { resolveApiAsset } from "@/lib/assets";
+import { formatPeso } from "@/lib/money";
 import { countRentalDaysInclusive } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 
@@ -139,7 +140,7 @@ export function CartLineItem({
             ) : null}
             {fulfillmentFee > 0 ? (
               <p className="mt-1 text-xs text-muted-foreground">
-                Includes PHP {Number(fulfillmentFee).toLocaleString()} in fulfillment fees
+                Includes {formatPeso(fulfillmentFee)} in fulfillment fees
                 {isLalamoveFulfillment ? (
                   <>
                     {" "}
@@ -154,7 +155,7 @@ export function CartLineItem({
               </p>
             ) : null}
             <p className="mt-2 font-display text-lg font-semibold tabular-nums text-primary">
-              PHP {Number(item.total_price).toLocaleString()}
+              {formatPeso(item.total_price)}
             </p>
           </>
         )}

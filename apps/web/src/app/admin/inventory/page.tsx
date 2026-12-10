@@ -9,6 +9,7 @@ import {
   type AdminInventoryItem,
   type CostumeModerationStatus,
 } from "@/lib/admin";
+import { formatPeso } from "@/lib/money";
 import { getCostumePricingSummary } from "@/lib/pricing";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -195,7 +196,7 @@ export default function AdminInventoryPage() {
         className: "text-muted-foreground",
         cell: (item) => {
           const pricing = getCostumePricingSummary(item);
-          return `PHP ${pricing.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })} ${pricing.label}`;
+          return `${formatPeso(pricing.amount, 2)} ${pricing.label}`;
         },
       },
       {
@@ -433,7 +434,7 @@ export default function AdminInventoryPage() {
               <p className="mt-2 text-sm text-foreground">
                 {(() => {
                   const pricing = getCostumePricingSummary(drawerItem);
-                  return `PHP ${pricing.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })} ${pricing.label}`;
+                  return `${formatPeso(pricing.amount, 2)} ${pricing.label}`;
                 })()}
               </p>
             </div>

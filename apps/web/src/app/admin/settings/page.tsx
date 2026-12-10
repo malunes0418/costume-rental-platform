@@ -104,12 +104,16 @@ export default function AdminSettingsPage() {
           ).map(([key, label]) => (
             <label key={key} className="flex items-center justify-between gap-4 rounded-xl border border-border px-4 py-3">
               <span className="text-sm font-medium">{label}</span>
-              <input
-                type="checkbox"
-                checked={flags[key]}
-                onChange={(e) => setFlags((f) => ({ ...f, [key]: e.target.checked }))}
-                className="size-4 accent-[var(--primary)]"
-              />
+              <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                {flags[key] ? "On" : "Off"}
+                <input
+                  type="checkbox"
+                  checked={flags[key]}
+                  onChange={(e) => setFlags((f) => ({ ...f, [key]: e.target.checked }))}
+                  className="size-4 accent-[var(--primary)]"
+                  aria-label={`${label} ${flags[key] ? "on" : "off"}`}
+                />
+              </span>
             </label>
           ))}
         </div>

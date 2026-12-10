@@ -368,6 +368,10 @@ export default function AdminOverviewPage() {
 
           <div className="rounded-xl border border-border bg-card p-6">
             <p className="font-display text-xl font-semibold text-foreground">Reservations this week</p>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              {series.reservationsLast7Days.reduce((sum, count) => sum + count, 0)} bookings created in the last 7
+              days. Each bar is one day.
+            </p>
             <div className="mt-4">
               <MiniBarChart data={series.reservationsLast7Days} label="Last 7 days" />
             </div>

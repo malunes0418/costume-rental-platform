@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { adminListReservations, adminUpdateReservationStatus, type AdminReservation } from "@/lib/admin";
+import { formatPeso } from "@/lib/money";
 import { getReservationItemPricingSummary } from "@/lib/pricing";
 import {
   ACTIVE_VENDOR_EARNING_STATUSES,
@@ -263,7 +264,7 @@ export default function AdminReservationsPage() {
                       <div key={index} className="flex justify-between text-sm">
                         <span className="font-medium">{item.Costume?.name || `Item #${item.costume_id}`}</span>
                         <span className="text-muted-foreground">
-                          PHP {pricingSummary.amount.toLocaleString()} {pricingSummary.label}
+                          {formatPeso(pricingSummary.amount)} {pricingSummary.label}
                         </span>
                       </div>
                     );

@@ -28,7 +28,7 @@ import {
 } from "@radix-ui/react-icons";
 
 const STATUS_FILTERS = [
-  { value: "", label: "Open-ish" },
+  { value: "", label: "Needs action" },
   { value: "OPEN", label: "Open" },
   { value: "IN_REVIEW", label: "In review" },
   { value: "RESOLVED", label: "Resolved" },

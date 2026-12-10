@@ -23,6 +23,7 @@ import {
   DialogTitle
 } from "@/components/ui/dialog";
 import { resolveApiAsset } from "@/lib/assets";
+import { formatPeso } from "@/lib/money";
 import { useAuth } from "@/lib/auth";
 import {
   FULFILLMENT_METHOD_LABELS,
@@ -79,7 +80,7 @@ function formatDate(date?: string, pattern = "MMM d, yyyy") {
 }
 
 function formatMoney(value: number | string) {
-  return `PHP ${Number(value).toLocaleString()}`;
+  return formatPeso(value);
 }
 
 function statusPill(label: string, className: string) {
@@ -620,7 +621,6 @@ export default function VendorReservationsPage() {
                 {reservations.map((reservation) => {
                   const firstItem = reservation.items?.[0];
                   const vendorStatus = getVendorDecisionMeta(reservation);
-                  const paymentStatus = getReceiptStatusMeta(reservation);
                   const paidSurcharge = getPaidAdjustmentTotal(reservation);
                   const needsYou = NEEDS_ATTENTION_STATUSES.has(reservation.status);
 
@@ -640,9 +640,6 @@ export default function VendorReservationsPage() {
                         <p className="font-medium text-foreground">
                           {reservation.User?.name || `User #${reservation.user_id}`}
                         </p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {reservation.User?.email || "No email available"}
-                        </p>
                       </td>
                       <td className="p-4 text-xs text-muted-foreground">
                         {formatDate(reservation.start_date, "MMM d")} - {formatDate(reservation.end_date)}
@@ -651,10 +648,7 @@ export default function VendorReservationsPage() {
                         {formatMoney(Number(reservation.total_price) + paidSurcharge)}
                       </td>
                       <td className="p-4">
-                        <div className="flex flex-col gap-1.5">
-                          {statusPill(vendorStatus.label, vendorStatus.className)}
-                          {statusPill(paymentStatus.label, paymentStatus.className)}
-                        </div>
+                        {statusPill(vendorStatus.label, vendorStatus.className)}
                       </td>
                       <td className="p-4 text-right">
                         <button
@@ -676,7 +670,6 @@ export default function VendorReservationsPage() {
               {reservations.map((reservation) => {
                 const firstItem = reservation.items?.[0];
                 const vendorStatus = getVendorDecisionMeta(reservation);
-                const paymentStatus = getReceiptStatusMeta(reservation);
                 const paidSurcharge = getPaidAdjustmentTotal(reservation);
 
                 return (
@@ -703,7 +696,6 @@ export default function VendorReservationsPage() {
 
                     <div className="flex flex-wrap gap-2">
                       {statusPill(vendorStatus.label, vendorStatus.className)}
-                      {statusPill(paymentStatus.label, paymentStatus.className)}
                     </div>
 
                     <button

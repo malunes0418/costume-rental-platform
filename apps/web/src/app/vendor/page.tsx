@@ -15,6 +15,7 @@ import { VendorApplicationPreviewDialog } from "@/components/VendorApplicationPr
 import { Skeleton } from "@/components/ui/skeleton";
 import { resolveApiAsset } from "@/lib/assets";
 import { useAuth } from "@/lib/auth";
+import { useMessenger } from "@/lib/MessengerContext";
 import { getReservationStatusMeta, type ReservationStatus } from "@/lib/reservationStatus";
 import { cn } from "@/lib/utils";
 import {
@@ -466,6 +467,8 @@ function ApprovedOverview({
   costumes: VendorCostume[];
   reservations: Reservation[];
 }) {
+  const { inbox } = useMessenger();
+  const unreadMessages = inbox.reduce((sum, row) => sum + (row.unread_count || 0), 0);
   const openRequests = reservations.filter((reservation) =>
     OPEN_REQUEST_STATUSES.has(reservation.status)
   ).length;
@@ -527,6 +530,14 @@ function ApprovedOverview({
         <StatChip label="Live looks" value={counts.active} tone="coral" />
         <StatChip label="Drafts" value={counts.drafts} tone="gold" />
         <StatChip label="Open requests" value={openRequests} />
+        {unreadMessages > 0 ? (
+          <Link
+            href="/vendor/messages"
+            className="inline-flex items-center rounded-full border border-primary/30 bg-brand-coral-soft px-4 py-2 text-sm font-semibold text-foreground"
+          >
+            {unreadMessages} unread message{unreadMessages === 1 ? "" : "s"}
+          </Link>
+        ) : null}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
@@ -638,6 +649,7 @@ function ApprovedOverview({
                   costume={costume}
                   statusLabel={status.label}
                   statusTone={status.tone}
+                  showOwnBadge={false}
                 />
               );
             })}

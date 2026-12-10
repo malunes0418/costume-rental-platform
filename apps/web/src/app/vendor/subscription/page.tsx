@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 import { Sparkle } from "@/components/brand/Sparkle";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getPlatformFeeRate } from "@/lib/admin";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import {
@@ -27,14 +28,39 @@ function formatDate(d: string) {
   });
 }
 
-const PLAN_CUES = [
-  { step: "01", title: "Zero commission", copy: "Keep every peso from every rental — no platform cut." },
-  { step: "02", title: "Unlimited listings", copy: "Build the full wardrobe. No caps on how many looks go live." },
-  { step: "03", title: "Priority placement", copy: "Your pieces surface earlier when renters are hunting." },
-  { step: "04", title: "Direct messaging", copy: "Talk to renters without leaving the house." },
-  { step: "05", title: "Advanced analytics", copy: "See what moves, what stalls, and what to publish next." },
-  { step: "06", title: "Dedicated support", copy: "A real human when the show needs a stage manager." },
-] as const;
+const DEFAULT_PLATFORM_FEE_RATE = 0.1;
+
+function feePercentLabel(rate: number) {
+  const percent = Math.round(rate * 1000) / 10;
+  return Number.isInteger(percent) ? String(percent) : percent.toFixed(1);
+}
+
+function planCues(feeLabel: string) {
+  return [
+    {
+      step: "01",
+      title: `${feeLabel}% platform fee`,
+      copy: "Completed rentals pay this rate. The house keeps the rest. The number matches admin settings and the earnings ledger."
+    },
+    { step: "02", title: "Unlimited listings", copy: "Build the full wardrobe. No caps on how many looks go live." },
+    {
+      step: "03",
+      title: "Storefront placement",
+      copy: "Approved looks appear in search with every other house. Membership does not jump the line."
+    },
+    { step: "04", title: "Direct messaging", copy: "Talk to renters without leaving the house." },
+    {
+      step: "05",
+      title: "Earnings ledger",
+      copy: "See available, held, and paid totals for completed rentals."
+    },
+    {
+      step: "06",
+      title: "Email support",
+      copy: "Write support@snapcos.com when a booking needs a person."
+    }
+  ];
+}
 
 function isSubscribed(subscription: Subscription | null) {
   return subscription?.status === "ACTIVE" || subscription?.status === "TRIALING";
@@ -48,6 +74,7 @@ export default function SubscriptionPage() {
   const [vendorStatus, setVendorStatus] = useState<VendorStatus>("NONE");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [feeRate, setFeeRate] = useState(DEFAULT_PLATFORM_FEE_RATE);
 
   useEffect(() => {
     if (!user) {
@@ -57,9 +84,10 @@ export default function SubscriptionPage() {
 
     async function load() {
       try {
-        const [sub, profile] = await Promise.allSettled([
+        const [sub, profile, fee] = await Promise.allSettled([
           getMySubscription(),
           getVendorProfile(),
+          getPlatformFeeRate(),
         ]);
 
         if (sub.status === "fulfilled") {
@@ -67,6 +95,13 @@ export default function SubscriptionPage() {
         }
         if (profile.status === "fulfilled") {
           setVendorStatus(profile.value.vendorStatus);
+        }
+        if (
+          fee.status === "fulfilled" &&
+          typeof fee.value.platform_fee_rate === "number" &&
+          Number.isFinite(fee.value.platform_fee_rate)
+        ) {
+          setFeeRate(fee.value.platform_fee_rate);
         }
       } finally {
         setLoading(false);
@@ -93,6 +128,8 @@ export default function SubscriptionPage() {
   const active = isSubscribed(subscription);
   const isApprovedVendor = vendorStatus === "APPROVED";
   const isApplicant = !isApprovedVendor;
+  const feeLabel = feePercentLabel(feeRate);
+  const cues = planCues(feeLabel);
 
   if (loading) {
     return (
@@ -139,17 +176,17 @@ export default function SubscriptionPage() {
                 </>
               ) : (
                 <>
-                  Keep every{" "}
-                  <span className="italic text-primary">peso</span>.
+                  Run the{" "}
+                  <span className="italic text-primary">house</span>.
                 </>
               )}
             </h1>
             <p className="animate-fade-up-delay-2 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
               {active
-                ? "Your Pro Vendor membership is live. List freely, accept reservations, and run the collection without commission drag."
+                ? `Your Pro Vendor membership is live. List freely and accept reservations. Completed rentals pay a ${feeLabel}% platform fee.`
                 : isApplicant
-                  ? "Pro Vendor is the membership for boutique owners who want a curated storefront with zero commission — whether you are applying or already under review."
-                  : "Pro Vendor unlocks unlimited listings, priority placement, and zero commission on every rental."}
+                  ? `Pro Vendor is the membership for boutique owners, whether you are applying or already under review. Completed rentals pay a ${feeLabel}% platform fee.`
+                  : `Pro Vendor unlocks unlimited listings. Completed rentals pay a ${feeLabel}% platform fee.`}
             </p>
           </div>
 
@@ -191,9 +228,9 @@ export default function SubscriptionPage() {
               </span>
             </div>
             <div className="flex min-w-[8rem] flex-col gap-0.5 rounded-xl border border-border bg-card px-4 py-3">
-              <span className="font-display text-2xl font-semibold text-foreground">0%</span>
+              <span className="font-display text-2xl font-semibold text-foreground">{feeLabel}%</span>
               <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                Commission
+                Platform fee
               </span>
             </div>
           </div>
@@ -205,6 +242,8 @@ export default function SubscriptionPage() {
           subscription={subscription!}
           isApplicant={isApplicant}
           vendorStatus={vendorStatus}
+          cues={cues}
+          feeLabel={feeLabel}
         />
       ) : (
         <PlanUpsell
@@ -212,6 +251,8 @@ export default function SubscriptionPage() {
           vendorStatus={vendorStatus}
           submitting={submitting}
           onSubscribe={() => void handleSubscribe()}
+          cues={cues}
+          feeLabel={feeLabel}
         />
       )}
     </div>
@@ -223,11 +264,15 @@ function PlanUpsell({
   vendorStatus,
   submitting,
   onSubscribe,
+  cues,
+  feeLabel,
 }: {
   isApplicant: boolean;
   vendorStatus: VendorStatus;
   submitting: boolean;
   onSubscribe: () => void;
+  cues: ReturnType<typeof planCues>;
+  feeLabel: string;
 }) {
   const secondaryHref =
     vendorStatus === "NONE"
@@ -258,12 +303,12 @@ function PlanUpsell({
             Six cues. One membership.
           </p>
           <p className="mt-3 max-w-prose text-sm leading-7 text-muted-foreground">
-            Built for boutique houses that want theatrical presence without SaaS filler — clear gates, real support, and every peso staying yours.
+            Built for boutique houses that want a clear storefront. Completed rentals pay a {feeLabel}% platform fee.
           </p>
         </div>
 
         <ul className="grid gap-3 sm:grid-cols-2">
-          {PLAN_CUES.map((cue, index) => (
+          {cues.map((cue, index) => (
             <li
               key={cue.step}
               className="subscription-cue rounded-xl border border-border bg-card p-5"
@@ -291,11 +336,11 @@ function PlanUpsell({
           <span className="text-sm font-medium text-muted-foreground">/ month</span>
         </div>
         <p className="mt-4 max-w-sm text-sm leading-7 text-muted-foreground">
-          Everything you need to run a professional costume rental house on SnapCos — without commission drag.
+          Unlimited listings and direct messages with renters. Completed rentals pay a {feeLabel}% platform fee.
         </p>
 
         <ul className="mt-8 space-y-3 border-t border-primary/15 pt-8">
-          {PLAN_CUES.map((cue) => (
+          {cues.map((cue) => (
             <li key={cue.step} className="flex items-start gap-3 text-sm text-foreground">
               <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
                 <CheckIcon className="size-2.5" />
@@ -336,10 +381,14 @@ function ActiveMembership({
   subscription,
   isApplicant,
   vendorStatus,
+  cues,
+  feeLabel,
 }: {
   subscription: Subscription;
   isApplicant: boolean;
   vendorStatus: VendorStatus;
+  cues: ReturnType<typeof planCues>;
+  feeLabel: string;
 }) {
   const primaryHref =
     vendorStatus === "NONE" || vendorStatus === "REJECTED"
@@ -408,7 +457,7 @@ function ActiveMembership({
             What&apos;s included
           </p>
           <ul className="mt-6 grid gap-3 sm:grid-cols-2">
-            {PLAN_CUES.map((cue) => (
+            {cues.map((cue) => (
               <li key={cue.step} className="flex items-start gap-3 text-sm leading-7 text-muted-foreground">
                 <span className="mt-1 flex size-5 shrink-0 items-center justify-center rounded-full border border-emerald-400/40 text-emerald-700 dark:text-emerald-400">
                   <CheckIcon className="size-2.5" />
@@ -444,12 +493,12 @@ function ActiveMembership({
         <p className="font-display text-3xl font-semibold text-foreground">
           {isApplicant
             ? "Membership is set. Finish the house."
-            : "You&apos;re all set. Keep the collection sharp."}
+            : "You're all set. Keep the collection sharp."}
         </p>
         <p className="text-sm leading-7 text-muted-foreground">
           {isApplicant
             ? "Your plan is active. Complete boutique review so renters can discover your looks."
-            : "List unlimited costumes and accept reservations with no commission fees."}
+            : `List unlimited costumes and accept reservations. Completed rentals pay a ${feeLabel}% platform fee.`}
         </p>
         <div className="flex flex-wrap gap-3 pt-2">
           <Link

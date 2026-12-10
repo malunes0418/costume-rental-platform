@@ -91,6 +91,8 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
     renterUserId?: number;
   } | null>(null);
   const openedReservationRef = useRef<number | null>(null);
+  const inboxCountRef = useRef(inbox.length);
+  inboxCountRef.current = inbox.length;
 
   useEffect(() => {
     let cancelled = false;
@@ -116,6 +118,16 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
       cancelled = true;
     };
   }, [conversationId, refreshInbox]);
+
+  useEffect(() => {
+    if (!inboxReady || opening || reservationId || conversationId) return;
+    if (inbox.length === 0) return;
+    const wide =
+      typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
+    if (inbox.length === 1 || wide) {
+      router.replace(`${basePath}?c=${inbox[0].id}`);
+    }
+  }, [basePath, conversationId, inbox, inboxReady, opening, reservationId, router]);
 
   const openInboxFromCostume = useCallback(
     async (
@@ -172,7 +184,9 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
     function failOpen() {
       openedReservationRef.current = null;
       setReservationPicker(null);
-      toast.error("Unable to open this conversation.");
+      if (inboxCountRef.current === 0) {
+        toast.error("Unable to open this conversation.");
+      }
       router.replace(basePath);
     }
 
@@ -394,7 +408,7 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
                           ) : null}
                         </div>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">{costumeTitle}</p>
-                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{preview}</p>
+                        <p className="mt-1 truncate text-xs text-muted-foreground">{preview}</p>
                         <p className="mt-1 text-[10px] text-muted-foreground">{activity}</p>
                       </div>
                       {unread ? (
@@ -425,7 +439,7 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
                     <ChevronLeftIcon className="size-3.5" />
                     All messages
                   </button>
-                  <div className="panel-card flex min-h-[70vh] flex-col overflow-hidden shadow-coral">
+                  <div className="panel-card flex h-[min(70vh,40rem)] min-h-[24rem] flex-col overflow-hidden shadow-coral">
                     {selectedRow ? (
                       <header className="flex items-center gap-2 border-b border-border px-4 py-3">
                         <CounterpartMenu counterpart={selectedRow.counterpart} className="min-w-0 flex-1">
