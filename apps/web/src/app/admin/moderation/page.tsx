@@ -17,6 +17,7 @@ import {
   AdminPageHeader,
   AdminDataTable,
   AdminDetailDrawer,
+  ListingPhoto,
   type AdminDataTableColumn,
 } from "@/components/admin";
 import { Input } from "@/components/ui/input";
@@ -189,11 +190,14 @@ export default function AdminModerationPage() {
         key: "name",
         header: "Listing",
         cell: (item) => (
-          <div>
-            <p className="font-semibold text-foreground">{item.name}</p>
-            <p className="text-[11px] text-muted-foreground">
-              {item.vendor?.business_name || item.vendor?.name || "—"}
-            </p>
+          <div className="flex items-center gap-3">
+            <ListingPhoto url={item.primary_image_url} alt="" />
+            <div>
+              <p className="font-semibold text-foreground">{item.name}</p>
+              <p className="text-[11px] text-muted-foreground">
+                {item.vendor?.business_name || item.vendor?.name || "—"}
+              </p>
+            </div>
           </div>
         ),
       },
@@ -396,6 +400,11 @@ export default function AdminModerationPage() {
       >
         {drawerCostume && (
           <div className="space-y-3 text-sm">
+            <ListingPhoto
+              url={drawerCostume.primary_image_url}
+              alt={drawerCostume.name}
+              className="h-56 w-full rounded-xl object-contain"
+            />
             <div className="flex items-center justify-between">
               <span className="text-muted-foreground">Status</span>
               <StatusChip status={drawerCostume.status} />

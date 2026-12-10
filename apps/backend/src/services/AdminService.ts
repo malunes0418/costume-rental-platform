@@ -9,9 +9,11 @@ import { presentFulfillmentHandoffProofs } from "../domain/handoffProofs";
 import { assertInitialPaymentApprovedForVendorReview } from "./reservationPaymentGuards";
 import { ReservationItem } from "../models/ReservationItem";
 import { Costume } from "../models/Costume";
+import { CostumeImage } from "../models/CostumeImage";
 import { User } from "../models/User";
 import { VendorProfile } from "../models/VendorProfile";
 import { Reservation } from "../models/Reservation";
+import { pickPrimaryCostumeImageUrl, type CostumeImageRef } from "../domain/costumeImage";
 import { getPagination } from "../utils/pagination";
 import { adminAuditService } from "./AdminAuditService";
 import type { AdminInventoryListQuery, AdminOverviewResponse } from "../dto/admin.dto";
@@ -22,6 +24,51 @@ const COSTUME_STATUSES: CostumeStatus[] = ["DRAFT", "ACTIVE", "HIDDEN", "FLAGGED
 
 function isCostumeStatus(value: string): value is CostumeStatus {
   return COSTUME_STATUSES.includes(value as CostumeStatus);
+}
+
+const inventoryIncludes = [
+  {
+    association: "owner" as const,
+    attributes: ["id", "name", "email", "vendor_status"],
+    required: false,
+    include: [{ model: VendorProfile, attributes: ["id", "business_name", "bio"], required: false }]
+  },
+  {
+    model: CostumeImage,
+    attributes: ["image_url", "is_primary"],
+    required: false,
+    separate: true
+  }
+];
+
+function presentInventoryCostume(costume: Costume) {
+  const json = costume.toJSON() as {
+    owner?: {
+      id: number;
+      name?: string | null;
+      email?: string;
+      vendor_status?: string;
+      VendorProfile?: { business_name?: string | null; bio?: string | null } | null;
+    } | null;
+    CostumeImages?: CostumeImageRef[];
+  };
+  const owner = json.owner;
+  const images = json.CostumeImages;
+  const { owner: _owner, CostumeImages: _images, ...rest } = json;
+  return {
+    ...rest,
+    primary_image_url: pickPrimaryCostumeImageUrl(images),
+    vendor: owner
+      ? {
+          user_id: owner.id,
+          name: owner.name ?? undefined,
+          email: owner.email,
+          vendor_status: owner.vendor_status,
+          business_name: owner.VendorProfile?.business_name ?? undefined,
+          bio: owner.VendorProfile?.bio ?? undefined
+        }
+      : null
+  };
 }
 
 function dayKey(date: Date) {
@@ -209,70 +256,25 @@ export class AdminService {
 
     const { rows, count } = await Costume.findAndCountAll({
       where,
-      include: [
-        {
-          association: "owner",
-          attributes: ["id", "name", "email", "vendor_status"],
-          required: false,
-          include: [{ model: VendorProfile, attributes: ["id", "business_name"], required: false }]
-        }
-      ],
+      include: inventoryIncludes,
       offset,
       limit,
       order,
       distinct: true
     });
 
-    const data = rows.map((costume) => {
-      const json = costume.toJSON() as any;
-      const owner = json.owner;
-      const { owner: _owner, ...rest } = json;
-      return {
-        ...rest,
-        vendor: owner
-          ? {
-              user_id: owner.id,
-              name: owner.name ?? undefined,
-              email: owner.email,
-              vendor_status: owner.vendor_status,
-              business_name: owner.VendorProfile?.business_name ?? undefined
-            }
-          : null
-      };
-    });
+    const data = rows.map((costume) => presentInventoryCostume(costume));
 
     return { data, page, pageSize, total: count };
   }
 
   async getInventoryItem(costumeId: number) {
     const costume = await Costume.findByPk(costumeId, {
-      include: [
-        {
-          association: "owner",
-          attributes: ["id", "name", "email", "vendor_status"],
-          required: false,
-          include: [{ model: VendorProfile, attributes: ["id", "business_name", "bio"], required: false }]
-        }
-      ]
+      include: inventoryIncludes
     });
     if (!costume) throw new Error("Costume not found");
 
-    const json = costume.toJSON() as any;
-    const owner = json.owner;
-    const { owner: _owner, ...rest } = json;
-    return {
-      ...rest,
-      vendor: owner
-        ? {
-            user_id: owner.id,
-            name: owner.name ?? undefined,
-            email: owner.email,
-            vendor_status: owner.vendor_status,
-            business_name: owner.VendorProfile?.business_name ?? undefined,
-            bio: owner.VendorProfile?.bio ?? undefined
-          }
-        : null
-    };
+    return presentInventoryCostume(costume);
   }
 
   async listUsers() {

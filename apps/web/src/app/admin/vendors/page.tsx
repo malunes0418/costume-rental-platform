@@ -8,6 +8,34 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CheckIcon, Cross2Icon } from "@radix-ui/react-icons";
 import { cn } from "@/lib/utils";
 import { resolveApiAsset } from "@/lib/assets";
+import { isInlineIdDocument } from "@/lib/idDocument";
+
+function IdDocumentPreview({ url }: { url: string }) {
+  const src = resolveApiAsset(url);
+  const [failed, setFailed] = useState(false);
+  if (!isInlineIdDocument(url) || failed) {
+    return (
+      <a
+        href={src}
+        target="_blank"
+        rel="noreferrer"
+        className="mt-3 inline-flex text-[10px] font-semibold uppercase tracking-widest text-foreground underline underline-offset-4"
+      >
+        Open ID document
+      </a>
+    );
+  }
+  return (
+    <a href={src} target="_blank" rel="noreferrer" className="mt-3 inline-block">
+      <img
+        src={src}
+        alt="Submitted government ID"
+        onError={() => setFailed(true)}
+        className="h-24 w-36 rounded-md border border-border bg-muted object-contain"
+      />
+    </a>
+  );
+}
 
 function fmt(d?: string) {
   if (!d) return "—";
@@ -125,16 +153,7 @@ export default function AdminVendorsPage() {
                   {v.bio ? (
                     <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">{v.bio}</p>
                   ) : null}
-                  {v.id_document_url ? (
-                    <a
-                      href={resolveApiAsset(v.id_document_url)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="mt-3 inline-flex text-[10px] font-semibold uppercase tracking-widest text-foreground underline underline-offset-4"
-                    >
-                      Open ID document
-                    </a>
-                  ) : null}
+                  {v.id_document_url ? <IdDocumentPreview url={v.id_document_url} /> : null}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <button

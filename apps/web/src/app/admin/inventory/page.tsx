@@ -17,6 +17,7 @@ import {
   AdminPageHeader,
   AdminDataTable,
   AdminDetailDrawer,
+  ListingPhoto,
   type AdminDataTableColumn,
 } from "@/components/admin";
 import { Input } from "@/components/ui/input";
@@ -169,12 +170,15 @@ export default function AdminInventoryPage() {
         key: "details",
         header: "Costume",
         cell: (item) => (
-          <div>
-            <p className="max-w-[220px] truncate font-display font-semibold text-foreground">{item.name}</p>
-            <p className="mt-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
-              {item.category || "Uncategorized"}
-              {item.size ? ` · ${item.size}` : ""}
-            </p>
+          <div className="flex items-center gap-3">
+            <ListingPhoto url={item.primary_image_url} alt="" />
+            <div>
+              <p className="max-w-[220px] truncate font-display font-semibold text-foreground">{item.name}</p>
+              <p className="mt-0.5 text-[10px] uppercase tracking-wider text-muted-foreground">
+                {item.category || "Uncategorized"}
+                {item.size ? ` · ${item.size}` : ""}
+              </p>
+            </div>
           </div>
         ),
       },
@@ -416,6 +420,11 @@ export default function AdminInventoryPage() {
       >
         {drawerItem ? (
           <div className="space-y-6">
+            <ListingPhoto
+              url={drawerItem.primary_image_url}
+              alt={drawerItem.name}
+              className="h-56 w-full rounded-xl object-contain"
+            />
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Status</p>
