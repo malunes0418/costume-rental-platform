@@ -153,7 +153,7 @@ function NavbarInner() {
           <Link
             href="/"
             aria-label="SnapCos home"
-            className="shrink-0 transition-transform duration-300 hover:scale-[0.98] active:scale-[0.96]"
+            className="snap-press shrink-0"
           >
             <BrandLogo priority size="md" />
           </Link>

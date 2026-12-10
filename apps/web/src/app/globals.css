@@ -77,6 +77,7 @@
 
     --dur-slow: 400ms;
     --dur-enter: 480ms;
+    --dur-press: 140ms;
     --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   }
 
@@ -346,12 +347,148 @@ h4 {
   }
 }
 
-.hover-snap:hover {
-  transform: scale(1.02);
+/* One press for every control: lift on hover, sink on click. */
+:is(
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="switch"],
+  .hover-snap,
+  .snap-press,
+  .navbar-category-pill,
+  .navbar-utility-btn,
+  .navbar-mobile-menu-btn,
+  a[class*="inline-flex"],
+  a[class*="rounded-full"],
+  a[class*="rounded-md"],
+  a[class*="rounded-lg"],
+  a[class*="rounded-xl"]
+):not(:disabled):not([aria-disabled="true"]):not(.snap-off) {
+  transition-property: scale, background-color, color, border-color, box-shadow, opacity;
+  transition-duration: var(--dur-press);
+  transition-timing-function: var(--ease-out-expo);
 }
 
-.hover-snap:active {
-  transform: scale(0.97);
+@media (hover: hover) and (pointer: fine) {
+  :is(
+    button,
+    [role="button"],
+    [role="tab"],
+    [role="switch"],
+    .hover-snap,
+    .snap-press,
+    .navbar-category-pill,
+    .navbar-utility-btn,
+    .navbar-mobile-menu-btn,
+    a[class*="inline-flex"],
+    a[class*="rounded-full"],
+    a[class*="rounded-md"],
+    a[class*="rounded-lg"],
+    a[class*="rounded-xl"]
+  ):not(:disabled):not([aria-disabled="true"]):not(.snap-off):hover {
+    scale: 1.02;
+  }
+}
+
+:is(
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="switch"],
+  .hover-snap,
+  .snap-press,
+  .navbar-category-pill,
+  .navbar-utility-btn,
+  .navbar-mobile-menu-btn,
+  a[class*="inline-flex"],
+  a[class*="rounded-full"],
+  a[class*="rounded-md"],
+  a[class*="rounded-lg"],
+  a[class*="rounded-xl"]
+):not(:disabled):not([aria-disabled="true"]):not(.snap-off):active {
+  scale: 0.97;
+  transition-duration: 80ms;
+}
+
+/* Rails, menu rows, and stretch headers sink instead of growing out of their track. */
+:is(
+  nav a,
+  nav button,
+  [role="menuitem"],
+  [role="option"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="select-item"],
+  label[class*="cursor-pointer"],
+  tr[class*="cursor-pointer"],
+  summary,
+  button[class*="flex-1"]
+):not(.navbar-category-pill):not(.hover-snap):not(.snap-press):not(:disabled) {
+  transition-property: scale, background-color, color, border-color, box-shadow, opacity;
+  transition-duration: var(--dur-press);
+  transition-timing-function: var(--ease-out-expo);
+}
+
+:is(
+  nav a,
+  nav button,
+  [role="menuitem"],
+  [role="option"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="select-item"],
+  label[class*="cursor-pointer"],
+  tr[class*="cursor-pointer"],
+  summary,
+  button[class*="flex-1"]
+):not(.navbar-category-pill):not(.hover-snap):not(.snap-press):hover {
+  scale: 1;
+}
+
+:is(
+  nav a,
+  nav button,
+  [role="menuitem"],
+  [role="option"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="dropdown-menu-checkbox-item"],
+  [data-slot="select-item"],
+  label[class*="cursor-pointer"],
+  tr[class*="cursor-pointer"],
+  summary,
+  button[class*="flex-1"]
+):not(.navbar-category-pill):not(.hover-snap):not(.snap-press):not(:disabled):active {
+  scale: 0.98;
+  transition-duration: 80ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    button,
+    a,
+    [role="button"],
+    [role="tab"],
+    [role="switch"],
+    [role="menuitem"],
+    [role="option"],
+    label,
+    summary,
+    tr
+  ):hover,
+  :is(
+    button,
+    a,
+    [role="button"],
+    [role="tab"],
+    [role="switch"],
+    [role="menuitem"],
+    [role="option"],
+    label,
+    summary,
+    tr
+  ):active {
+    scale: 1 !important;
+  }
 }
 
 .shadow-coral {
@@ -705,18 +842,14 @@ h4 {
   border-radius: 9999px;
   color: var(--muted-foreground);
   transition:
-    color var(--dur-slow) var(--ease-out-expo),
-    background var(--dur-slow) var(--ease-out-expo),
-    transform 0.2s var(--ease-out-expo);
+    color var(--dur-press) var(--ease-out-expo),
+    background var(--dur-press) var(--ease-out-expo),
+    scale var(--dur-press) var(--ease-out-expo);
 }
 
 .navbar-utility-btn:hover {
   background: color-mix(in oklch, var(--muted) 80%, var(--primary) 6%);
   color: var(--foreground);
-}
-
-.navbar-utility-btn:active {
-  transform: scale(0.96);
 }
 
 .navbar-mobile-menu-btn {
@@ -728,9 +861,9 @@ h4 {
   border-radius: 9999px;
   color: var(--muted-foreground);
   transition:
-    color var(--dur-slow) var(--ease-out-expo),
-    background var(--dur-slow) var(--ease-out-expo),
-    transform 0.2s var(--ease-out-expo);
+    color var(--dur-press) var(--ease-out-expo),
+    background var(--dur-press) var(--ease-out-expo),
+    scale var(--dur-press) var(--ease-out-expo);
 }
 
 @media (max-width: 639px) {
@@ -754,10 +887,6 @@ h4 {
   color: var(--foreground);
 }
 
-.navbar-mobile-menu-btn:active {
-  transform: scale(0.96);
-}
-
 .navbar-category-pill {
   flex-shrink: 0;
   white-space: nowrap;
@@ -768,10 +897,10 @@ h4 {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   transition:
-    color var(--dur-slow) var(--ease-out-expo),
-    background var(--dur-slow) var(--ease-out-expo),
-    box-shadow var(--dur-slow) var(--ease-out-expo),
-    transform 0.2s var(--ease-out-expo);
+    color var(--dur-press) var(--ease-out-expo),
+    background var(--dur-press) var(--ease-out-expo),
+    box-shadow var(--dur-press) var(--ease-out-expo),
+    scale var(--dur-press) var(--ease-out-expo);
 }
 
 .navbar-category-pill:hover {

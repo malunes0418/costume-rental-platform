@@ -97,7 +97,7 @@ export function AdminDataTable<T>({
                   key={key}
                   className={cn(
                     "transition-colors hover:bg-muted/30",
-                    onRowClick && "cursor-pointer",
+                    onRowClick && "cursor-pointer active:bg-primary/10",
                     selected && "bg-primary/5"
                   )}
                   onClick={() => onRowClick?.(row)}
