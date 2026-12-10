@@ -60,6 +60,7 @@ export type AdminInventoryItem = {
   owner_id?: number | null;
   created_at?: string;
   updated_at?: string;
+  primary_image_url?: string | null;
   vendor?: AdminInventoryVendor | null;
 };
 

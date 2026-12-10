@@ -21,6 +21,7 @@ import type {
 } from "../dto/admin.dto";
 import { resolveUploadAbsolutePath } from "../utils/fileStorage";
 import { VendorProfile } from "../models/VendorProfile";
+import { resolveIdDocument } from "../domain/idDocument";
 
 const adminService = new AdminService();
 
@@ -177,7 +178,19 @@ export class AdminController {
       if (!profile?.id_document_url) {
         throw new Error("ID document not found");
       }
-      res.sendFile(resolveUploadAbsolutePath(profile.id_document_url));
+      const document = resolveIdDocument(profile.id_document_url);
+      if (document.kind === "inline") {
+        res.setHeader("Content-Type", document.contentType);
+        res.setHeader("Content-Disposition", "inline");
+        res.setHeader("Cache-Control", "private, no-store");
+        res.send(document.body);
+        return;
+      }
+      if (document.kind === "redirect") {
+        res.redirect(document.url);
+        return;
+      }
+      res.sendFile(resolveUploadAbsolutePath(document.path));
     } catch (e: unknown) {
       ApiResponse.failFromError(res, e, 404);
     }

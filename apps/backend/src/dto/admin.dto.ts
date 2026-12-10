@@ -19,6 +19,7 @@ export type AdminInventoryVendor = {
 
 export type AdminInventoryItem = CostumeAttributes & {
   vendor?: AdminInventoryVendor | null;
+  primary_image_url?: string | null;
 };
 
 export type AdminListInventoryResponse = PaginatedResult<AdminInventoryItem>;
