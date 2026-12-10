@@ -3,6 +3,7 @@ import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
 
 import { Toaster } from "@/components/ui/sonner";
 import { ConditionalNavbar } from "../components/ConditionalNavbar";
+import { PageStage } from "../components/motion/PageStage";
 import { ThemeProvider } from "../components/theme-provider";
 import { MessengerDock } from "../components/chat/MessengerDock";
 import { CartProvider } from "../lib/CartContext";
@@ -69,7 +70,7 @@ export default function RootLayout({
             <MessengerProvider>
               <CartProvider>
                 <ConditionalNavbar />
-                <div className="flex flex-1 flex-col">{children}</div>
+                <PageStage className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</PageStage>
                 <Toaster position="top-right" />
                 <div
                   aria-hidden="true"

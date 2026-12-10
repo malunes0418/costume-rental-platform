@@ -76,6 +76,7 @@
     --shadow-coral: 0 8px 24px oklch(0.68 0.16 28 / 0.12);
 
     --dur-slow: 400ms;
+    --dur-enter: 480ms;
     --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   }
 
@@ -228,6 +229,121 @@ h4 {
 
 .animate-snap {
   animation: snap 0.35s var(--ease-out-expo);
+}
+
+/* ─── Page entrance (every route) ─── */
+@keyframes pageRise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pageFade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes houseLight {
+  from {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+
+  62% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+
+  to {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+.page-stage {
+  position: relative;
+}
+
+.page-stage.is-lit::before {
+  content: "";
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  pointer-events: none;
+  transform-origin: left center;
+  background: var(--brand-coral);
+  animation: houseLight 680ms var(--ease-out-expo) both;
+}
+
+/* Nested consoles own the light. The shell around them stays still. */
+.page-stage:has([data-page-stage])::before {
+  content: none;
+  animation: none;
+}
+
+.page-stage:not(:has(.animate-fade-up)):not(:has([data-page-stage])) > * > *:not(.fixed):not(:has(.fixed)):not(.marketplace-card-grid):not(:has(.marketplace-card-grid)) {
+  animation: pageRise var(--dur-enter) var(--ease-out-expo) backwards;
+}
+
+.page-stage:not(:has(.animate-fade-up)):not(:has([data-page-stage])) > * > *:nth-child(2):not(.fixed):not(:has(.fixed)):not(.marketplace-card-grid):not(:has(.marketplace-card-grid)) {
+  animation-delay: 50ms;
+}
+
+.page-stage:not(:has(.animate-fade-up)):not(:has([data-page-stage])) > * > *:nth-child(3):not(.fixed):not(:has(.fixed)):not(.marketplace-card-grid):not(:has(.marketplace-card-grid)) {
+  animation-delay: 100ms;
+}
+
+.page-stage:not(:has(.animate-fade-up)):not(:has([data-page-stage])) > * > *:nth-child(4):not(.fixed):not(:has(.fixed)):not(.marketplace-card-grid):not(:has(.marketplace-card-grid)) {
+  animation-delay: 150ms;
+}
+
+.page-stage:not(:has(.animate-fade-up)):not(:has([data-page-stage])) > * > *:nth-child(5):not(.fixed):not(:has(.fixed)):not(.marketplace-card-grid):not(:has(.marketplace-card-grid)) {
+  animation-delay: 200ms;
+}
+
+.page-stage:not(:has(.animate-fade-up)):not(:has([data-page-stage])) > * > *:nth-child(n + 6):not(.fixed):not(:has(.fixed)):not(.marketplace-card-grid):not(:has(.marketplace-card-grid)) {
+  animation-delay: 250ms;
+}
+
+/* Chips and toolbars beside a card grid still enter; the cards keep their own stagger. */
+.page-stage:not(:has(.animate-fade-up)):not(:has([data-page-stage])) > * > *:has(.marketplace-card-grid) > *:not(.marketplace-card-grid):not(:has(.marketplace-card-grid)):not(.fixed):not(:has(.fixed)) {
+  animation: pageRise var(--dur-enter) var(--ease-out-expo) backwards;
+}
+
+.page-stage:not(:has(.animate-fade-up)):not(:has([data-page-stage])) > *:only-child:not(:has(*)):not(.fixed) {
+  animation: pageRise var(--dur-enter) var(--ease-out-expo) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-stage.is-lit::before {
+    animation: none;
+    opacity: 0;
+  }
+
+  .page-stage:not(:has(.animate-fade-up)):not(:has([data-page-stage])) > * > *:not(.fixed):not(:has(.fixed)):not(.marketplace-card-grid):not(:has(.marketplace-card-grid)),
+  .page-stage:not(:has(.animate-fade-up)):not(:has([data-page-stage])) > * > *:has(.marketplace-card-grid) > *:not(.marketplace-card-grid):not(:has(.marketplace-card-grid)):not(.fixed):not(:has(.fixed)),
+  .page-stage:not(:has(.animate-fade-up)):not(:has([data-page-stage])) > *:only-child:not(:has(*)):not(.fixed),
+  .animate-fade-up,
+  .animate-fade-up-delay-1,
+  .animate-fade-up-delay-2,
+  .animate-fade-up-delay-3 {
+    animation: pageFade 180ms ease-out backwards;
+    animation-delay: 0ms;
+  }
 }
 
 .hover-snap:hover {

@@ -16,6 +16,7 @@ import {
   StarIcon,
 } from "@radix-ui/react-icons";
 
+import { PageStage } from "@/components/motion/PageStage";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { MessageCenterButton } from "@/components/chat/MessageCenterButton";
 import { BrandLogo } from "@/components/brand/BrandLogo";
@@ -144,7 +145,8 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
           </div>
 
           <main className="flex-1 overflow-y-auto bg-muted/40">
-            <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
+            <PageStage>
+              <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
               <div className="overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
                 <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
                   <div className="max-w-xl space-y-4">
@@ -189,7 +191,8 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
                   </div>
                 ))}
               </div>
-            </div>
+              </div>
+            </PageStage>
           </main>
         </div>
       </div>
@@ -346,7 +349,9 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
             </div>
           </div>
         </header>
-        <main>{children}</main>
+        <main>
+          <PageStage>{children}</PageStage>
+        </main>
       </div>
     );
   }
@@ -391,7 +396,9 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
           </div>
         </div>
 
-        <main className="flex-1 overflow-y-auto bg-muted/40">{children}</main>
+        <main className="flex-1 overflow-y-auto bg-muted/40">
+          <PageStage>{children}</PageStage>
+        </main>
       </div>
     </div>
   );

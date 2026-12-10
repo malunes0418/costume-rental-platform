@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { adminGetOverview } from "@/lib/admin";
 import { cn } from "@/lib/utils";
+import { PageStage } from "@/components/motion/PageStage";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import {
@@ -240,7 +241,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <ThemeToggle />
         </div>
 
-        <main className="flex-1 overflow-y-auto bg-muted/40">{children}</main>
+        <main className="flex-1 overflow-y-auto bg-muted/40">
+          <PageStage>{children}</PageStage>
+        </main>
       </div>
     </div>
   );
