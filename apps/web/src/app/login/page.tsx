@@ -29,12 +29,6 @@ const BACKSTAGE_PERKS = [
   { label: "Vendor tools", detail: "List looks and manage your house from the same account" },
 ] as const;
 
-const FLOATING_TAGS = [
-  { label: "Cosplay", className: "left-[5%] top-[6%] -rotate-[12deg]" },
-  { label: "Gala", className: "right-[5%] top-[10%] rotate-[9deg]" },
-  { label: "Opening night", className: "right-[16%] top-[30%] -rotate-[6deg]" },
-] as const;
-
 export default function LoginPage() {
   const { login, user, isLoading: isAuthLoading } = useAuth();
   const router = useRouter();
@@ -54,7 +48,6 @@ export default function LoginPage() {
     if (!error) return;
 
     setOauthError(error);
-    toast.error(error);
     params.delete("oauthError");
     const query = params.toString();
     router.replace(query ? `/login?${query}` : "/login");
@@ -91,30 +84,6 @@ export default function LoginPage() {
         <aside className="login-backstage" aria-label="Welcome">
           <div className="login-backstage-curtain login-backstage-curtain--left" aria-hidden="true" />
 
-          <div className="login-backstage-deco" aria-hidden="true">
-            {FLOATING_TAGS.map((tag, i) => (
-              <div key={tag.label} className={cn("absolute", tag.className)}>
-                <span
-                  className={cn(
-                    "login-callboard-tag hero-float-tag",
-                    `hero-float-tag-${i + 1}`
-                  )}
-                >
-                  {tag.label}
-                </span>
-              </div>
-            ))}
-
-            <Sparkle
-              size="lg"
-              className="hero-sparkle hero-sparkle-a absolute right-[14%] top-[74%] text-accent"
-            />
-            <Sparkle
-              size="sm"
-              className="hero-sparkle hero-sparkle-b absolute left-[18%] top-[80%] opacity-80"
-            />
-          </div>
-
           <div className="login-backstage-content">
             <h2 className="font-display text-[clamp(2.25rem,4vw,3.25rem)] font-semibold leading-[1.05] tracking-tight text-foreground">
               Snap into
@@ -128,18 +97,11 @@ export default function LoginPage() {
               <div className="h-px flex-1 bg-accent/50" />
             </div>
 
-            <ul className="mt-6 flex flex-wrap gap-x-8 gap-y-5">
-              {BACKSTAGE_PERKS.map((perk, i) => (
-                <li
-                  key={perk.label}
-                  className={cn("login-perk flex-col items-center text-center", i > 0 && "animate-fade-up")}
-                  style={i > 0 ? { animationDelay: `${i * 80}ms` } : undefined}
-                >
-                  <span className="login-perk-icon" aria-hidden="true">
-                    <Sparkle size="sm" animated={false} />
-                  </span>
-                  <p className="mt-2 text-sm font-semibold text-primary">{perk.label}</p>
-                  <span className="sr-only">{perk.detail}</span>
+            <ul className="mt-6 space-y-4">
+              {BACKSTAGE_PERKS.map((perk) => (
+                <li key={perk.label}>
+                  <p className="text-sm font-semibold text-foreground">{perk.label}</p>
+                  <p className="mt-0.5 text-sm text-muted-foreground">{perk.detail}</p>
                 </li>
               ))}
             </ul>

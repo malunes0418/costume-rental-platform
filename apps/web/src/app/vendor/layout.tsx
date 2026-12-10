@@ -292,15 +292,13 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
           <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-[10px] font-bold uppercase text-foreground">
             {initials}
           </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold leading-none text-foreground">{user.name || storeName}</p>
-            <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{user.email}</p>
-          </div>
+          <p className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">{user.name || storeName}</p>
           <div className="flex shrink-0 items-center gap-0.5">
             {user.role !== "ADMIN" && <MessageCenterButton />}
             <ThemeToggle />
           </div>
         </div>
+        <p className="text-[10px] leading-snug text-muted-foreground">{user.email}</p>
         <div className="grid grid-cols-2 gap-2">
           <Link
             href="/"

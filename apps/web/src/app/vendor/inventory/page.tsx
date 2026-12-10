@@ -166,6 +166,7 @@ function InventoryLook({
         variant={view}
         statusLabel={status.label}
         statusTone={status.tone}
+        showOwnBadge={false}
       />
 
       {moderated ? (

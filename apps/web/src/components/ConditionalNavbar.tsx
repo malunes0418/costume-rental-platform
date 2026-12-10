@@ -11,7 +11,13 @@ function isVendorConsolePath(pathname: string) {
 function ConditionalNavbarInner() {
   const pathname = usePathname();
 
-  if (pathname.startsWith("/admin") || pathname.startsWith("/oauth") || isVendorConsolePath(pathname)) {
+  if (
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/oauth") ||
+    pathname === "/login" ||
+    pathname === "/register" ||
+    isVendorConsolePath(pathname)
+  ) {
     return null;
   }
 

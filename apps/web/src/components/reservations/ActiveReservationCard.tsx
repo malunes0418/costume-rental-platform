@@ -13,6 +13,7 @@ import { resolveApiAsset } from "@/lib/assets";
 import type { Payment, ReservationWithItems } from "@/lib/account";
 import type { DeliveryOrder, ReservationAdjustment } from "@/lib/fulfillment";
 import { useMessenger } from "@/lib/MessengerContext";
+import { formatPeso } from "@/lib/money";
 import { countRentalDaysInclusive } from "@/lib/pricing";
 import {
   collectReservationPickerCostumes,
@@ -224,13 +225,13 @@ export function ActiveReservationCard({
             </div>
 
             <p className="shrink-0 font-display text-2xl font-semibold tabular-nums text-primary sm:text-right">
-              PHP {(Number(reservation.total_price) + paidSurchargeTotal).toLocaleString()}
+              {formatPeso(Number(reservation.total_price) + paidSurchargeTotal)}
             </p>
           </div>
 
           {paidSurchargeTotal > 0 ? (
             <p className="-mt-2 text-xs text-muted-foreground">
-              Includes PHP {paidSurchargeTotal.toLocaleString()} in settled surcharge payments
+              Includes {formatPeso(paidSurchargeTotal)} in settled surcharge payments
             </p>
           ) : null}
 
@@ -492,7 +493,7 @@ export function ActiveReservationCard({
                   Supplemental payment requested
                 </p>
                 <p className="font-display text-lg font-semibold text-foreground">
-                  PHP {Number(pendingAdjustment.amount).toLocaleString()}
+                  {formatPeso(pendingAdjustment.amount)}
                 </p>
                 {pendingAdjustment.note ? (
                   <p className="text-sm leading-relaxed text-muted-foreground">{pendingAdjustment.note}</p>
@@ -542,7 +543,7 @@ export function ActiveReservationCard({
                           {PAYMENT_PURPOSE_LABELS[payment.payment_purpose]}
                         </span>
                         <span className="text-sm tabular-nums text-muted-foreground">
-                          PHP {Number(payment.amount).toLocaleString()}
+                          {formatPeso(payment.amount)}
                         </span>
                       </div>
                       {payment.proof_url ? (

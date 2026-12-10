@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRightIcon, ImageIcon } from "@radix-ui/react-icons";
 import { resolveApiAsset } from "../lib/assets";
 import type { Costume } from "../lib/costumes";
+import { formatPeso } from "../lib/money";
 import { getCostumePricingSummary } from "../lib/pricing";
 import { useAuth } from "@/lib/auth";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +34,7 @@ interface CostumeCardProps {
   savedIds?: Set<number>;
   variant?: "grid" | "list";
   compact?: boolean;
+  showOwnBadge?: boolean;
   onWishlistChange?: (costumeId: number, saved: boolean) => void;
 }
 
@@ -43,6 +45,7 @@ export function CostumeCard({
   savedIds,
   variant = "grid",
   compact = false,
+  showOwnBadge = true,
   onWishlistChange,
 }: CostumeCardProps) {
   const { user } = useAuth();
@@ -52,6 +55,7 @@ export function CostumeCard({
   const meta = [shownCategory, costume.size, costume.theme].filter(Boolean);
   const initialSaved = savedIds ? savedIds.has(costume.id) : false;
   const isOwnCostume = !!user && costume.owner_id === user.id;
+  const showListingBadge = isOwnCostume && showOwnBadge;
 
   const statusOverlay = statusLabel ? (
     <span
@@ -89,7 +93,7 @@ export function CostumeCard({
 
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
-            {isOwnCostume && (
+            {showListingBadge && (
               <div className="mb-1">
                 <Badge variant="goldSoft" className="rounded-md text-[10px] font-medium">
                   Your listing
@@ -97,7 +101,7 @@ export function CostumeCard({
               </div>
             )}
             <p className="font-display text-xl font-semibold text-primary">
-              ₱{pricingSummary.amount.toLocaleString()}
+              {formatPeso(pricingSummary.amount)}
               <span className="ml-1 text-xs font-normal text-muted-foreground">{pricingSummary.label}</span>
             </p>
             <Link href={`/costumes/${costume.id}`}>
@@ -163,7 +167,7 @@ export function CostumeCard({
 
         {statusOverlay}
 
-        {isOwnCostume ? (
+        {showListingBadge ? (
           <Badge
             variant="goldSoft"
             className={cn(
@@ -198,7 +202,7 @@ export function CostumeCard({
 
       <div className={compact ? "mt-2 space-y-0.5" : "mt-3 space-y-1"}>
         <p className={cn("costume-card-price font-display text-primary", compact ? "text-sm" : "text-lg")}>
-          ₱{pricingSummary.amount.toLocaleString()}
+          {formatPeso(pricingSummary.amount)}
           <span className="ml-1 text-[10px] font-normal text-muted-foreground">{pricingSummary.label}</span>
         </p>
         <Link href={`/costumes/${costume.id}`} tabIndex={-1} aria-hidden="true">

@@ -173,7 +173,6 @@ export default function VendorPublicProfilePage() {
 
   const displayName = profile.business_name?.trim() || profile.name?.trim() || "Vendor";
   const avatarSrc = profile.avatar_url ? resolveApiAsset(profile.avatar_url) : "";
-  const activity = formatActivityStatus(profile);
 
   return (
     <div className="marketplace-shell flex flex-1 flex-col">
@@ -200,9 +199,11 @@ export default function VendorPublicProfilePage() {
               <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
                 {displayName}
               </h1>
-              <p className="text-sm text-muted-foreground">{activity}</p>
               {profile.bio?.trim() ? (
                 <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">{profile.bio.trim()}</p>
+              ) : null}
+              {profile.is_online ? (
+                <p className="text-sm text-muted-foreground">{formatActivityStatus(profile)}</p>
               ) : null}
             </div>
           </div>

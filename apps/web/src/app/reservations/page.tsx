@@ -38,7 +38,16 @@ import {
   type Payment,
   type ReservationWithItems
 } from "../../lib/account";
-import { groupCartReservationsByVendor, getCartDraftStatusMeta, getCartWorkflowStep, isCartReservationReadyToPay, isCartReservationSelectable } from "../../lib/cart";
+import {
+  cartHousePayState,
+  groupCartReservationsByVendor,
+  getCartDraftStatusMeta,
+  getCartWorkflowStep,
+  housePayTotals,
+  isCartReservationReadyToPay,
+  isCartReservationSelectable
+} from "../../lib/cart";
+import { formatPeso } from "../../lib/money";
 import { FULFILLMENT_METHOD_LABELS, type ReservationAdjustment, type SavedLocation } from "@/lib/fulfillment";
 import { countRentalDaysInclusive } from "../../lib/pricing";
 import { paginateSlice, resolvePageSize } from "../../lib/paginate";
@@ -75,10 +84,6 @@ function writeLayoutHint(variant: ReservationsSkeletonVariant) {
   }
 }
 
-function peso(amount: number) {
-  return `₱${amount.toLocaleString()}`;
-}
-
 function looksReadyCopy(count: number) {
   return count === 1 ? "1 look ready" : `${count} looks ready`;
 }
@@ -101,27 +106,6 @@ function cartItemDeliveryLine(reservation: ReservationWithItems) {
       : FULFILLMENT_METHOD_LABELS[fulfillment.outbound_method];
   const city = fulfillment.outbound_location_snapshot?.city;
   return city ? `${method}, ${city}` : method;
-}
-
-function housePayTotals(reservations: ReservationWithItems[]) {
-  let costumeSubtotal = 0;
-  let delivery = 0;
-  let total = 0;
-  let hasDeliveryPayload = false;
-
-  for (const reservation of reservations) {
-    const fees = reservation.fulfillment
-      ? Number(reservation.fulfillment.outbound_fee || 0) + Number(reservation.fulfillment.return_fee || 0)
-      : 0;
-    if (reservation.fulfillment) hasDeliveryPayload = true;
-    delivery += fees;
-    total += Number(reservation.total_price || 0);
-    const itemSubtotal =
-      reservation.items?.reduce((sum, item) => sum + Number(item.subtotal || 0), 0) ?? 0;
-    costumeSubtotal += itemSubtotal > 0 ? itemSubtotal : Math.max(0, Number(reservation.total_price || 0) - fees);
-  }
-
-  return { costumeSubtotal, delivery, total, hasDeliveryPayload };
 }
 
 export default function ReservationsPage() {
@@ -497,6 +481,11 @@ export default function ReservationsPage() {
     );
   }
 
+  const housePay = payByHouseTarget
+    ? cartHousePayState(payByHouseTarget.group.items, payByHouseTarget.selectedItems)
+    : null;
+  const lookLabel = housePay?.lookCount === 1 ? "look" : "looks";
+
   return (
     <div className="min-h-screen reservations-shell">
       <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-10">
@@ -532,6 +521,7 @@ export default function ReservationsPage() {
               pageSize={cartPageSize}
               view={cartView}
               showViewToggle
+              showPageSize={totalCartItems > resolvedCartPageSize}
               onPageSizeChange={handleCartPageSizeChange}
               onViewChange={setCartView}
             />
@@ -693,27 +683,37 @@ export default function ReservationsPage() {
                     <p className="font-display text-xl font-semibold text-foreground">
                       {payByHouseTarget.group.vendorName}
                     </p>
-                    <dl className="space-y-2 text-sm">
-                      <div className="flex items-baseline justify-between gap-4">
-                        <dt className="text-muted-foreground">
-                          Subtotal ({payByHouseTarget.selectedItems.length}{" "}
-                          {payByHouseTarget.selectedItems.length === 1 ? "item" : "items"})
-                        </dt>
-                        <dd className="tabular-nums text-foreground">{peso(payByHouseTarget.totals.costumeSubtotal)}</dd>
-                      </div>
-                      {payByHouseTarget.totals.hasDeliveryPayload ? (
+                    {housePay ? (
+                      <dl className="space-y-2 text-sm">
                         <div className="flex items-baseline justify-between gap-4">
-                          <dt className="text-muted-foreground">Delivery</dt>
-                          <dd className="tabular-nums text-foreground">{peso(payByHouseTarget.totals.delivery)}</dd>
+                          <dt className="text-muted-foreground">
+                            Subtotal ({housePay.lookCount} {lookLabel})
+                          </dt>
+                          <dd className="tabular-nums text-foreground">
+                            {housePay.priced ? formatPeso(housePay.totals.costumeSubtotal) : "—"}
+                          </dd>
                         </div>
-                      ) : null}
-                      <div className="flex items-baseline justify-between gap-4 border-t border-border pt-3">
-                        <dt className="font-medium text-foreground">Total</dt>
-                        <dd className="font-display text-3xl text-primary tabular-nums">
-                          {peso(payByHouseTarget.totals.total)}
-                        </dd>
-                      </div>
-                    </dl>
+                        {housePay.priced && housePay.totals.hasDeliveryPayload ? (
+                          <div className="flex items-baseline justify-between gap-4">
+                            <dt className="text-muted-foreground">Delivery</dt>
+                            <dd className="tabular-nums text-foreground">
+                              {formatPeso(housePay.totals.delivery)}
+                            </dd>
+                          </div>
+                        ) : null}
+                        <div className="flex items-baseline justify-between gap-4 border-t border-border pt-3">
+                          <dt className="font-medium text-foreground">Total</dt>
+                          <dd className="font-display text-3xl text-primary tabular-nums">
+                            {housePay.priced ? formatPeso(housePay.totals.total) : "—"}
+                          </dd>
+                        </div>
+                        {housePay.priced ? null : (
+                          <p className="pt-1 text-sm leading-relaxed text-muted-foreground">
+                            Add dates and delivery to see the price.
+                          </p>
+                        )}
+                      </dl>
+                    ) : null}
                     <div className="flex flex-col gap-2">
                       <Button
                         type="button"

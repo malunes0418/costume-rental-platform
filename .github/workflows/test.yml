@@ -17,6 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm --workspace backend run test
+      - run: npm --workspace web run test
 
   e2e:
     name: Playwright

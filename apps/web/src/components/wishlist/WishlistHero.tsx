@@ -54,7 +54,9 @@ export function WishlistHero({ savedCount, categoryCount }: WishlistHeroProps) {
           aria-label="Wishlist summary"
         >
           <StatChip label="Saved looks" value={savedCount} tone={savedCount > 0 ? "coral" : "default"} />
-          {categoryCount > 0 ? <StatChip label="Categories" value={categoryCount} tone="gold" /> : null}
+          {categoryCount > 0 ? (
+            <StatChip label={categoryCount === 1 ? "Category" : "Categories"} value={categoryCount} tone="gold" />
+          ) : null}
         </div>
       </div>
     </header>

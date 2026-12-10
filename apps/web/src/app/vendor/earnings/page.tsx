@@ -8,6 +8,7 @@ import { CardStackIcon } from "@radix-ui/react-icons";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth";
 import { getPlatformFeeRate } from "@/lib/admin";
+import { formatPeso } from "@/lib/money";
 import {
   ACTIVE_VENDOR_EARNING_STATUSES,
   getReservationStatusMeta
@@ -16,13 +17,6 @@ import { cn } from "@/lib/utils";
 import { listVendorReservations, type Reservation } from "@/lib/vendor";
 
 const DEFAULT_PLATFORM_FEE_RATE = 0.1;
-
-function formatPeso(value: number) {
-  return `₱${value.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  })}`;
-}
 
 function surchargeTotal(reservation: Reservation) {
   return (reservation.adjustments || [])

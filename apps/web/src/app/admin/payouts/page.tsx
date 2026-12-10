@@ -15,6 +15,7 @@ import {
   type AdminVendorBalance,
   type AdminPayout,
 } from "@/lib/admin";
+import { asMoney, formatPeso } from "@/lib/money";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
@@ -32,8 +33,8 @@ import {
   ReloadIcon,
 } from "@radix-ui/react-icons";
 
-function peso(n: number) {
-  return `₱${Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+function peso(n: number | string | null | undefined) {
+  return formatPeso(n, 2);
 }
 
 function StatusChip({ status }: { status: string }) {
@@ -115,11 +116,19 @@ export default function AdminPayoutsPage() {
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
+  const orderedBalances = useMemo(
+    () =>
+      [...balances].sort(
+        (a, b) => asMoney(b.available_balance) - asMoney(a.available_balance)
+      ),
+    [balances]
+  );
+
   const kpiItems = useMemo(() => {
-    const available = balances.reduce((s, b) => s + b.available_balance, 0);
-    const held = balances.reduce((s, b) => s + b.held_balance, 0);
-    const pending = balances.reduce((s, b) => s + b.pending_payout_balance, 0);
-    const paid = balances.reduce((s, b) => s + b.paid_total, 0);
+    const available = balances.reduce((s, b) => s + asMoney(b.available_balance), 0);
+    const held = balances.reduce((s, b) => s + asMoney(b.held_balance), 0);
+    const pending = balances.reduce((s, b) => s + asMoney(b.pending_payout_balance), 0);
+    const paid = balances.reduce((s, b) => s + asMoney(b.paid_total), 0);
     return [
       { key: "available", label: "Available", value: peso(available), sub: "ready to pay" },
       { key: "held", label: "Held", value: peso(held), sub: "on hold" },
@@ -337,7 +346,7 @@ export default function AdminPayoutsPage() {
       {view === "balances" ? (
         <AdminDataTable
           columns={balanceColumns}
-          rows={balances}
+          rows={orderedBalances}
           rowKey={(r) => r.vendor_id}
           loading={loading}
           emptyTitle="No vendor balances"

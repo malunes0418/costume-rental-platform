@@ -101,18 +101,18 @@ function costumeFulfillmentLine(
   prefs: FulfillmentPreferences | null,
   locations: SavedLocation[]
 ): string {
-  if (!prefs) return "Delivery outbound · Delivery return";
+  if (!prefs) return "Ships to you, then you send it back";
 
   const locationId = normalizeSavedLocationId(prefs.default_saved_location_id);
   const location = locationId ? locations.find((item) => item.id === locationId) : undefined;
   const city = location?.city?.trim();
 
   const outbound = prefs.default_delivery_window_slot
-    ? `Delivery outbound · ${FULFILLMENT_WINDOW_LABELS[prefs.default_delivery_window_slot]}`
-    : "Delivery outbound";
+    ? `Ships to you · ${FULFILLMENT_WINDOW_LABELS[prefs.default_delivery_window_slot]}`
+    : "Ships to you";
   const inbound = prefs.default_return_window_slot
-    ? `Delivery return · ${FULFILLMENT_WINDOW_LABELS[prefs.default_return_window_slot]}`
-    : "Delivery return";
+    ? `You send it back · ${FULFILLMENT_WINDOW_LABELS[prefs.default_return_window_slot]}`
+    : "You send it back";
 
   return [outbound, inbound, city].filter(Boolean).join(" · ");
 }

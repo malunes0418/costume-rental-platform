@@ -22,6 +22,7 @@ import {
 } from "../lib/cart";
 import { FULFILLMENT_METHOD_LABELS, formatLocationSummary, type SavedLocation } from "../lib/fulfillment";
 import { getCostume, type CostumeDetailResponse } from "../lib/costumes";
+import { formatPeso } from "../lib/money";
 import { getVendorPaymentMethods, type VendorPaymentMethod } from "../lib/vendor";
 import { ReservationWizard } from "./ReservationWizard";
 import { toast } from "sonner";
@@ -601,7 +602,7 @@ export function CartDrawer() {
                 <div className="rounded-xl border border-border bg-brand-gold-soft/50 px-5 py-6 text-center">
                   <p className={cn(actionLabelClass, "text-accent-foreground")}>{selectedGroup.vendorName}</p>
                   <p className="mt-2 font-display text-4xl font-semibold tabular-nums text-foreground">
-                    PHP {selectedGroup.subtotal.toLocaleString()}
+                    {formatPeso(selectedGroup.subtotal)}
                   </p>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                     Pay using the details below, then upload one receipt for {selectedGroup.items.length} selected

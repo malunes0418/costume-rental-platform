@@ -87,8 +87,9 @@ test("navbar messenger icon and costume banner appear on desktop", async ({ rent
 test("approved vendor desktop console shows the message popover", async ({ vendorPage }) => {
   await vendorPage.setViewportSize(DESKTOP);
   await vendorPage.goto("/vendor");
-  await expect(vendorPage.getByTestId("messenger-icon")).toBeVisible();
-  await vendorPage.getByTestId("messenger-icon").click();
+  const messages = vendorPage.getByRole("complementary").getByTestId("messenger-icon");
+  await expect(messages).toBeVisible();
+  await messages.click();
   await expect(vendorPage.getByTestId("messenger-popover")).toBeVisible();
 });
 
@@ -162,7 +163,8 @@ test("public vendor profile is visible without login", async ({ browser, baseURL
     expect(response?.status() ?? 200).toBeLessThan(400);
     await expect(page.getByText("Vendor not found")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: /Alice's Wardrobe|Alice Wonderland/i })).toBeVisible();
-    await expect(page.getByText(/Active now|Offline|Last active/).first()).toBeVisible();
+    await expect(page.getByText(/Quality costume rentals from Alice's Wardrobe/i)).toBeVisible();
+    await expect(page.getByText(/^Offline$/)).toHaveCount(0);
     await expect(page.locator('a[href^="/costumes/"]').first()).toBeVisible();
     await expect(page.getByText(/@example\.com/)).toHaveCount(0);
   } finally {
