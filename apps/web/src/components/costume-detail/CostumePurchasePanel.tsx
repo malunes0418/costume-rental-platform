@@ -129,24 +129,18 @@ export function CostumePurchasePanel({
   return (
     <aside
       className={cn(
-        ticket && "lg:sticky lg:top-[calc(var(--navbar-height)+0.75rem)] lg:w-[25rem] lg:max-w-full lg:self-start lg:justify-self-end",
+        ticket && "lg:h-full lg:w-[25rem] lg:max-w-full lg:justify-self-end",
         className
       )}
     >
-      <div className={cn("space-y-5", ticket && "login-ticket-panel costume-buy-ticket")}>
-        {ticket ? (
-          <>
-            <div className="costume-ticket-notch costume-ticket-notch--left" aria-hidden="true" />
-            <div className="costume-ticket-notch costume-ticket-notch--right" aria-hidden="true" />
-          </>
-        ) : null}
+      <div className={cn(ticket ? "login-ticket-panel costume-buy-ticket h-full" : "space-y-5")}>
         <div className="space-y-2">
           {breadcrumb}
 
           <h1
             className={cn(
               "font-display font-semibold leading-[1.15] tracking-tight text-foreground",
-              ticket ? "text-3xl md:text-[2.35rem]" : "text-[1.75rem] md:text-[2rem]"
+              ticket ? "text-[2.15rem] leading-[1.05] sm:text-[2.65rem]" : "text-[1.75rem] md:text-[2rem]"
             )}
           >
             {name}
@@ -158,7 +152,7 @@ export function CostumePurchasePanel({
         </div>
 
         <div>
-          <p className="font-display text-3xl font-semibold text-primary">
+          <p className={cn("font-display font-semibold text-primary", ticket ? "text-4xl" : "text-3xl")}>
             {formatMoney(displayedAmount)}
             <span className="ml-1 text-base font-normal text-muted-foreground"> / {displayedLabel}</span>
           </p>
@@ -166,7 +160,13 @@ export function CostumePurchasePanel({
         </div>
 
         {!isOwnCostume ? (
-          <div className="space-y-2">
+          <div className={cn("space-y-2", ticket && "costume-ticket-notch-anchor")}>
+            {ticket ? (
+              <>
+                <div className="costume-ticket-notch costume-ticket-notch--left" aria-hidden="true" />
+                <div className="costume-ticket-notch costume-ticket-notch--right" aria-hidden="true" />
+              </>
+            ) : null}
             <div className="grid gap-3 sm:grid-cols-2">
               <DateField
                 label="Start"
@@ -227,7 +227,7 @@ export function CostumePurchasePanel({
         ) : null}
 
         {hasVendor ? (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className={cn("flex flex-wrap items-center gap-2", ticket && "mt-auto pt-4")}>
             <span className="text-sm font-medium text-foreground">{vendorDisplayName}</span>
             {vendorVerified ? (
               <span className="inline-flex items-center rounded-full border border-accent/30 bg-brand-gold-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-brand-ink">

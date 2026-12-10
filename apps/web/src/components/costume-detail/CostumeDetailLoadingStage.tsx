@@ -6,18 +6,9 @@ import { cn } from "@/lib/utils";
 function GallerySilhouette() {
   return (
     <div className="space-y-3" aria-hidden="true">
-      <div className="costume-stage costume-stage-frame relative aspect-[2/3] w-full lg:aspect-auto lg:h-[min(70vh,38rem)]">
+      <div className="costume-stage costume-stage-frame relative aspect-[2/3] w-full">
         <div className="costume-loading-shimmer absolute inset-0 opacity-40" />
-        <div className="costume-stage-spotlight absolute inset-0" />
         <Skeleton className="absolute right-3 top-3 size-10 rounded-full bg-secondary/80" />
-      </div>
-      <div className="flex gap-2 overflow-hidden">
-        {Array.from({ length: 5 }, (_, index) => (
-          <div
-            key={index}
-            className="costume-loading-shimmer aspect-[3/4] w-16 shrink-0 rounded-md sm:w-[4.5rem]"
-          />
-        ))}
       </div>
     </div>
   );
@@ -32,13 +23,24 @@ function DateFieldSilhouette() {
   );
 }
 
-function FormSilhouette({ className, showActions = true }: { className?: string; showActions?: boolean }) {
+function FormSilhouette({
+  className,
+  showActions = true,
+  ticket = false
+}: {
+  className?: string;
+  showActions?: boolean;
+  ticket?: boolean;
+}) {
   return (
-    <aside
-      className={cn("xl:sticky xl:top-[calc(var(--navbar-height)+1.25rem)] xl:self-start", className)}
-      aria-hidden="true"
-    >
-      <div className="space-y-6 xl:border-l xl:border-border/70 xl:pl-8">
+    <aside className={cn(ticket && "h-full", className)} aria-hidden="true">
+      <div className={cn(ticket ? "login-ticket-panel costume-buy-ticket relative h-full" : "space-y-6")}>
+        {ticket ? (
+          <>
+            <div className="costume-ticket-notch costume-ticket-notch--left" aria-hidden="true" />
+            <div className="costume-ticket-notch costume-ticket-notch--right" aria-hidden="true" />
+          </>
+        ) : null}
         <Skeleton className="h-3 w-36 rounded-md" />
         <div className="space-y-2">
           <Skeleton className="h-7 w-[88%] max-w-sm rounded-md md:h-8" />
@@ -183,12 +185,12 @@ export function CostumeDetailLoadingStage() {
           </div>
         </nav>
 
-        <div className="mx-auto grid w-full max-w-5xl items-start gap-6 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-8 xl:gap-10">
+        <div className="mx-auto grid w-full max-w-[57rem] items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-8">
           <div className="min-w-0 space-y-6">
             <GallerySilhouette />
             <FormSilhouette className="lg:hidden" showActions={false} />
           </div>
-          <FormSilhouette className="login-ticket-panel hidden lg:block" />
+          <FormSilhouette className="hidden lg:block" ticket />
         </div>
         <div className="mt-8 space-y-8">
           <ActSectionSilhouette titleWidth="w-56">

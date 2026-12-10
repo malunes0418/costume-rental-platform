@@ -56,7 +56,7 @@ export function CostumeStageGallery({
   return (
     <div className="space-y-3">
       <div className="relative min-w-0">
-        <div className="costume-stage costume-stage-frame relative aspect-[2/3] w-full lg:aspect-auto lg:h-[min(70vh,38rem)]">
+        <div className={cn("costume-stage costume-stage-frame relative w-full", !selectedImage && "aspect-[2/3]")}>
           {selectedImage ? (
             <button
               type="button"
@@ -95,13 +95,13 @@ export function CostumeStageGallery({
                   stepLook(1);
                 }
               }}
-              className="absolute inset-0 cursor-zoom-in touch-pan-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-gold"
+              className="block w-full cursor-zoom-in touch-pan-y focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-gold"
               aria-label={`Inspect ${lookCaption(selectedIndex, images.length, selectedImage.isPrimary)}`}
             >
               <img
                 src={selectedImage.src}
                 alt={selectedImage.alt}
-                className="absolute inset-0 h-full w-full object-contain object-center"
+                className="block h-auto w-full"
               />
             </button>
           ) : (
@@ -110,11 +110,6 @@ export function CostumeStageGallery({
               <span className="text-sm">No photos yet</span>
             </div>
           )}
-
-          <div className="costume-stage-spotlight absolute inset-0" aria-hidden="true" />
-          <div className="costume-stage-curtain costume-stage-curtain--left absolute inset-y-0 left-0 w-10 sm:w-14" />
-          <div className="costume-stage-curtain costume-stage-curtain--right absolute inset-y-0 right-0 w-10 sm:w-14" />
-          <div className="costume-stage-line" aria-hidden="true" />
 
           {!isOwnCostume ? (
             <div className="absolute right-3 top-3 z-10">
@@ -128,24 +123,24 @@ export function CostumeStageGallery({
             </div>
           ) : null}
 
-          {selectedImage ? (
-            <span className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-full bg-[color-mix(in_oklch,var(--brand-ink)_72%,transparent)] px-2.5 py-1 text-[11px] font-medium text-[oklch(0.94_0.012_60)]">
-              {lookCaption(selectedIndex, images.length, selectedImage.isPrimary)}
-            </span>
-          ) : null}
-
-          {selectedImage ? (
-            <button
-              type="button"
-              onClick={openInspect}
-              className="absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-[color-mix(in_oklch,var(--brand-ink)_72%,transparent)] px-2.5 py-1 text-[11px] font-medium text-[oklch(0.94_0.012_60)] transition-colors hover:bg-[color-mix(in_oklch,var(--brand-ink)_55%,white)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
-            >
-              <MagnifyingGlassIcon className="size-3.5" aria-hidden="true" />
-              Inspect fabric
-            </button>
-          ) : null}
         </div>
       </div>
+
+      {selectedImage ? (
+        <div className="flex items-center justify-between gap-3 px-1">
+          <span className="text-[11px] font-medium text-muted-foreground">
+            {lookCaption(selectedIndex, images.length, selectedImage.isPrimary)}
+          </span>
+          <button
+            type="button"
+            onClick={openInspect}
+            className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
+          >
+            <MagnifyingGlassIcon className="size-3.5" aria-hidden="true" />
+            Inspect fabric
+          </button>
+        </div>
+      ) : null}
 
       {images.length > 1 ? (
         <div

@@ -1470,7 +1470,7 @@ h4 {
   position: relative;
   overflow: hidden;
   border-radius: 1rem;
-  border: 1px solid color-mix(in oklch, var(--brand-gold) 42%, var(--brand-ink));
+  border: 1px solid color-mix(in oklch, var(--brand-ink) 88%, black);
   background: color-mix(in oklch, var(--brand-ink) 94%, oklch(0.26 0.03 40));
 }
 
@@ -1557,6 +1557,28 @@ h4 {
   border-radius: 9999px;
   background: color-mix(in oklch, var(--muted) 40%, var(--background));
   border: 1px solid var(--border);
+}
+
+.costume-ticket-notch-anchor {
+  position: relative;
+}
+
+.costume-buy-ticket .costume-ticket-notch {
+  top: 50%;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 9999px;
+  background: color-mix(in oklch, var(--muted) 40%, var(--background));
+  box-shadow: none;
+}
+
+.costume-buy-ticket .costume-ticket-notch--left {
+  left: calc(-1.35rem - 1.125rem);
+}
+
+.costume-buy-ticket .costume-ticket-notch--right {
+  right: calc(-1.35rem - 1.125rem);
 }
 
 .costume-ticket-notch--left {
@@ -1776,6 +1798,13 @@ h4 {
 
 .login-ticket-panel.costume-buy-ticket {
   overflow: visible;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.login-ticket-panel.costume-buy-ticket::before {
+  display: none;
 }
 
 .login-ticket-panel::before {
