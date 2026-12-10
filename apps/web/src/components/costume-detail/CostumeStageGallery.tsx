@@ -56,7 +56,7 @@ export function CostumeStageGallery({
   return (
     <div className="space-y-3">
       <div className="relative min-w-0">
-        <div className="costume-stage costume-stage-frame relative aspect-[3/4] w-full">
+        <div className="costume-stage costume-stage-frame relative aspect-[2/3] w-full max-w-[28rem]">
           {selectedImage ? (
             <button
               type="button"
@@ -101,7 +101,7 @@ export function CostumeStageGallery({
               <img
                 src={selectedImage.src}
                 alt={selectedImage.alt}
-                className="absolute inset-0 h-full w-full object-cover object-top"
+                className="absolute inset-0 h-full w-full object-contain object-center"
               />
             </button>
           ) : (
@@ -112,8 +112,8 @@ export function CostumeStageGallery({
           )}
 
           <div className="costume-stage-spotlight absolute inset-0" aria-hidden="true" />
-          <div className="costume-stage-curtain costume-stage-curtain--left absolute inset-y-0 left-0 w-8" />
-          <div className="costume-stage-curtain costume-stage-curtain--right absolute inset-y-0 right-0 w-8" />
+          <div className="costume-stage-curtain costume-stage-curtain--left absolute inset-y-0 left-0 w-10 sm:w-14" />
+          <div className="costume-stage-curtain costume-stage-curtain--right absolute inset-y-0 right-0 w-10 sm:w-14" />
           <div className="costume-stage-line" aria-hidden="true" />
 
           {!isOwnCostume ? (

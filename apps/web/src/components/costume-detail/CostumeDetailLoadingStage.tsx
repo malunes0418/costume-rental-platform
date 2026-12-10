@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 function GallerySilhouette() {
   return (
     <div className="space-y-3" aria-hidden="true">
-      <div className="costume-stage costume-stage-frame relative aspect-[3/4] w-full">
+      <div className="costume-stage costume-stage-frame relative aspect-[2/3] w-full max-w-[28rem]">
         <div className="costume-loading-shimmer absolute inset-0 opacity-40" />
         <div className="costume-stage-spotlight absolute inset-0" />
         <Skeleton className="absolute right-3 top-3 size-10 rounded-full bg-secondary/80" />
@@ -183,7 +183,7 @@ export function CostumeDetailLoadingStage() {
           </div>
         </nav>
 
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(17rem,26rem)_minmax(18rem,34rem)] lg:justify-start lg:gap-8">
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(16rem,28rem)_minmax(22rem,32rem)] lg:justify-start lg:gap-12">
           <div className="space-y-6">
             <GallerySilhouette />
             <FormSilhouette className="lg:hidden" showActions={false} />

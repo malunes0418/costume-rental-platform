@@ -518,7 +518,7 @@ export default function CostumeDetailPage() {
   return (
     <div className="costume-detail-shell marketplace-shell flex flex-1 flex-col">
       <div className="marketplace-content pb-24 lg:pb-12">
-        <div className="mx-auto grid w-full max-w-6xl items-start gap-6 lg:grid-cols-[minmax(17rem,26rem)_minmax(18rem,34rem)] lg:justify-center lg:gap-8">
+        <div className="grid w-full items-start gap-8 lg:grid-cols-[minmax(16rem,28rem)_minmax(22rem,32rem)] lg:justify-start lg:gap-12">
           <div className="space-y-6">
             <CostumeStageGallery
               images={galleryImages}

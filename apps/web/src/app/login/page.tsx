@@ -97,9 +97,9 @@ export default function LoginPage() {
               <div className="h-px flex-1 bg-accent/50" />
             </div>
 
-            <ul className="mt-5 space-y-2.5">
+            <ul className="mt-6 divide-y divide-border/80">
               {BACKSTAGE_PERKS.map((perk) => (
-                <li key={perk.label} className="rounded-xl border border-border/80 bg-card/80 px-4 py-3">
+                <li key={perk.label} className="py-3 first:pt-0 last:pb-0">
                   <p className="text-sm font-semibold text-foreground">{perk.label}</p>
                   <p className="mt-0.5 text-sm leading-snug text-muted-foreground">{perk.detail}</p>
                 </li>
