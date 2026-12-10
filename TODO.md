@@ -8,7 +8,7 @@
 - [x] Add cart-based reservation flow with vendor payment methods and fulfillment preferences.
 - [ ] Select and integrate payment methods suitable for local Philippine payments, including the required gateway and payment authorization approach. GCash, Maya, and bank transfer are still manual proof; paid vendor subscription checkout is not wired.
 - [x] Add backend unit coverage for lifecycle rules, fulfillment domain helpers, and payment guard helpers (Vitest in `apps/backend`).
-- [ ] Add E2E/browser coverage for checkout and handoff flows. The web app has no test runner.
+- [x] Add E2E/browser coverage for checkout and handoff flows. Playwright runs in CI from `apps/web` (`test:e2e`).
 
 ## Product Experience Priority
 
@@ -16,10 +16,10 @@
 - [x] Align marketplace loading skeletons with real card/filter layout (count, price row, facet placeholders) and fix category filter values to match stored catalog categories.
 - [x] Redesign account, reservations, notifications, and wishlist surfaces with backend account APIs.
 - [x] Redesign auth pages with stage theming.
-- [ ] Add reservation chat interfaces for renters and vendors using the existing reservation-scoped messaging API. Client helpers exist; renter and vendor chat screens do not.
-- [ ] Define chat follow-up requirements, including unread indicators, notifications, moderation, and whether realtime delivery is required.
+- [x] Add reservation chat for renters and vendors. Screens are `/messages` and `/vendor/messages`, with unread badges and live delivery.
+- [ ] Review reported chat messages. Listing reports exist; message-level moderation does not.
 - [ ] Expand the existing vendor earnings and admin dashboard surfaces with defined missing metrics, reporting periods, filters, and data validation. Earnings and admin ops pages exist; the reporting layer does not.
-- [ ] Further checkout and payment submission polish.
+- [ ] Further checkout and payment submission polish once a Philippine payment gateway can authorize a charge. Manual proof remains the checkout path.
 - [x] Transition the refined UI toward a lively modern SaaS design using Impeccable (marketplace, auth, account, and loading states landed; continue polish under Low Priority).
 
 ## Medium Priority

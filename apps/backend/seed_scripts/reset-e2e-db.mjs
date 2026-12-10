@@ -41,79 +41,7 @@ function run(command, args) {
   }
 }
 
-async function withDb(fn) {
-  const db = await mysql.createConnection({
-    host,
-    port,
-    user,
-    password,
-    database: dbName,
-    multipleStatements: true
-  });
-  try {
-    await fn(db);
-  } finally {
-    await db.end();
-  }
-}
-
 run("npx", ["sequelize-cli", "db:migrate"]);
-
-// seed.sql still inserts messages without conversation_id (pre-messenger dump).
-await withDb(async (db) => {
-  await db.query(`
-    SET FOREIGN_KEY_CHECKS = 0;
-    TRUNCATE TABLE conversation_reads;
-    TRUNCATE TABLE conversations;
-    ALTER TABLE messages MODIFY conversation_id BIGINT UNSIGNED NULL;
-    SET FOREIGN_KEY_CHECKS = 1;
-  `);
-});
-
 run("node", ["seed_scripts/import-seed-sql.mjs"]);
-
-await withDb(async (db) => {
-  await db.query(`
-    CREATE TEMPORARY TABLE message_costume_map (
-      message_id BIGINT UNSIGNED PRIMARY KEY,
-      renter_user_id BIGINT UNSIGNED NOT NULL,
-      vendor_user_id BIGINT UNSIGNED NOT NULL,
-      costume_id BIGINT UNSIGNED NOT NULL
-    );
-
-    INSERT INTO message_costume_map (message_id, renter_user_id, vendor_user_id, costume_id)
-    SELECT m.id, r.user_id, c.owner_id, c.id
-    FROM messages m
-    INNER JOIN reservations r ON r.id = m.reservation_id
-    LEFT JOIN (
-      SELECT reservation_id, MIN(id) AS item_id
-      FROM reservation_items
-      GROUP BY reservation_id
-    ) fallback ON fallback.reservation_id = r.id AND m.costume_id IS NULL
-    LEFT JOIN reservation_items ri ON ri.id = fallback.item_id
-    INNER JOIN costumes c ON c.id = COALESCE(m.costume_id, ri.costume_id)
-    WHERE r.user_id IS NOT NULL
-      AND c.owner_id IS NOT NULL
-      AND r.user_id <> c.owner_id;
-
-    INSERT INTO conversations (renter_user_id, vendor_user_id, costume_id, created_at, updated_at)
-    SELECT DISTINCT renter_user_id, vendor_user_id, costume_id, NOW(), NOW()
-    FROM message_costume_map
-    ON DUPLICATE KEY UPDATE updated_at = NOW();
-
-    UPDATE messages m
-    INNER JOIN message_costume_map map ON map.message_id = m.id
-    INNER JOIN conversations conv
-      ON conv.renter_user_id = map.renter_user_id
-      AND conv.vendor_user_id = map.vendor_user_id
-      AND conv.costume_id = map.costume_id
-    SET m.conversation_id = conv.id;
-
-    DROP TEMPORARY TABLE message_costume_map;
-
-    DELETE FROM messages WHERE conversation_id IS NULL;
-    ALTER TABLE messages MODIFY conversation_id BIGINT UNSIGNED NOT NULL;
-  `);
-});
 
 console.log(`E2E database ${dbName} is migrated and seeded.`);

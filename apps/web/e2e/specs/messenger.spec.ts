@@ -163,7 +163,7 @@ test("public vendor profile is visible without login", async ({ browser, baseURL
     expect(response?.status() ?? 200).toBeLessThan(400);
     await expect(page.getByText("Vendor not found")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: /Alice's Wardrobe|Alice Wonderland/i })).toBeVisible();
-    await expect(page.getByText(/Quality costume rentals from Alice's Wardrobe/i)).toBeVisible();
+    await expect(page.getByText(/Alice's Wardrobe fits stage gowns and character looks/i)).toBeVisible();
     await expect(page.getByText(/^Offline$/)).toHaveCount(0);
     await expect(page.locator('a[href^="/costumes/"]').first()).toBeVisible();
     await expect(page.getByText(/@example\.com/)).toHaveCount(0);

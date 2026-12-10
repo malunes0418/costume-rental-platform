@@ -109,6 +109,8 @@ sql("TRUNCATE TABLE reservation_adjustments;");
 sql("TRUNCATE TABLE reservation_fulfillment;");
 sql("TRUNCATE TABLE reservation_items;");
 sql("TRUNCATE TABLE reservations;");
+sql("TRUNCATE TABLE conversation_reads;");
+sql("TRUNCATE TABLE conversations;");
 sql("TRUNCATE TABLE messages;");
 sql("TRUNCATE TABLE notifications;");
 sql("TRUNCATE TABLE wishlist_items;");
@@ -230,11 +232,31 @@ const businessNames = [
   "Kimono Corner", "LARP Legends", "Mask Makers Co", "Neon Nights Costumes",
   "Outfit Oasis", "Prop Planet",
 ];
+const vendorBios = [
+  "Alice's Wardrobe fits stage gowns and character looks in Quezon City.",
+  "Cosplay Crafters builds armor and props for convention weekends.",
+  "Fantasy Threads keeps cloaks, court dress, and storybook pieces ready to ship.",
+  "Hero Hub Rentals sizes superhero suits for photo sets and premieres.",
+  "Anime Attire PH stocks character wardrobes with spare pieces for fittings.",
+  "Medieval Masters rents plate, chain, and festival historical dress.",
+  "Spooky Season Shop holds horror and Halloween looks between seasons.",
+  "Princess Palace specializes in ball gowns and storybook royalty.",
+  "Sci-Fi Suits keeps screen-style shells and helmets in rotation.",
+  "Villain Vault rents antagonist costumes and darker character looks.",
+  "Convention Closet turns around con-ready sets between weekends.",
+  "Stage & Screen carries theatre stock and screen replicas.",
+  "Kimono Corner rents formal and festival kimono, with obi when the listing includes it.",
+  "LARP Legends builds foam-safe kits and character layers for games.",
+  "Mask Makers Co focuses on masks, headpieces, and partial costumes.",
+  "Neon Nights Costumes makes club, rave, and night-parade looks.",
+  "Outfit Oasis offers everyday character outfits for short rentals.",
+  "Prop Planet rents handheld props and partial kits.",
+];
 const vendorProfiles = vendorUsers.map((v, i) => ({
   id: i + 1,
   user_id: v.id,
   business_name: businessNames[i] || `Vendor Shop ${i + 1}`,
-  bio: `Quality costume rentals from ${businessNames[i] || "our shop"}. Serving Metro Manila and beyond.`,
+  bio: vendorBios[i] || `${businessNames[i] || "This shop"} rents costumes across Metro Manila.`,
   id_document_url: ID_DOC_PLACEHOLDER,
   review_note:
     v.vendor_status === "REJECTED"
@@ -986,28 +1008,56 @@ sql(
 );
 sql("");
 
-// ── Messages ───────────────────────────────────────────────────────────────
+// ── Conversations + messages ───────────────────────────────────────────────
+// One costume-scoped thread per early reservation so messages satisfy
+// conversation_id NOT NULL on a migrated database.
+const threadedReservations = reservations.slice(0, 25).filter((r) => r.user_id !== r.costume.owner_id);
+const conversations = threadedReservations.map((r, i) => ({
+  id: i + 1,
+  renter_user_id: r.user_id,
+  vendor_user_id: r.costume.owner_id,
+  costume_id: r.costume.id,
+}));
+sql("INSERT INTO conversations (id, renter_user_id, vendor_user_id, costume_id, created_at, updated_at) VALUES");
+sql(
+  conversations
+    .map(
+      (c) =>
+        `(${c.id}, ${c.renter_user_id}, ${c.vendor_user_id}, ${c.costume_id}, NOW(), NOW())`
+    )
+    .join(",\n") + ";"
+);
+sql("");
+
+const conversationByReservation = new Map(threadedReservations.map((r, i) => [r.id, conversations[i]]));
 const messages = [];
 let mid = 1;
-reservations.slice(0, 25).forEach((r, i) => {
-  const vendor = approvedVendors[i % approvedVendors.length];
+threadedReservations.forEach((r) => {
+  const conversation = conversationByReservation.get(r.id);
   messages.push({
     id: mid++,
+    conversation_id: conversation.id,
     reservation_id: r.id,
     sender_id: r.user_id,
+    costume_id: r.costume.id,
     content: "Hi, is this costume available for my dates?",
   });
   messages.push({
     id: mid++,
+    conversation_id: conversation.id,
     reservation_id: r.id,
-    sender_id: vendor.id,
+    sender_id: r.costume.owner_id,
+    costume_id: r.costume.id,
     content: "Yes, it's available! We can arrange Lalamove delivery if you prefer.",
   });
 });
-sql("INSERT INTO messages (id, reservation_id, sender_id, content, created_at) VALUES");
+sql("INSERT INTO messages (id, conversation_id, sender_id, content, costume_id, reservation_id, created_at) VALUES");
 sql(
   messages
-    .map((m) => `(${m.id}, ${m.reservation_id}, ${m.sender_id}, ${esc(m.content)}, NOW())`)
+    .map(
+      (m) =>
+        `(${m.id}, ${m.conversation_id}, ${m.sender_id}, ${esc(m.content)}, ${m.costume_id}, ${m.reservation_id}, NOW())`
+    )
     .join(",\n") + ";"
 );
 sql("");
@@ -1035,6 +1085,7 @@ const totalRows =
   notifications.length +
   wishlist.length +
   reviews.length +
+  conversations.length +
   messages.length;
 
 sql(`-- Total seed rows: ${totalRows}`);
