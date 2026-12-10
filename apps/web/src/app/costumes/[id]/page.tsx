@@ -518,8 +518,8 @@ export default function CostumeDetailPage() {
   return (
     <div className="costume-detail-shell marketplace-shell flex flex-1 flex-col">
       <div className="marketplace-content pb-24 lg:pb-12">
-        <div className="grid w-full items-start gap-8 lg:grid-cols-[minmax(16rem,28rem)_minmax(0,1fr)] lg:gap-10 xl:gap-14">
-          <div className="space-y-6">
+        <div className="mx-auto grid w-full max-w-5xl items-start gap-6 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-8 xl:gap-10">
+          <div className="min-w-0 space-y-6">
             <CostumeStageGallery
               images={galleryImages}
               selectedIndex={selectedImageIndex}
@@ -533,7 +533,7 @@ export default function CostumeDetailPage() {
             <CostumePurchasePanel className="lg:hidden" showActions={false} {...purchasePanelProps} />
           </div>
 
-          <CostumePurchasePanel className="hidden lg:block" {...purchasePanelProps} />
+          <CostumePurchasePanel className="hidden lg:block" ticket {...purchasePanelProps} />
         </div>
 
         <div className="mt-8 space-y-8 lg:mt-10">

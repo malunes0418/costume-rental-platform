@@ -87,6 +87,8 @@ interface CostumePurchasePanelProps {
   onMessageVendor?: () => void;
   formatMoney: (value: number) => string;
   showActions?: boolean;
+  /** Desktop purchase card: fixed ticket, not a stretched column. */
+  ticket?: boolean;
   className?: string;
 }
 
@@ -114,6 +116,7 @@ export function CostumePurchasePanel({
   onMessageVendor,
   formatMoney,
   showActions = true,
+  ticket = false,
   className
 }: CostumePurchasePanelProps) {
   const today = startOfLocalDay(new Date());
@@ -124,12 +127,28 @@ export function CostumePurchasePanel({
       : priceLabel;
 
   return (
-    <aside className={cn("lg:sticky lg:top-[calc(var(--navbar-height)+0.75rem)] lg:self-start", className)}>
-      <div className="space-y-5 lg:border-l lg:border-border/70 lg:pl-6 xl:pl-8">
+    <aside
+      className={cn(
+        ticket && "lg:sticky lg:top-[calc(var(--navbar-height)+0.75rem)] lg:w-[25rem] lg:max-w-full lg:self-start lg:justify-self-end",
+        className
+      )}
+    >
+      <div className={cn("space-y-5", ticket && "login-ticket-panel costume-buy-ticket")}>
+        {ticket ? (
+          <>
+            <div className="costume-ticket-notch costume-ticket-notch--left" aria-hidden="true" />
+            <div className="costume-ticket-notch costume-ticket-notch--right" aria-hidden="true" />
+          </>
+        ) : null}
         <div className="space-y-2">
           {breadcrumb}
 
-          <h1 className="font-display text-[1.75rem] font-semibold leading-[1.15] tracking-tight text-foreground md:text-[2rem]">
+          <h1
+            className={cn(
+              "font-display font-semibold leading-[1.15] tracking-tight text-foreground",
+              ticket ? "text-3xl md:text-[2.35rem]" : "text-[1.75rem] md:text-[2rem]"
+            )}
+          >
             {name}
           </h1>
 

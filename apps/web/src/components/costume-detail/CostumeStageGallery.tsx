@@ -56,7 +56,7 @@ export function CostumeStageGallery({
   return (
     <div className="space-y-3">
       <div className="relative min-w-0">
-        <div className="costume-stage costume-stage-frame relative aspect-[2/3] w-full max-w-[28rem]">
+        <div className="costume-stage costume-stage-frame relative aspect-[2/3] w-full lg:aspect-auto lg:h-[min(70vh,38rem)]">
           {selectedImage ? (
             <button
               type="button"
