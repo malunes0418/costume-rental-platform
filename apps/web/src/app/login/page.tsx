@@ -91,17 +91,17 @@ export default function LoginPage() {
               <span className="hero-character-word inline-block text-primary">character.</span>
             </h2>
 
-            <div className="mt-10 flex items-center gap-3" aria-hidden="true">
+            <div className="mt-6 flex items-center gap-3" aria-hidden="true">
               <div className="h-px flex-1 bg-accent/50" />
               <Sparkle size="sm" className="text-accent" animated={false} />
               <div className="h-px flex-1 bg-accent/50" />
             </div>
 
-            <ul className="mt-6 space-y-4">
+            <ul className="mt-5 space-y-2.5">
               {BACKSTAGE_PERKS.map((perk) => (
-                <li key={perk.label}>
+                <li key={perk.label} className="rounded-xl border border-border/80 bg-card/80 px-4 py-3">
                   <p className="text-sm font-semibold text-foreground">{perk.label}</p>
-                  <p className="mt-0.5 text-sm text-muted-foreground">{perk.detail}</p>
+                  <p className="mt-0.5 text-sm leading-snug text-muted-foreground">{perk.detail}</p>
                 </li>
               ))}
             </ul>
@@ -113,7 +113,7 @@ export default function LoginPage() {
           </div>
         </aside>
 
-        <main className="flex flex-1 items-center justify-center px-5 py-10 sm:px-8 lg:py-14">
+        <main className="flex flex-1 items-center justify-center px-5 py-8 sm:px-8 lg:py-8">
           <div className="w-full max-w-[26rem]">
             <div className="login-ticket-panel animate-fade-up">
               <div

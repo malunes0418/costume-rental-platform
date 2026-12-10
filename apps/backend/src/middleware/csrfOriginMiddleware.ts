@@ -3,15 +3,22 @@ import { env } from "../config/env";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-function originAllowed(originHeader: string | undefined) {
+export function isAllowedBrowserOrigin(originHeader: string | undefined) {
   if (!originHeader) return false;
   try {
-    const allowed = new URL(env.frontendBaseUrl).origin;
-    const candidate = new URL(originHeader).origin;
-    return candidate === allowed;
+    const allowed = new URL(env.frontendBaseUrl);
+    const candidate = new URL(originHeader);
+    if (candidate.origin === allowed.origin) return true;
+    if (process.env.NODE_ENV === "production") return false;
+    const localHost = candidate.hostname === "localhost" || candidate.hostname === "127.0.0.1";
+    return localHost && candidate.protocol === allowed.protocol;
   } catch {
     return false;
   }
+}
+
+function originAllowed(originHeader: string | undefined) {
+  return isAllowedBrowserOrigin(originHeader);
 }
 
 /**

@@ -129,7 +129,7 @@ export default function VendorEarningsPage() {
   const hasActivity = reservations.length > 0;
 
   return (
-    <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
+    <div className="mx-auto max-w-[1200px] px-4 pb-14 pt-8 sm:px-6">
       <header className="mb-10 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-2">
           <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">

@@ -224,7 +224,7 @@ function ReservationsHeroSkeleton({ variant }: { variant: ReservationsSkeletonVa
   const chipCount = variant === "empty" ? 1 : 2;
 
   return (
-    <header className="relative mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
+    <header className="relative mb-6 overflow-hidden rounded-2xl border border-border bg-card px-5 py-5 sm:px-6 sm:py-6">
       <div className="pointer-events-none absolute inset-0 reservations-hero-glow" aria-hidden="true" />
 
       <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
@@ -232,7 +232,7 @@ function ReservationsHeroSkeleton({ variant }: { variant: ReservationsSkeletonVa
           <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
             Your account · Backstage
           </p>
-          <h1 className="font-display text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
             Reservations
           </h1>
           <p className="max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
@@ -276,11 +276,11 @@ export function ReservationsPageSkeleton({ variant = "active" }: ReservationsPag
       aria-busy="true"
       aria-label="Loading reservations"
     >
-      <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-10">
+      <div className="mx-auto w-full max-w-[1200px] px-4 pb-14 pt-6 sm:px-6 md:pt-8">
         <ReservationsHeroSkeleton variant={variant} />
 
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
-          <div className="flex flex-col gap-12 lg:col-span-7 xl:col-span-8">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
+          <div className="flex flex-col gap-8 lg:col-span-7 xl:col-span-8">
             {isEmpty ? (
               <EmptyStageSkeleton />
             ) : showCartOnly ? (

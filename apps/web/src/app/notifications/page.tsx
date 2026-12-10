@@ -26,8 +26,8 @@ const actionLabelClass = "text-[10px] font-semibold uppercase tracking-widest";
 function NotificationsPageSkeleton() {
   return (
     <div className="min-h-screen account-page-shell">
-      <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-10">
-        <div className="mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
+      <div className="mx-auto w-full max-w-[1200px] px-4 pb-14 pt-6 sm:px-6 md:pt-8">
+        <div className="mb-6 overflow-hidden rounded-2xl border border-border bg-card px-5 py-5 sm:px-6 sm:py-6">
           <Skeleton className="h-3 w-40" />
           <Skeleton className="mt-4 h-10 w-64" />
           <Skeleton className="mt-3 h-4 w-full max-w-md" />
@@ -148,7 +148,7 @@ function NotificationsPageContent() {
   if (!user && !isAuthLoading) {
     return (
       <div className="min-h-screen account-page-shell">
-        <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-20 text-center">
+        <div className="mx-auto w-full max-w-[1200px] px-4 pb-14 pt-12 text-center sm:px-6">
           <div className="mx-auto flex max-w-sm flex-col items-center gap-6 animate-fade-up">
             <div className="rounded-full border border-border bg-card p-5 text-muted-foreground/30">
               <Bell className="size-10" />
@@ -174,9 +174,9 @@ function NotificationsPageContent() {
 
   return (
     <div className="min-h-screen account-page-shell">
-      <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-10">
+      <div className="mx-auto w-full max-w-[1200px] px-4 pb-14 pt-6 sm:px-6 md:pt-8">
         {isLoading ? (
-          <div className="mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
+          <div className="mb-6 overflow-hidden rounded-2xl border border-border bg-card px-5 py-5 sm:px-6 sm:py-6">
             <Skeleton className="h-3 w-40" />
             <Skeleton className="mt-4 h-10 w-64" />
             <Skeleton className="mt-3 h-4 w-full max-w-md" />

@@ -201,7 +201,7 @@ export function CostumeCard({
       </div>
 
       <div className={compact ? "mt-2 space-y-0.5" : "mt-3 space-y-1"}>
-        <p className={cn("costume-card-price font-display text-primary", compact ? "text-sm" : "text-lg")}>
+        <p className={cn("costume-card-price font-display text-primary", compact ? "text-sm" : "text-base sm:text-lg")}>
           {formatPeso(pricingSummary.amount)}
           <span className="ml-1 text-[10px] font-normal text-muted-foreground">{pricingSummary.label}</span>
         </p>
@@ -209,7 +209,7 @@ export function CostumeCard({
           <p
             className={cn(
               "line-clamp-2 font-display leading-snug text-foreground transition-colors group-hover:text-primary",
-              compact ? "text-sm" : "text-base"
+              compact ? "text-sm" : "text-sm sm:text-base"
             )}
           >
             {costume.name}

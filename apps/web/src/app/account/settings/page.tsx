@@ -202,7 +202,7 @@ function AccountSettingsPageContent() {
 
   if (!user) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-6 pb-24 pt-20 text-center">
+      <div className="mx-auto w-full max-w-3xl px-4 pb-14 pt-12 text-center sm:px-6">
         <GearIcon className="mx-auto size-12 text-muted-foreground/30" />
         <h1 className="mt-6 font-display text-3xl font-semibold text-foreground">Account settings</h1>
         <p className="mt-2 text-sm text-muted-foreground">Log in to manage your account.</p>

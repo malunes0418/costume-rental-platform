@@ -245,7 +245,7 @@ export function FilterSidebar({
   return (
     <aside
       className={cn(
-        "marketplace-filter-panel sticky top-[calc(var(--navbar-height,7.5rem)+1rem)] w-56 shrink-0 self-start rounded-2xl border border-border p-5 lg:w-60",
+        "marketplace-filter-panel sticky top-[calc(var(--navbar-height,7.5rem)+0.75rem)] w-52 shrink-0 self-start rounded-2xl border border-border p-4 lg:w-56",
         className
       )}
       aria-label="Filters"

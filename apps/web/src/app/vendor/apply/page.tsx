@@ -159,7 +159,7 @@ export default function VendorApply() {
   }
 
   return (
-    <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
+    <div className="mx-auto max-w-[1200px] px-4 pb-14 pt-8 sm:px-6">
       {isRejected && profile?.profile?.review_note ? (
         <div className="mb-8 max-w-3xl animate-fade-up rounded-2xl border border-destructive/25 bg-destructive/5 p-5 sm:p-6">
           <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-widest text-destructive">
@@ -179,7 +179,7 @@ export default function VendorApply() {
               <Sparkle size="sm" animated={false} />
               Audition
             </p>
-            <h1 className="font-display text-4xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-5xl">
+            <h1 className="font-display text-3xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-4xl">
               Open a house
             </h1>
             <p className="max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
@@ -357,7 +357,7 @@ function ReadOnlyApplication({
   isApproved: boolean;
 }) {
   return (
-    <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
+    <div className="mx-auto max-w-[1200px] px-4 pb-14 pt-8 sm:px-6">
       <Link
         href="/vendor"
         className="mb-6 inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground"

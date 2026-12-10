@@ -52,7 +52,7 @@ function previewText(content: string | undefined) {
 function InboxSkeleton({ isVendor }: { isVendor: boolean }) {
   return (
     <div className={cn("min-h-screen", !isVendor && "account-page-shell")}>
-      <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-10">
+      <div className="mx-auto w-full max-w-[1200px] px-4 pb-14 pt-6 sm:px-6 md:pt-8">
         <Skeleton className="h-3 w-40" />
         <Skeleton className="mt-4 h-10 w-56" />
         <Skeleton className="mt-3 h-4 w-full max-w-md" />
@@ -292,8 +292,8 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
           router.replace(basePath);
         }}
       />
-      <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-10">
-        <header className="relative mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
+      <div className="mx-auto w-full max-w-[1200px] px-4 pb-14 pt-6 sm:px-6 md:pt-8">
+        <header className="relative mb-6 overflow-hidden rounded-2xl border border-border bg-card px-5 py-5 sm:px-6 sm:py-6">
           <div
             className="pointer-events-none absolute inset-0 notifications-hero-glow"
             aria-hidden="true"
@@ -302,7 +302,7 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
             <p className="animate-fade-up text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
               {isVendor ? "House · Call board" : "Your account · House calls"}
             </p>
-            <h1 className="animate-fade-up-delay-1 font-display text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
+            <h1 className="animate-fade-up-delay-1 font-display text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
               Messages
             </h1>
             <p className="animate-fade-up-delay-2 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">

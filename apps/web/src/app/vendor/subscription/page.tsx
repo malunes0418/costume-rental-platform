@@ -144,8 +144,8 @@ export default function SubscriptionPage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
-      <header className="relative mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
+    <div className="mx-auto max-w-[1200px] px-4 pb-14 pt-8 sm:px-6">
+      <header className="relative mb-6 overflow-hidden rounded-2xl border border-border bg-card px-5 py-5 sm:px-6 sm:py-6">
         <div className="subscription-hero-glow pointer-events-none absolute inset-0" aria-hidden="true" />
         <Sparkle
           size="md"
@@ -163,7 +163,7 @@ export default function SubscriptionPage() {
               <Sparkle size="sm" animated={false} />
               {isApplicant ? "Vendor House · Plans" : "Vendor House · Membership"}
             </p>
-            <h1 className="animate-fade-up-delay-1 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-6xl">
+            <h1 className="animate-fade-up-delay-1 font-display text-3xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-4xl">
               {active ? (
                 <>
                   You&apos;re in the{" "}

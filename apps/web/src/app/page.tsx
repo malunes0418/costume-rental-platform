@@ -255,7 +255,7 @@ function MarketplacePageInner() {
           </div>
         )}
 
-        <div className="flex gap-6 lg:gap-8">
+        <div className="flex gap-5 lg:gap-6">
           <FilterSidebar
             filters={filters}
             facets={facets}
@@ -304,7 +304,7 @@ function MarketplacePageInner() {
             )}
 
             {view === "grid" ? (
-              <div className="marketplace-card-grid grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5">
+              <div className="marketplace-card-grid catalog-grid">
                 {isLoading
                   ? Array.from({ length: PAGE_SIZE }).map((_, i) => <CostumeCardSkeleton key={i} />)
                   : filteredItems.length
@@ -367,7 +367,7 @@ function MarketplacePageInner() {
 
 function EmptyState({ scope }: { scope: "all" | "mine" }) {
   return (
-    <div className="marketplace-empty-stage col-span-full rounded-2xl border border-border p-12 text-center sm:p-16">
+    <div className="marketplace-empty-stage col-span-full rounded-2xl border border-border px-6 py-10 text-center sm:py-12">
       <div className="mb-5 flex justify-center">
         <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-muted/50 text-muted-foreground/40">
           <Search className="size-8" />

@@ -434,7 +434,7 @@ export default function ReservationsPage() {
   if (!user) {
     return (
       <div className="min-h-screen reservations-shell">
-        <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-20 text-center">
+        <div className="mx-auto w-full max-w-[1200px] px-4 pb-14 pt-12 text-center sm:px-6">
           <div className="mx-auto flex max-w-sm flex-col items-center gap-6 animate-fade-up">
             <div className="rounded-full border border-border bg-card p-5 text-muted-foreground/30">
               <CalendarDays className="mx-auto size-10" />
@@ -461,7 +461,7 @@ export default function ReservationsPage() {
   if (user.role === "ADMIN") {
     return (
       <div className="min-h-screen reservations-shell">
-        <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-20 text-center">
+        <div className="mx-auto w-full max-w-[1200px] px-4 pb-14 pt-12 text-center sm:px-6">
           <div className="mx-auto flex max-w-sm flex-col items-center gap-6 animate-fade-up">
             <div className="rounded-full border border-border bg-card p-5 text-muted-foreground/30">
               <CalendarDays className="mx-auto size-10" />
@@ -488,7 +488,7 @@ export default function ReservationsPage() {
 
   return (
     <div className="min-h-screen reservations-shell">
-      <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-10">
+      <div className="mx-auto w-full max-w-[1200px] px-4 pb-14 pt-6 sm:px-6 md:pt-8">
         <ReservationsHero
           compact={cartVendorGroups.length > 0}
           savedCount={totalCartItems}
@@ -744,10 +744,10 @@ export default function ReservationsPage() {
         ) : null}
 
         {(activeReservations.length > 0 || cartVendorGroups.length === 0) ? (
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:gap-8">
           <div
             className={cn(
-              "flex flex-col gap-12",
+              "flex flex-col gap-8",
               cartVendorGroups.length > 0 ? "lg:col-span-12" : "lg:col-span-7 xl:col-span-8"
             )}
           >

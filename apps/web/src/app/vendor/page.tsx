@@ -238,8 +238,8 @@ export default function VendorOverviewPage() {
 
 function ProspectOverview() {
   return (
-    <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
-      <header className="relative mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
+    <div className="mx-auto max-w-[1200px] px-4 pb-14 pt-8 sm:px-6">
+      <header className="relative mb-6 overflow-hidden rounded-2xl border border-border bg-card px-5 py-5 sm:px-6 sm:py-6">
         <div className="vendor-hero-glow pointer-events-none absolute inset-0" aria-hidden="true" />
         <Sparkle
           size="md"
@@ -257,7 +257,7 @@ function ProspectOverview() {
               <Sparkle size="sm" animated={false} />
               Vendor House · Opening
             </p>
-            <h1 className="animate-fade-up-delay-1 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-6xl">
+            <h1 className="animate-fade-up-delay-1 font-display text-3xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-4xl">
               Turn your wardrobe into a curated{" "}
               <span className="italic text-primary">house</span>.
             </h1>
@@ -333,8 +333,8 @@ function PendingOverview({
   onViewSubmission: () => void;
 }) {
   return (
-    <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
-      <header className="relative mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
+    <div className="mx-auto max-w-[1200px] px-4 pb-14 pt-8 sm:px-6">
+      <header className="relative mb-6 overflow-hidden rounded-2xl border border-border bg-card px-5 py-5 sm:px-6 sm:py-6">
         <div className="vendor-hero-glow pointer-events-none absolute inset-0" aria-hidden="true" />
         <Sparkle
           size="md"
@@ -347,7 +347,7 @@ function PendingOverview({
               <Sparkle size="sm" animated={false} />
               Vendor House · In the wings
             </p>
-            <h1 className="animate-fade-up-delay-1 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-6xl">
+            <h1 className="animate-fade-up-delay-1 font-display text-3xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-4xl">
               {storeName} is under{" "}
               <span className="italic text-primary">review</span>.
             </h1>
@@ -417,8 +417,8 @@ function PendingOverview({
 
 function RejectedOverview({ reviewNote }: { reviewNote?: string | null }) {
   return (
-    <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
-      <header className="relative mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
+    <div className="mx-auto max-w-[1200px] px-4 pb-14 pt-8 sm:px-6">
+      <header className="relative mb-6 overflow-hidden rounded-2xl border border-border bg-card px-5 py-5 sm:px-6 sm:py-6">
         <div className="vendor-hero-glow pointer-events-none absolute inset-0" aria-hidden="true" />
 
         <div className="relative max-w-2xl space-y-4">
@@ -426,7 +426,7 @@ function RejectedOverview({ reviewNote }: { reviewNote?: string | null }) {
             <ExclamationTriangleIcon className="size-3.5" />
             Vendor House · Second take
           </p>
-          <h1 className="animate-fade-up-delay-1 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-6xl">
+          <h1 className="animate-fade-up-delay-1 font-display text-3xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-4xl">
             Your application needs another{" "}
             <span className="italic text-primary">pass</span>.
           </h1>
@@ -502,11 +502,11 @@ function ApprovedOverview({
         };
 
   return (
-    <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
+    <div className="mx-auto max-w-[1200px] px-4 pb-14 pt-8 sm:px-6">
       <header className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-xl space-y-3">
           <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">House</p>
-          <h1 className="font-display text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
             Front of house
           </h1>
           <p className="text-sm leading-relaxed text-muted-foreground">

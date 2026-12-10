@@ -517,9 +517,9 @@ export default function CostumeDetailPage() {
 
   return (
     <div className="costume-detail-shell marketplace-shell flex flex-1 flex-col">
-      <div className="marketplace-content pb-28 xl:pb-16">
-        <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1.15fr)_minmax(19rem,23rem)] xl:gap-12">
-          <div className="space-y-10 xl:space-y-12">
+      <div className="marketplace-content pb-24 lg:pb-12">
+        <div className="mx-auto grid w-full max-w-6xl items-start gap-6 lg:grid-cols-[minmax(17rem,26rem)_minmax(18rem,34rem)] lg:justify-center lg:gap-8">
+          <div className="space-y-6">
             <CostumeStageGallery
               images={galleryImages}
               selectedIndex={selectedImageIndex}
@@ -530,8 +530,13 @@ export default function CostumeDetailPage() {
               isOwnCostume={isOwnCostume}
             />
 
-            <CostumePurchasePanel className="xl:hidden" showActions={false} {...purchasePanelProps} />
+            <CostumePurchasePanel className="lg:hidden" showActions={false} {...purchasePanelProps} />
+          </div>
 
+          <CostumePurchasePanel className="hidden lg:block" {...purchasePanelProps} />
+        </div>
+
+        <div className="mt-8 space-y-8 lg:mt-10">
             <CostumeActSection title="What’s in the look" headingId="costume-description">
               {data.costume.description ? (
                 <p className="max-w-prose whitespace-pre-line text-base leading-7 text-muted-foreground">
@@ -586,16 +591,13 @@ export default function CostumeDetailPage() {
                     <span />
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                <div className="catalog-grid">
                   {relatedItems.map((costume) => (
                     <CostumeCard key={costume.id} costume={costume} savedIds={savedIds} compact />
                   ))}
                 </div>
               </CostumeActSection>
             ) : null}
-          </div>
-
-          <CostumePurchasePanel className="hidden xl:block" {...purchasePanelProps} />
         </div>
       </div>
 

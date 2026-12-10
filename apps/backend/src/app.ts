@@ -5,7 +5,7 @@ import helmet from "helmet";
 import { env } from "./config/env";
 import routes from "./routes";
 import { errorMiddleware } from "./middleware/errorMiddleware";
-import { csrfOriginMiddleware } from "./middleware/csrfOriginMiddleware";
+import { csrfOriginMiddleware, isAllowedBrowserOrigin } from "./middleware/csrfOriginMiddleware";
 import { authRateLimiter, webhookRateLimiter } from "./middleware/rateLimitMiddleware";
 import swaggerUi from "swagger-ui-express";
 import { generateOpenApiDocument } from "./config/openapi";
@@ -25,7 +25,13 @@ app.use(
 );
 
 app.use(cors({
-  origin: env.frontendBaseUrl,
+  origin(origin, callback) {
+    if (!origin || isAllowedBrowserOrigin(origin)) {
+      callback(null, true);
+      return;
+    }
+    callback(null, false);
+  },
   credentials: true
 }));
 

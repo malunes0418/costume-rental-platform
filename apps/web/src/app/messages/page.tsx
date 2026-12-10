@@ -10,7 +10,7 @@ import { useAuth } from "@/lib/auth";
 function MessagesPageFallback() {
   return (
     <div className="min-h-screen account-page-shell">
-      <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-10">
+      <div className="mx-auto w-full max-w-[1200px] px-4 pb-14 pt-6 sm:px-6 md:pt-8">
         <Skeleton className="h-3 w-40" />
         <Skeleton className="mt-4 h-10 w-56" />
         <Skeleton className="mt-3 h-4 w-full max-w-md" />

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 function GallerySilhouette() {
   return (
     <div className="space-y-3" aria-hidden="true">
-      <div className="costume-stage costume-stage-frame relative h-[min(52vh,26rem)] w-full sm:h-[min(58vh,32rem)] xl:h-[min(68vh,40rem)]">
+      <div className="costume-stage costume-stage-frame relative aspect-[3/4] w-full">
         <div className="costume-loading-shimmer absolute inset-0 opacity-40" />
         <div className="costume-stage-spotlight absolute inset-0" />
         <Skeleton className="absolute right-3 top-3 size-10 rounded-full bg-secondary/80" />
@@ -148,7 +148,7 @@ function ReviewsSilhouette() {
 function MobileActionBarSilhouette() {
   return (
     <div
-      className="costume-mobile-bar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur-md xl:hidden"
+      className="costume-mobile-bar fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 backdrop-blur-md lg:hidden"
       aria-hidden="true"
     >
       <div className="mx-auto flex max-w-[1400px] items-center gap-3 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
@@ -172,8 +172,8 @@ export function CostumeDetailLoadingStage() {
       aria-busy="true"
       aria-label="Loading costume details"
     >
-      <div className="marketplace-content pb-28 xl:pb-16">
-        <nav aria-hidden="true" className="mb-6 md:mb-8">
+      <div className="marketplace-content pb-24 lg:pb-12">
+        <nav aria-hidden="true" className="mb-4">
           <div className="flex flex-wrap items-center gap-1.5">
             <Skeleton className="h-4 w-24 rounded-md" />
             <Skeleton className="size-3 rounded-sm" />
@@ -183,21 +183,23 @@ export function CostumeDetailLoadingStage() {
           </div>
         </nav>
 
-        <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1.15fr)_minmax(19rem,23rem)] xl:gap-12">
-          <div className="space-y-10 xl:space-y-12">
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(17rem,26rem)_minmax(18rem,34rem)] lg:justify-start lg:gap-8">
+          <div className="space-y-6">
             <GallerySilhouette />
-            <FormSilhouette className="xl:hidden" showActions={false} />
-            <ActSectionSilhouette titleWidth="w-56">
-              <div className="max-w-prose space-y-2">
-                <Skeleton className="h-4 w-full rounded-md" />
-                <Skeleton className="h-4 w-full rounded-md" />
-                <Skeleton className="h-4 w-4/5 rounded-md" />
-              </div>
-            </ActSectionSilhouette>
-            <DetailsSilhouette />
-            <ReviewsSilhouette />
+            <FormSilhouette className="lg:hidden" showActions={false} />
           </div>
-          <FormSilhouette className="hidden xl:block" />
+          <FormSilhouette className="hidden lg:block" />
+        </div>
+        <div className="mt-8 space-y-8">
+          <ActSectionSilhouette titleWidth="w-56">
+            <div className="max-w-prose space-y-2">
+              <Skeleton className="h-4 w-full rounded-md" />
+              <Skeleton className="h-4 w-full rounded-md" />
+              <Skeleton className="h-4 w-4/5 rounded-md" />
+            </div>
+          </ActSectionSilhouette>
+          <DetailsSilhouette />
+          <ReviewsSilhouette />
         </div>
       </div>
 

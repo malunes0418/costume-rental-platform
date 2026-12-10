@@ -20,15 +20,15 @@ export function NotificationsHero({
   onMarkAll,
 }: NotificationsHeroProps) {
   return (
-    <header className="relative mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
+    <header className="relative mb-6 overflow-hidden rounded-2xl border border-border bg-card px-5 py-5 sm:px-6 sm:py-6">
       <div className="pointer-events-none absolute inset-0 notifications-hero-glow" aria-hidden="true" />
 
-      <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+      <div className="relative flex flex-wrap items-end gap-5">
         <div className="max-w-xl space-y-3">
           <p className="animate-fade-up text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
             Your account · Call board
           </p>
-          <h1 className="animate-fade-up-delay-1 font-display text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
+          <h1 className="animate-fade-up-delay-1 font-display text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
             Notifications
           </h1>
           <p className="animate-fade-up-delay-2 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">

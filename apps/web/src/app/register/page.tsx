@@ -80,7 +80,7 @@ export default function RegisterPage() {
       <div className="hero-spotlight-sweep opacity-20" aria-hidden="true" />
 
       <div className="relative z-10 flex flex-1 flex-col lg:flex-row">
-        <main className="order-2 flex flex-1 items-center justify-center px-5 py-10 sm:px-8 lg:order-1 lg:py-14">
+        <main className="order-2 flex flex-1 items-center justify-center px-5 py-8 sm:px-8 lg:order-1 lg:py-8">
           <div className="w-full max-w-[26rem]">
             <div className="mb-8 text-center lg:hidden">
               <p className="costume-act-label flex items-center justify-center gap-2">
@@ -282,7 +282,7 @@ export default function RegisterPage() {
             />
           </div>
 
-          <div className="login-backstage-content">
+          <div className="login-backstage-content lg:pt-8">
             <p className="costume-act-label flex items-center gap-2">
               <Sparkle size="sm" animated={false} />
               Act II — Curtain rises
@@ -298,7 +298,7 @@ export default function RegisterPage() {
               Premium costumes for parties, shoots, cosplay nights, and opening night — yours to rent.
             </p>
 
-            <ul className="mt-10 space-y-5">
+            <ul className="mt-6 space-y-3">
               {TRUST_POINTS.map((point, i) => (
                 <li
                   key={point.label}

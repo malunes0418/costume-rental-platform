@@ -703,7 +703,29 @@ h4 {
 }
 
 .marketplace-content {
-  @apply mx-auto w-full max-w-[1400px] px-4 pb-16 pt-6 md:px-6;
+  @apply mx-auto w-full max-w-[1400px] px-4 pb-10 pt-4 md:px-6 md:pb-12 md:pt-5;
+}
+
+/* Two-up on phones, then a filling grid. auto-fit drops empty tracks
+   so a short wardrobe still spans the row. */
+.catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .catalog-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+}
+
+@media (min-width: 1280px) {
+  .catalog-grid {
+    grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+    gap: 1.125rem;
+  }
 }
 
 .marketplace-filter-panel {
@@ -1632,8 +1654,10 @@ h4 {
 @media (min-width: 1024px) {
   .login-backstage {
     display: flex;
-    width: 44%;
-    padding: 3.5rem 3rem;
+    width: 42%;
+    justify-content: center;
+    gap: 2rem;
+    padding: 2.25rem 2.75rem;
   }
 }
 
@@ -1690,7 +1714,7 @@ h4 {
   position: absolute;
   inset: 0 0 auto 0;
   z-index: 0;
-  height: min(36%, 17rem);
+  height: 5.5rem;
   overflow: hidden;
   pointer-events: none;
 }
@@ -1699,18 +1723,12 @@ h4 {
   position: relative;
   z-index: 1;
   display: flex;
-  flex: 1;
   flex-direction: column;
   justify-content: center;
-  padding-top: 2rem;
-  padding-bottom: 1rem;
-}
-
-@media (min-width: 1024px) {
-  .login-backstage-content {
-    justify-content: flex-start;
-    padding-top: 7.75rem;
-  }
+  width: 100%;
+  max-width: 26rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.25rem;
 }
 
 .login-backstage-footer {
@@ -1751,7 +1769,7 @@ h4 {
     radial-gradient(ellipse 100% 80% at 100% 0%, oklch(0.68 0.16 28 / 0.07), transparent 55%),
     radial-gradient(ellipse 80% 60% at 0% 100%, oklch(0.80 0.12 80 / 0.06), transparent 50%),
     var(--card);
-  padding: 2rem 1.75rem 2.25rem;
+  padding: 1.5rem 1.35rem 1.65rem;
   box-shadow:
     0 4px 32px oklch(0.17 0.02 30 / 0.08),
     0 0 0 1px oklch(1 0 0 / 0.04) inset;

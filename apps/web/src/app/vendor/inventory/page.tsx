@@ -310,7 +310,7 @@ export default function VendorInventoryPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
+      <div className="mx-auto max-w-[1200px] px-4 pb-14 pt-8 sm:px-6">
         <div className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-3">
             <Skeleton className="h-3 w-28 rounded-full" />
@@ -339,7 +339,7 @@ export default function VendorInventoryPage() {
 
   if (!profile?.canManageDrafts) {
     return (
-      <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
+      <div className="mx-auto max-w-[1200px] px-4 pb-14 pt-8 sm:px-6">
         <div className="max-w-xl space-y-4">
           <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
             Collection
@@ -391,13 +391,13 @@ export default function VendorInventoryPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
+    <div className="mx-auto max-w-[1200px] px-4 pb-14 pt-8 sm:px-6">
       <header className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-xl space-y-3">
           <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
             Collection
           </p>
-          <h1 className="font-display text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
             Looks on the floor
           </h1>
           <p className="max-w-md text-sm leading-relaxed text-muted-foreground">

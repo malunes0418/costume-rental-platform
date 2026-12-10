@@ -124,8 +124,8 @@ export function CostumePurchasePanel({
       : priceLabel;
 
   return (
-    <aside className={cn("xl:sticky xl:top-[calc(var(--navbar-height)+1.25rem)] xl:self-start", className)}>
-      <div className="space-y-6 xl:border-l xl:border-border/70 xl:pl-8">
+    <aside className={cn("lg:sticky lg:top-[calc(var(--navbar-height)+0.75rem)] lg:self-start", className)}>
+      <div className="space-y-5 lg:border-l lg:border-border/70 lg:pl-6 xl:pl-8">
         <div className="space-y-2">
           {breadcrumb}
 

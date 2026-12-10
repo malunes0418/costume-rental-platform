@@ -75,38 +75,38 @@ export function MarketplaceHero({ variant, total, filteredCount, query, category
   return (
     <header className="relative overflow-hidden border-b border-border bg-card">
       <div className="pointer-events-none absolute inset-0 marketplace-hero-glow" aria-hidden="true" />
-      <div className="marketplace-content relative py-6 sm:py-8">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl space-y-2">
-            <p className="animate-fade-up text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              {hasFilters ? "Filtered browse" : "THE CATALOG · FRONT OF HOUSE"}
-            </p>
+      <div className="marketplace-content relative py-4 sm:py-5">
+        <div className="max-w-3xl space-y-1.5">
+          <p className="animate-fade-up text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
+            {hasFilters ? "Filtered browse" : "THE CATALOG · FRONT OF HOUSE"}
+          </p>
+          <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
             <h1
               className={cn(
                 "animate-fade-up-delay-1 font-display font-semibold tracking-tight text-foreground",
-                hasFilters ? "text-2xl md:text-3xl lg:text-4xl" : "text-3xl md:text-4xl lg:text-5xl"
+                hasFilters ? "text-2xl md:text-3xl" : "text-3xl md:text-4xl"
               )}
             >
               {browseTitle}
             </h1>
-            <p className="animate-fade-up-delay-2 max-w-lg text-sm leading-relaxed text-muted-foreground md:text-base">
-              {hasFilters
-                ? "Refine with filters or sort — every listing shows real pricing from verified vendors."
-                : "Filter by character, size, and budget — then snap into the look that fits the scene."}
-            </p>
+            {total > 0 && (
+              <div className="animate-fade-up-delay-3 flex flex-wrap gap-3" role="list" aria-label="Browse summary">
+                <StatChip
+                  label={showMatching ? "Matching" : "Available"}
+                  value={showMatching ? matchingCount : total}
+                  tone="coral"
+                />
+                {showMatching ? (
+                  <StatChip label="In catalog" value={total} tone="default" />
+                ) : null}
+              </div>
+            )}
           </div>
-          {total > 0 && (
-            <div className="animate-fade-up-delay-3 flex flex-wrap gap-3" role="list" aria-label="Browse summary">
-              <StatChip
-                label={showMatching ? "Matching" : "Available"}
-                value={showMatching ? matchingCount : total}
-                tone="coral"
-              />
-              {showMatching ? (
-                <StatChip label="In catalog" value={total} tone="default" />
-              ) : null}
-            </div>
-          )}
+          <p className="animate-fade-up-delay-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+            {hasFilters
+              ? "Refine with filters or sort — every listing shows real pricing from verified vendors."
+              : "Filter by character, size, and budget — then snap into the look that fits the scene."}
+          </p>
         </div>
       </div>
       <div className="navbar-stage-line" aria-hidden="true" />

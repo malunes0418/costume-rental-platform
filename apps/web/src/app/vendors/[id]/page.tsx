@@ -107,7 +107,7 @@ function ProfileSkeleton() {
         </div>
       </header>
       <div className="marketplace-content">
-        <div className="marketplace-card-grid grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5">
+        <div className="marketplace-card-grid catalog-grid">
           {Array.from({ length: 6 }).map((_, index) => (
             <div key={index} className="flex flex-col">
               <Skeleton className="aspect-[3/4] w-full rounded-none" />
@@ -178,10 +178,10 @@ export default function VendorPublicProfilePage() {
     <div className="marketplace-shell flex flex-1 flex-col">
       <header className="relative overflow-hidden border-b border-border bg-card">
         <div className="pointer-events-none absolute inset-0 marketplace-hero-glow" aria-hidden="true" />
-        <div className="marketplace-content relative py-8 sm:py-10">
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-end">
+        <div className="marketplace-content relative py-5 sm:py-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
             <span className="relative inline-flex shrink-0">
-              <Avatar className="size-20 border border-primary/20 bg-primary/10 md:size-24">
+              <Avatar className="size-16 border border-primary/20 bg-primary/10 md:size-20">
                 {avatarSrc ? <AvatarImage src={avatarSrc} alt="" className="object-cover" /> : null}
                 <AvatarFallback className="bg-primary/10 text-lg font-bold uppercase tracking-wider text-primary">
                   {initialsFromName(displayName)}
@@ -206,29 +206,32 @@ export default function VendorPublicProfilePage() {
                 <p className="text-sm text-muted-foreground">{formatActivityStatus(profile)}</p>
               ) : null}
             </div>
+            <div className="flex min-w-[6.5rem] flex-col gap-0.5 rounded-xl border border-primary/25 bg-brand-coral-soft px-4 py-2.5 sm:ml-auto">
+              <span className="font-display text-2xl font-semibold tabular-nums text-foreground">
+                {profile.costumes.length}
+              </span>
+              <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                {profile.costumes.length === 1 ? "Look" : "Looks"}
+              </span>
+            </div>
           </div>
         </div>
       </header>
 
       <div className="marketplace-content">
-        <div className="mb-6 flex items-end justify-between gap-4">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Wardrobe</p>
-            <h2 className="mt-1 font-display text-2xl font-semibold text-foreground">Available costumes</h2>
-          </div>
-          <p className="text-sm tabular-nums text-muted-foreground">
-            {profile.costumes.length} {profile.costumes.length === 1 ? "look" : "looks"}
-          </p>
+        <div className="mb-4">
+          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Wardrobe</p>
+          <h2 className="mt-1 font-display text-2xl font-semibold text-foreground">Available costumes</h2>
         </div>
 
         {profile.costumes.length > 0 ? (
-          <div className="marketplace-card-grid grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5">
+          <div className="marketplace-card-grid catalog-grid">
             {profile.costumes.map((costume) => (
               <VendorCostumeTile key={costume.id} costume={costume} />
             ))}
           </div>
         ) : (
-          <div className="panel-card flex flex-col items-center gap-3 px-8 py-16 text-center">
+          <div className="panel-card flex flex-col items-center gap-3 px-6 py-10 text-center">
             <p className="font-display text-xl font-semibold text-foreground">No public listings yet</p>
             <p className="max-w-sm text-sm text-muted-foreground">
               This house hasn&apos;t published costumes to the marketplace.

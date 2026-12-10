@@ -42,36 +42,36 @@ export function CostumeReviewsSection({
   reviewerInitials
 }: CostumeReviewsSectionProps) {
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
       {reviews.length > 0 ? (
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
-          <div className="space-y-4">
+        <div className="space-y-4">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
             {avgRating ? (
-              <div className="flex items-baseline gap-2">
+              <div className="flex items-baseline gap-2 sm:w-36 sm:shrink-0">
                 <p className="font-display text-3xl font-semibold tabular-nums text-foreground">{avgRating.toFixed(1)}</p>
                 <p className="text-sm text-muted-foreground">
-                  from {ratingCount} review{ratingCount === 1 ? "" : "s"}
+                  {ratingCount} review{ratingCount === 1 ? "" : "s"}
                 </p>
               </div>
             ) : null}
-            <div className="space-y-2">
+            <div className="min-w-0 flex-1 space-y-1.5">
               {[5, 4, 3, 2, 1].map((star) => {
                 const count = starDistribution[star - 1];
                 const percent = reviews.length > 0 ? Math.round((count / reviews.length) * 100) : 0;
 
                 return (
-                  <div key={star} className="flex items-center gap-3 text-sm">
-                    <span className="w-4 shrink-0 tabular-nums text-muted-foreground">{star}</span>
+                  <div key={star} className="flex items-center gap-2 text-xs">
+                    <span className="w-3 shrink-0 tabular-nums text-muted-foreground">{star}</span>
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
                       <div className="rating-bar-fill h-full" style={{ width: `${percent}%` }} />
                     </div>
-                    <span className="w-6 shrink-0 text-right tabular-nums text-muted-foreground">{count}</span>
+                    <span className="w-5 shrink-0 text-right tabular-nums text-muted-foreground">{count}</span>
                   </div>
                 );
               })}
             </div>
             {highRatingPercent !== null ? (
-              <p className="text-sm text-muted-foreground">{highRatingPercent}% rated 4 stars or higher.</p>
+              <p className="text-sm text-muted-foreground sm:max-w-[9rem]">{highRatingPercent}% rated 4 stars or higher.</p>
             ) : null}
           </div>
 

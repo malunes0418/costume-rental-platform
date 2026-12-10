@@ -1,5 +1,5 @@
 import { Server } from "socket.io";
-import { env } from "../config/env";
+import { isAllowedBrowserOrigin } from "../middleware/csrfOriginMiddleware";
 import { JwtHelper } from "../helpers/JwtHelper";
 import { User } from "../models/User";
 import type { ConversationService } from "../services/ConversationService";
@@ -28,7 +28,16 @@ export function attachConversationSocket(
   presenceService: PresenceService
 ) {
   const io = new Server(httpServer, {
-    cors: { origin: env.frontendBaseUrl, credentials: true }
+    cors: {
+      origin(origin, callback) {
+        if (!origin || isAllowedBrowserOrigin(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(new Error("Origin not allowed"));
+      },
+      credentials: true
+    }
   });
   const typingTimeouts = new TypingTimeouts();
   const { emitToUser } = createSocketEmitters(io);
