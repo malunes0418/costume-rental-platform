@@ -183,7 +183,7 @@ export function CostumeDetailLoadingStage() {
           </div>
         </nav>
 
-        <div className="grid items-start gap-8 lg:grid-cols-[minmax(16rem,28rem)_minmax(22rem,32rem)] lg:justify-start lg:gap-12">
+        <div className="grid items-start gap-8 lg:grid-cols-[minmax(16rem,28rem)_minmax(0,1fr)] lg:gap-10 xl:gap-14">
           <div className="space-y-6">
             <GallerySilhouette />
             <FormSilhouette className="lg:hidden" showActions={false} />
