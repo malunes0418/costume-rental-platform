@@ -29,7 +29,12 @@ export function CostumeMobileActionBar({
         </div>
         <div className={cn("grid min-w-0 flex-1 gap-1.5", onMessageVendor ? "grid-cols-3" : "grid-cols-2")}>
           {onMessageVendor ? (
-            <Button variant="outline" className="h-10 px-2 text-xs font-semibold" onClick={onMessageVendor}>
+            <Button
+              variant="outline"
+              className="h-10 px-2 text-xs font-semibold"
+              aria-label="Message vendor"
+              onClick={onMessageVendor}
+            >
               Message
             </Button>
           ) : null}
