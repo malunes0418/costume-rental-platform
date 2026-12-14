@@ -988,6 +988,16 @@ export default function VendorReservationsPage() {
                         className="max-h-[24rem] w-full object-contain"
                         loading="lazy"
                       />
+                    ) : selectedPayment?.provider === "MAYA" ? (
+                      <div className="flex min-h-72 flex-col items-center justify-center gap-3 px-6 py-10 text-center">
+                        <p className="text-[10px] font-semibold uppercase tracking-widest text-primary">Paid with Maya</p>
+                        <p className="font-display text-2xl font-semibold text-foreground">
+                          {selectedPayment.maya_receipt_number || "Maya Checkout"}
+                        </p>
+                        <p className="max-w-sm text-sm text-muted-foreground">
+                          Maya confirmed this payment. There is no receipt image to review.
+                        </p>
+                      </div>
                     ) : (
                       <div className="flex min-h-72 flex-col items-center justify-center gap-3 px-6 py-10 text-center text-muted-foreground">
                         <ImageIcon className="size-8 opacity-40" />

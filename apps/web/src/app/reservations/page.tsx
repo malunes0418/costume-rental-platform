@@ -23,6 +23,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "../../lib/api";
+import { createMayaCheckout } from "@/lib/maya";
 import { useAuth } from "../../lib/auth";
 import { useCart } from "../../lib/CartContext";
 import {
@@ -368,6 +369,27 @@ export default function ReservationsPage() {
       toast.error(error instanceof Error ? error.message : "Unable to upload the supplemental payment.");
     } finally {
       setUploadingAdjustmentId(null);
+    }
+  }
+
+  async function handleContinueMaya(payment: Payment) {
+    try {
+      const session =
+        payment.payment_purpose === "RESERVATION_ADJUSTMENT" && payment.reservation_adjustment_id
+          ? await createMayaCheckout({ reservationAdjustmentId: payment.reservation_adjustment_id })
+          : await createMayaCheckout({ reservationIds: (payment.reservation_ids || []).map(Number) });
+      window.location.assign(session.checkoutUrl);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Maya checkout could not be started.");
+    }
+  }
+
+  async function handlePayMayaAdjustment(adjustmentId: number) {
+    try {
+      const session = await createMayaCheckout({ reservationAdjustmentId: adjustmentId });
+      window.location.assign(session.checkoutUrl);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Maya checkout could not be started.");
     }
   }
 
@@ -793,6 +815,8 @@ export default function ReservationsPage() {
                       onConfirmReceived={() => void handleConfirmReceived(reservation)}
                       onInitiateReturn={() => void handleInitiateReturn(reservation)}
                       onUploadAdjustment={(adjustment) => void handleUploadAdjustmentPayment(reservation, adjustment)}
+                      onContinueMaya={(payment) => void handleContinueMaya(payment)}
+                      onPayMayaAdjustment={(adjustmentId) => void handlePayMayaAdjustment(adjustmentId)}
                       onHandoffFileChange={(file) =>
                         setHandoffFiles((current) => ({ ...current, [reservation.id]: file }))
                       }

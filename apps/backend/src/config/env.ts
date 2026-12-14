@@ -54,4 +54,11 @@ export const env = {
   lalamoveMarket: optional("LALAMOVE_MARKET") ?? "PH",
   lalamoveBaseUrl: optional("LALAMOVE_BASE_URL") ?? "https://rest.sandbox.lalamove.com",
   lalamoveWebhookToken: optional("LALAMOVE_WEBHOOK_TOKEN"),
+  mayaPublicKey: optional("MAYA_PUBLIC_KEY") ?? "",
+  mayaSecretKey: optional("MAYA_SECRET_KEY") ?? "",
+  mayaEnvironment: optional("MAYA_ENVIRONMENT") === "production" ? "production" : "sandbox",
+  mayaBaseUrl: optional("MAYA_BASE_URL"),
+  mayaWebhookToken: optional("MAYA_WEBHOOK_TOKEN") ?? "",
+  mayaWebhookEnforceIp: optional("MAYA_WEBHOOK_ENFORCE_IP") === "true",
+  publicApiBaseUrl: (optional("PUBLIC_API_BASE_URL") ?? "").replace(/\/+$/, ""),
 };

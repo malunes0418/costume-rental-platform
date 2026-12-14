@@ -198,4 +198,46 @@ describe("PaymentService", () => {
       "Payment not found or unauthorized"
     );
   });
+
+  it("approveCapturedPayment settles a Maya payment that has no receipt file", async () => {
+    const res = reservationRow();
+    const payment = {
+      id: 9,
+      status: "PENDING",
+      proof_url: null,
+      reservation_ids: [55],
+      user_id: 4,
+      payment_purpose: "INITIAL_RESERVATION",
+      reservation_adjustment_id: null,
+      notes: "",
+      save: vi.fn(async () => undefined),
+      toJSON() {
+        return { id: 9, status: this.status, proof_url: null };
+      }
+    };
+    vi.mocked(Payment.findByPk).mockResolvedValue(payment as never);
+    vi.mocked(Reservation.findAll).mockResolvedValue([res] as never);
+
+    const result = await service.approveCapturedPayment(9, "Maya receipt rcpt_1");
+
+    expect(result.alreadySettled).toBe(false);
+    expect(res.status).toBe("PENDING_VENDOR_REVIEW");
+    expect(payment.status).toBe("APPROVED");
+    expect(payment.notes).toBe("Maya receipt rcpt_1");
+  });
+
+  it("approveCapturedPayment is idempotent when Maya retries a settled payment", async () => {
+    vi.mocked(Payment.findByPk).mockResolvedValue({
+      id: 9,
+      status: "APPROVED",
+      reservation_ids: [55],
+      toJSON() {
+        return { id: 9, status: "APPROVED" };
+      }
+    } as never);
+
+    const result = await service.approveCapturedPayment(9, "again");
+    expect(result.alreadySettled).toBe(true);
+    expect(Reservation.findAll).not.toHaveBeenCalled();
+  });
 });

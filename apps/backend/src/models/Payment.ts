@@ -3,6 +3,7 @@ import { sequelize } from "../config/db";
 import type { PaymentPurpose } from "../domain/fulfillment";
 
 export type PaymentStatus = "PENDING" | "APPROVED" | "REJECTED";
+export type PaymentProvider = "MANUAL" | "MAYA";
 
 export interface PaymentAttributes {
   id: number;
@@ -14,11 +15,17 @@ export interface PaymentAttributes {
   reservation_adjustment_id?: number | null;
   proof_url?: string | null;
   notes?: string | null;
+  provider: PaymentProvider;
+  request_reference?: string | null;
+  maya_checkout_id?: string | null;
+  checkout_url?: string | null;
+  maya_receipt_number?: string | null;
+  provider_status?: string | null;
   created_at?: Date;
   updated_at?: Date;
 }
 
-export interface PaymentCreationAttributes extends Optional<PaymentAttributes, "id" | "status"> {}
+export interface PaymentCreationAttributes extends Optional<PaymentAttributes, "id" | "status" | "provider"> {}
 
 export class Payment extends Model<PaymentAttributes, PaymentCreationAttributes> implements PaymentAttributes {
   public id!: number;
@@ -30,6 +37,12 @@ export class Payment extends Model<PaymentAttributes, PaymentCreationAttributes>
   public reservation_adjustment_id!: number | null;
   public proof_url!: string | null;
   public notes!: string | null;
+  public provider!: PaymentProvider;
+  public request_reference!: string | null;
+  public maya_checkout_id!: string | null;
+  public checkout_url!: string | null;
+  public maya_receipt_number!: string | null;
+  public provider_status!: string | null;
   public created_at!: Date;
   public updated_at!: Date;
 }
@@ -49,6 +62,12 @@ Payment.init(
     reservation_adjustment_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
     proof_url: { type: DataTypes.STRING(500), allowNull: true },
     notes: { type: DataTypes.TEXT, allowNull: true },
+    provider: { type: DataTypes.ENUM("MANUAL", "MAYA"), allowNull: false, defaultValue: "MANUAL" },
+    request_reference: { type: DataTypes.STRING(36), allowNull: true, unique: true },
+    maya_checkout_id: { type: DataTypes.STRING(64), allowNull: true },
+    checkout_url: { type: DataTypes.STRING(2083), allowNull: true },
+    maya_receipt_number: { type: DataTypes.STRING(64), allowNull: true },
+    provider_status: { type: DataTypes.STRING(40), allowNull: true },
     created_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
     updated_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW }
   },

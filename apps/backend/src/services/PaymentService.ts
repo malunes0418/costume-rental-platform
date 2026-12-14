@@ -369,67 +369,178 @@ export class PaymentService {
         }
       }
 
-      for (const res of reservations) {
-        if (payment.payment_purpose === "INITIAL_RESERVATION") {
-          if (res.status !== "PENDING_PAYMENT") {
-            throw new Error(
-              `Reservation #${res.id} is ${res.status} and cannot accept an initial payment approval`
-            );
-          }
-          assertReservationTransition(res.status, "PENDING_VENDOR_REVIEW", "Reservation");
-          res.status = "PENDING_VENDOR_REVIEW";
-        } else if (payment.payment_purpose === "RESERVATION_ADJUSTMENT") {
-          if (res.status !== "AWAITING_SURCHARGE_PAYMENT") {
-            throw new Error(
-              `Reservation #${res.id} is ${res.status} and cannot accept a surcharge payment approval`
-            );
-          }
-          assertReservationTransition(res.status, "CONFIRMED", "Reservation");
-          res.status = "CONFIRMED";
-        } else {
-          throw new Error("Unsupported payment purpose");
-        }
-        res.vendor_status = deriveVendorReservationStatus(res.status, res.vendor_status);
-        await res.save({ transaction });
-      }
-
-      payment.status = "APPROVED";
-      payment.notes = notes || "";
-      await payment.save({ transaction });
-
-      if (payment.payment_purpose === "RESERVATION_ADJUSTMENT" && adjustment) {
-        adjustment.status = "PAID";
-        await adjustment.save({ transaction });
-      }
-
-      for (const res of reservations) {
-        if (payment.payment_purpose === "INITIAL_RESERVATION") {
-          await this.notificationService.create(
-            res.user_id,
-            "PAYMENT_APPROVED",
-            "Payment approved",
-            `The vendor verified your initial payment for reservation #${res.id}. Your booking is now awaiting vendor review.`
-          );
-        } else {
-          await this.notificationService.create(
-            res.user_id,
-            "SURCHARGE_PAYMENT_APPROVED",
-            "Supplemental payment approved",
-            `The vendor verified your supplemental payment for reservation #${res.id}. The reservation is now confirmed.`
-          );
-        }
-      }
-
-      await this.notificationService.create(
-        payment.user_id,
-        "PAYMENT_STATUS",
-        "Payment reviewed",
-        payment.payment_purpose === "RESERVATION_ADJUSTMENT"
-          ? "The vendor verified your supplemental payment."
-          : "The vendor verified your payment."
-      );
+      await this.commitApprovedPayment(payment, reservations, adjustment, notes || "", transaction, "VENDOR");
 
       return { payment: this.presentPayment(payment), reservations };
     });
+  }
+
+  async approveCapturedPayment(paymentId: number, notes: string) {
+    return sequelize.transaction(async (transaction) => {
+      const payment = await Payment.findByPk(paymentId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!payment) {
+        throw new Error("Payment not found");
+      }
+      if (payment.status === "APPROVED") {
+        return { payment: this.presentPayment(payment), alreadySettled: true as const };
+      }
+      if (payment.status !== "PENDING") {
+        throw new Error("Payment is no longer pending");
+      }
+
+      const reservationIds = payment.reservation_ids || [];
+      if (!reservationIds.length) {
+        throw new Error("No reservations found for this payment");
+      }
+
+      const reservations = await Reservation.findAll({
+        where: { id: reservationIds },
+        include: [
+          {
+            model: ReservationItem,
+            as: "items",
+            required: true,
+            include: [{ model: Costume, attributes: ["id", "owner_id"], required: true }]
+          }
+        ],
+        transaction,
+        lock: transaction.LOCK.UPDATE
+      });
+      if (reservations.length !== reservationIds.length) {
+        throw new Error("One or more reservations not found");
+      }
+
+      const adjustment =
+        payment.reservation_adjustment_id != null
+          ? await ReservationAdjustment.findByPk(Number(payment.reservation_adjustment_id), {
+              transaction,
+              lock: transaction.LOCK.UPDATE
+            })
+          : null;
+
+      await this.commitApprovedPayment(payment, reservations, adjustment, notes, transaction, "MAYA");
+      return { payment: this.presentPayment(payment), alreadySettled: false as const };
+    });
+  }
+
+  async rejectOpenPayment(paymentId: number, notes: string, options?: { silent?: boolean }) {
+    return sequelize.transaction(async (transaction) => {
+      const payment = await Payment.findByPk(paymentId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!payment || payment.status !== "PENDING") {
+        return { payment: payment ? this.presentPayment(payment) : null, rejected: false };
+      }
+
+      payment.status = "REJECTED";
+      payment.notes = notes;
+      await payment.save({ transaction });
+      if (options?.silent) {
+        return { payment: this.presentPayment(payment), rejected: true };
+      }
+      await this.notificationService.create(
+        payment.user_id,
+        "PAYMENT_STATUS",
+        "Maya payment not completed",
+        payment.payment_purpose === "RESERVATION_ADJUSTMENT"
+          ? "Your Maya payment for the supplemental charge did not go through. You can try again from the reservation."
+          : "Your Maya payment did not go through. You can try again from your cart."
+      );
+      return { payment: this.presentPayment(payment), rejected: true };
+    });
+  }
+
+  private async commitApprovedPayment(
+    payment: Payment,
+    reservations: Reservation[],
+    adjustment: ReservationAdjustment | null,
+    notes: string,
+    transaction: import("sequelize").Transaction,
+    channel: "VENDOR" | "MAYA"
+  ) {
+    if (payment.payment_purpose === "RESERVATION_ADJUSTMENT") {
+      if (!adjustment) {
+        throw new Error("Reservation adjustment not found");
+      }
+      if (adjustment.status !== "PENDING") {
+        throw new Error("Reservation adjustment has already been settled");
+      }
+    }
+
+    for (const res of reservations) {
+      if (payment.payment_purpose === "INITIAL_RESERVATION") {
+        if (res.status !== "PENDING_PAYMENT") {
+          throw new Error(
+            `Reservation #${res.id} is ${res.status} and cannot accept an initial payment approval`
+          );
+        }
+        assertReservationTransition(res.status, "PENDING_VENDOR_REVIEW", "Reservation");
+        res.status = "PENDING_VENDOR_REVIEW";
+      } else if (payment.payment_purpose === "RESERVATION_ADJUSTMENT") {
+        if (res.status !== "AWAITING_SURCHARGE_PAYMENT") {
+          throw new Error(
+            `Reservation #${res.id} is ${res.status} and cannot accept a surcharge payment approval`
+          );
+        }
+        assertReservationTransition(res.status, "CONFIRMED", "Reservation");
+        res.status = "CONFIRMED";
+      } else {
+        throw new Error("Unsupported payment purpose");
+      }
+      res.vendor_status = deriveVendorReservationStatus(res.status, res.vendor_status);
+      await res.save({ transaction });
+    }
+
+    payment.status = "APPROVED";
+    payment.notes = notes || "";
+    await payment.save({ transaction });
+
+    if (payment.payment_purpose === "RESERVATION_ADJUSTMENT" && adjustment) {
+      adjustment.status = "PAID";
+      await adjustment.save({ transaction });
+    }
+
+    for (const res of reservations) {
+      if (channel === "MAYA" && payment.payment_purpose === "INITIAL_RESERVATION") {
+        await this.notificationService.create(
+          res.user_id,
+          "PAYMENT_APPROVED",
+          "Payment received",
+          `Maya confirmed your payment for reservation #${res.id}. Your booking is now awaiting vendor review.`
+        );
+      } else if (channel === "MAYA") {
+        await this.notificationService.create(
+          res.user_id,
+          "SURCHARGE_PAYMENT_APPROVED",
+          "Supplemental payment received",
+          `Maya confirmed your supplemental payment for reservation #${res.id}. The reservation is now confirmed.`
+        );
+      } else if (payment.payment_purpose === "INITIAL_RESERVATION") {
+        await this.notificationService.create(
+          res.user_id,
+          "PAYMENT_APPROVED",
+          "Payment approved",
+          `The vendor verified your initial payment for reservation #${res.id}. Your booking is now awaiting vendor review.`
+        );
+      } else {
+        await this.notificationService.create(
+          res.user_id,
+          "SURCHARGE_PAYMENT_APPROVED",
+          "Supplemental payment approved",
+          `The vendor verified your supplemental payment for reservation #${res.id}. The reservation is now confirmed.`
+        );
+      }
+    }
+
+    await this.notificationService.create(
+      payment.user_id,
+      "PAYMENT_STATUS",
+      channel === "MAYA" ? "Payment received" : "Payment reviewed",
+      channel === "MAYA"
+        ? payment.payment_purpose === "RESERVATION_ADJUSTMENT"
+          ? "Maya confirmed your supplemental payment."
+          : "Maya confirmed your payment."
+        : payment.payment_purpose === "RESERVATION_ADJUSTMENT"
+          ? "The vendor verified your supplemental payment."
+          : "The vendor verified your payment."
+    );
   }
 }

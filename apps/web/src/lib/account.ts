@@ -69,11 +69,14 @@ export type Payment = {
   reservation_ids: number[];
   user_id: number;
   amount: number;
-  proof_url: string;
+  proof_url?: string | null;
   status: PaymentStatus;
   payment_purpose: "INITIAL_RESERVATION" | "RESERVATION_ADJUSTMENT";
   reservation_adjustment_id?: number | null;
   reservationAdjustment?: ReservationAdjustment | null;
+  provider?: "MANUAL" | "MAYA";
+  maya_receipt_number?: string | null;
+  provider_status?: string | null;
   notes?: string;
   created_at?: string;
 };
