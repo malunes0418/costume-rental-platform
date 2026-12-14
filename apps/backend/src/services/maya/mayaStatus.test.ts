@@ -28,6 +28,10 @@ describe("maya checkout status", () => {
       amount: 1500,
       currency: "PHP"
     });
+    expect(readMayaMoney({ totalAmount: { amount: "20", currency: "PHP" } })).toEqual({
+      amount: 20,
+      currency: "PHP"
+    });
     expect(moneyEquals(1500, 1500.004)).toBe(true);
     expect(moneyEquals(1500, 1501)).toBe(false);
   });
