@@ -62,8 +62,11 @@ describe("MayaClient", () => {
 
     await client.ensureWebhooks(callbackUrl);
 
+    const gets = fetchImpl.mock.calls.filter((call) => (call[1] as RequestInit).method === "GET");
+    expect(gets[0]?.[0]).toBe("https://pg-sandbox.paymaya.com/checkout/v1/webhooks");
     const posts = fetchImpl.mock.calls.filter((call) => (call[1] as RequestInit).method === "POST");
     expect(posts).toHaveLength(3);
+    expect(posts[0]?.[0]).toBe("https://pg-sandbox.paymaya.com/checkout/v1/webhooks");
     const names = posts.map((call) => JSON.parse(String((call[1] as RequestInit).body)).name);
     expect(names).toEqual(["PAYMENT_FAILED", "PAYMENT_EXPIRED", "PAYMENT_CANCELLED"]);
   });

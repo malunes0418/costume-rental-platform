@@ -76,7 +76,7 @@ export class MayaClient {
     for (const name of MAYA_WEBHOOK_EVENTS) {
       const already = existing.some((hook) => hook.name === name && hook.callbackUrl === callbackUrl);
       if (already) continue;
-      await this.request("/payments/v1/webhooks", this.config.secretKey, {
+      await this.request("/checkout/v1/webhooks", this.config.secretKey, {
         method: "POST",
         body: JSON.stringify({ name, callbackUrl })
       });
@@ -84,7 +84,9 @@ export class MayaClient {
   }
 
   private async listWebhooks(): Promise<MayaWebhookRegistration[]> {
-    const payload = await this.request("/payments/v1/webhooks", this.config.secretKey, { method: "GET" });
+    // Checkout keys can manage webhooks on /checkout/v1/webhooks.
+    // /payments/v1/webhooks rejects those keys with "Invalid key scope".
+    const payload = await this.request("/checkout/v1/webhooks", this.config.secretKey, { method: "GET" });
     if (Array.isArray(payload)) return payload as MayaWebhookRegistration[];
     if (payload && Array.isArray((payload as { data?: unknown }).data)) {
       return (payload as { data: MayaWebhookRegistration[] }).data;
