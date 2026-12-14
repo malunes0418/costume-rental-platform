@@ -51,6 +51,8 @@ interface ActiveReservationCardProps {
   onConfirmReceived: () => void;
   onInitiateReturn: () => void;
   onUploadAdjustment: (adjustment: ReservationAdjustment) => void;
+  onContinueMaya: (payment: Payment) => void;
+  onPayMayaAdjustment: (adjustmentId: number) => void;
   onHandoffFileChange: (file: File | null) => void;
   onAdjustmentFileChange: (file: File | null) => void;
 }
@@ -65,6 +67,8 @@ export function ActiveReservationCard({
   onConfirmReceived,
   onInitiateReturn,
   onUploadAdjustment,
+  onContinueMaya,
+  onPayMayaAdjustment,
   onHandoffFileChange,
   onAdjustmentFileChange
 }: ActiveReservationCardProps) {
@@ -107,6 +111,12 @@ export function ActiveReservationCard({
       : 0;
   const status = resolveReservationStatus(reservation, reservationPayments);
   const reserveAgainHref = buildReserveAgainHref(reservation);
+  const openMayaPayment = reservationPayments.find(
+    (payment) =>
+      payment.payment_purpose === "INITIAL_RESERVATION" &&
+      payment.status === "PENDING" &&
+      payment.provider === "MAYA"
+  );
   const canContinuePayment =
     reservation.status === "PENDING_PAYMENT" && !hasActivePaymentForReservation(reservationPayments);
   const fulfillmentLine = reservationFulfillmentSummary(reservation);
@@ -236,7 +246,11 @@ export function ActiveReservationCard({
           ) : null}
 
           <div className="flex flex-wrap items-center gap-2">
-            {canContinuePayment ? (
+            {openMayaPayment ? (
+              <Button type="button" size="sm" className={actionLabelClass} onClick={() => onContinueMaya(openMayaPayment)}>
+                Continue Maya checkout
+              </Button>
+            ) : canContinuePayment ? (
               <Button type="button" size="sm" className={actionLabelClass} onClick={onOpenCart}>
                 <Upload data-icon="inline-start" />
                 Continue payment
@@ -500,26 +514,49 @@ export function ActiveReservationCard({
                 ) : null}
               </div>
 
-              {hasActivePaymentForAdjustment(pendingAdjustment.id, reservationPayments) ? (
+              {reservationPayments.some(
+                (payment) =>
+                  payment.reservation_adjustment_id === pendingAdjustment.id &&
+                  payment.status === "PENDING" &&
+                  payment.provider === "MAYA"
+              ) ? (
+                <Button
+                  type="button"
+                  className={actionLabelClass}
+                  onClick={() => onPayMayaAdjustment(pendingAdjustment.id)}
+                >
+                  Continue Maya checkout
+                </Button>
+              ) : hasActivePaymentForAdjustment(pendingAdjustment.id, reservationPayments) ? (
                 <p className="text-xs text-muted-foreground">
                   A supplemental receipt has already been submitted for review.
                 </p>
               ) : (
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <input
-                    type="file"
-                    accept="image/*,application/pdf"
-                    onChange={(event) => onAdjustmentFileChange(event.target.files?.[0] || null)}
-                    className={fileInputClass}
-                  />
+                <div className="flex flex-col gap-3">
                   <Button
                     type="button"
-                    className={cn("shrink-0", actionLabelClass)}
-                    onClick={() => onUploadAdjustment(pendingAdjustment)}
-                    disabled={uploadingAdjustmentId === pendingAdjustment.id}
+                    className={cn("w-fit", actionLabelClass)}
+                    onClick={() => onPayMayaAdjustment(pendingAdjustment.id)}
                   >
-                    {uploadingAdjustmentId === pendingAdjustment.id ? "Uploading..." : "Upload supplemental proof"}
+                    Pay with Maya
                   </Button>
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <input
+                      type="file"
+                      accept="image/*,application/pdf"
+                      onChange={(event) => onAdjustmentFileChange(event.target.files?.[0] || null)}
+                      className={fileInputClass}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={cn("shrink-0", actionLabelClass)}
+                      onClick={() => onUploadAdjustment(pendingAdjustment)}
+                      disabled={uploadingAdjustmentId === pendingAdjustment.id}
+                    >
+                      {uploadingAdjustmentId === pendingAdjustment.id ? "Uploading..." : "Upload supplemental proof"}
+                    </Button>
+                  </div>
                 </div>
               )}
             </div>
@@ -555,6 +592,10 @@ export function ActiveReservationCard({
                         >
                           View proof <ExternalLink className="size-3" />
                         </a>
+                      ) : payment.provider === "MAYA" ? (
+                        <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+                          {payment.maya_receipt_number ? `Maya ${payment.maya_receipt_number}` : "Maya"}
+                        </span>
                       ) : null}
                     </div>
                     {payment.reservationAdjustment?.note ? (

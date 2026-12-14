@@ -1,0 +1,94 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+
+import { BrandLogo } from "@/components/brand/BrandLogo";
+import { buttonVariants } from "@/components/ui/button";
+import { syncMayaCheckout } from "@/lib/maya";
+import { cn } from "@/lib/utils";
+
+type View = "confirming" | "paid" | "failed" | "pending" | "cancelled";
+
+const actionLabelClass = "text-[10px] font-semibold uppercase tracking-widest";
+
+export default function MayaReturnPage() {
+  const searchParams = useSearchParams();
+  const result = searchParams.get("result");
+  const reference = searchParams.get("ref");
+  const [view, setView] = useState<View>(result === "cancel" ? "cancelled" : "confirming");
+
+  useEffect(() => {
+    if (!reference) {
+      setView(result === "cancel" ? "cancelled" : result === "failure" ? "failed" : "pending");
+      return;
+    }
+
+    let cancelled = false;
+    syncMayaCheckout(reference)
+      .then((response) => {
+        if (cancelled) return;
+        if (response.status === "PAID") setView("paid");
+        else if (response.status === "FAILED") setView(result === "cancel" ? "cancelled" : "failed");
+        else setView("pending");
+      })
+      .catch(() => {
+        if (!cancelled) setView(result === "cancel" ? "cancelled" : result === "failure" ? "failed" : "pending");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [reference, result]);
+
+  const copy = viewCopy(view);
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background px-6 py-16 text-foreground">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-card px-8 py-10 text-center shadow-sm">
+        <BrandLogo size="md" />
+        <p className={cn(actionLabelClass, "mt-8 text-primary")}>Maya checkout</p>
+        <h1 className="mt-3 font-display text-3xl font-semibold text-foreground">{copy.title}</h1>
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{copy.body}</p>
+        <Link
+          href="/reservations"
+          className={cn(buttonVariants({ size: "lg" }), actionLabelClass, "mt-8 inline-flex h-11 px-6")}
+        >
+          View reservations
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+function viewCopy(view: View) {
+  if (view === "paid") {
+    return {
+      title: "Payment confirmed",
+      body: "Maya received your payment. The vendor will review the booking next."
+    };
+  }
+  if (view === "failed") {
+    return {
+      title: "Payment didn't go through",
+      body: "Maya didn't complete the charge. You can try again from your reservations, or upload a receipt instead."
+    };
+  }
+  if (view === "cancelled") {
+    return {
+      title: "Checkout cancelled",
+      body: "No charge was made. You can return to your cart and pay when you're ready."
+    };
+  }
+  if (view === "pending") {
+    return {
+      title: "We're confirming your payment",
+      body: "If you finished paying, the booking will update as soon as Maya confirms it. You can leave this page."
+    };
+  }
+  return {
+    title: "Confirming with Maya",
+    body: "This usually takes a moment. Keep this page open."
+  };
+}

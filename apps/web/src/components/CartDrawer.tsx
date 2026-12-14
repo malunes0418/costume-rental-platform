@@ -14,6 +14,7 @@ import {
   type ReservationWithItems,
 } from "../lib/account";
 import { apiFetch } from "../lib/api";
+import { createMayaCheckout } from "@/lib/maya";
 import {
   isCheckoutSelectable,
   sumReservationTotals,
@@ -50,6 +51,7 @@ function hasActivePayment(reservationId: number, payments: Payment[]) {
   return payments.some(
     (payment) =>
       payment.status !== "REJECTED" &&
+      !(payment.status === "PENDING" && payment.provider === "MAYA") &&
       Array.isArray(payment.reservation_ids) &&
       payment.reservation_ids.some((id) => Number(id) === reservationId)
   );
@@ -117,7 +119,8 @@ export function CartDrawer() {
   const [items, setItems] = useState<ReservationWithItems[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [step, setStep] = useState<"CART" | "UPLOAD" | "SUCCESS">("CART");
-  const [isProcessing, setIsProcessing] = useState(false);
+  const [processingAction, setProcessingAction] = useState<null | "maya" | "proof">(null);
+  const isProcessing = processingAction !== null;
   const [removingId, setRemovingId] = useState<number | null>(null);
   const [selectedVendorId, setSelectedVendorId] = useState<number | null>(null);
   const [selectedReservationIds, setSelectedReservationIds] = useState<Set<number>>(new Set());
@@ -379,6 +382,26 @@ export function CartDrawer() {
     }
   }
 
+  async function handlePayWithMaya() {
+    if (!selectedGroup) {
+      toast.error("Choose a vendor checkout group first.");
+      setStep("CART");
+      return;
+    }
+
+    setProcessingAction("maya");
+    try {
+      const cartItems = selectedGroup.items.filter((item) => item.status === "CART");
+      await Promise.all(cartItems.map((item) => checkoutReservation(item.id)));
+      const session = await createMayaCheckout({ reservationIds: selectedGroup.reservationIds });
+      window.location.assign(session.checkoutUrl);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Maya checkout could not be started.");
+      await loadDrawerData();
+      setProcessingAction(null);
+    }
+  }
+
   async function handleUploadAndPay() {
     if (!selectedGroup) {
       toast.error("Choose a vendor checkout group first.");
@@ -391,7 +414,7 @@ export function CartDrawer() {
       return;
     }
 
-    setIsProcessing(true);
+    setProcessingAction("proof");
     try {
       const cartItems = selectedGroup.items.filter((item) => item.status === "CART");
       await Promise.all(cartItems.map((item) => checkoutReservation(item.id)));
@@ -417,7 +440,7 @@ export function CartDrawer() {
       toast.error(error instanceof Error ? error.message : "Something went wrong.");
       await loadDrawerData();
     } finally {
-      setIsProcessing(false);
+      setProcessingAction(null);
     }
   }
 
@@ -605,8 +628,9 @@ export function CartDrawer() {
                     {formatPeso(selectedGroup.subtotal)}
                   </p>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                    Pay using the details below, then upload one receipt for {selectedGroup.items.length} selected
-                    costume{selectedGroup.items.length === 1 ? "" : "s"}.
+                    {`Pay with Maya, or send one receipt for ${selectedGroup.items.length} selected costume${
+                      selectedGroup.items.length === 1 ? "" : "s"
+                    } using the vendor's details below.`}
                   </p>
                 </div>
               </div>
@@ -710,22 +734,34 @@ export function CartDrawer() {
         </div>
 
         {step === "UPLOAD" && selectedGroup && (
-          <div className="border-t border-border bg-muted/20 p-6">
+          <div className="space-y-3 border-t border-border bg-muted/20 p-6">
+            <button
+              type="button"
+              data-testid="pay-with-maya"
+              onClick={() => void handlePayWithMaya()}
+              disabled={isProcessing}
+              className={cn(
+                "flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground transition-all hover:bg-primary/90 hover-snap disabled:opacity-50",
+                actionLabelClass
+              )}
+            >
+              {processingAction === "maya" ? (
+                <div className="size-4 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
+              ) : (
+                "Pay with Maya"
+              )}
+            </button>
             <button
               type="button"
               data-testid="payment-proof-submit"
               onClick={() => void handleUploadAndPay()}
               disabled={isProcessing || !file}
               className={cn(
-                "flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground transition-all hover:bg-primary/90 hover-snap disabled:opacity-50",
+                "flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border bg-background text-foreground transition-all hover:bg-muted disabled:opacity-50",
                 actionLabelClass
               )}
             >
-              {isProcessing ? (
-                <div className="size-4 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
-              ) : (
-                "Confirm & pay this vendor"
-              )}
+              {processingAction === "proof" ? "Submitting receipt…" : "Confirm & pay this vendor"}
             </button>
           </div>
         )}

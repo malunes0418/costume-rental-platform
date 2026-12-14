@@ -122,6 +122,9 @@ export type ReservationPayment = {
   reservationAdjustment?: ReservationAdjustment | null;
   proof_url?: string | null;
   notes?: string | null;
+  provider?: "MANUAL" | "MAYA";
+  maya_receipt_number?: string | null;
+  provider_status?: string | null;
   created_at?: string;
 };
 
