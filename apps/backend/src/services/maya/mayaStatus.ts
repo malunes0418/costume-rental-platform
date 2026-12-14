@@ -1,7 +1,7 @@
 export type MayaSettlement = "PAID" | "FAILED" | "EXPIRED" | "CANCELLED" | "PENDING";
 
 export interface MayaMoneyRecord {
-  totalAmount?: { value?: unknown; currency?: string };
+  totalAmount?: { value?: unknown; amount?: unknown; currency?: string };
   amount?: unknown;
   currency?: string;
   paymentStatus?: string | null;
@@ -29,9 +29,21 @@ export function lineAmounts(totals: number[]): number[] {
   return rounded;
 }
 
+function finiteAmount(raw: unknown): number {
+  if (typeof raw !== "number" && typeof raw !== "string") return Number.NaN;
+  const amount = Number(raw);
+  return Number.isFinite(amount) ? amount : Number.NaN;
+}
+
 export function readMayaMoney(record: MayaMoneyRecord): { amount: number; currency: string } {
-  const raw = record.totalAmount?.value ?? record.amount;
-  const amount = typeof raw === "number" || typeof raw === "string" ? Number(raw) : Number.NaN;
+  // Maya's checkout retrieve returns totalAmount.amount. Older samples use totalAmount.value.
+  const fromValue = finiteAmount(record.totalAmount?.value);
+  const fromTotalAmount = finiteAmount(record.totalAmount?.amount);
+  const amount = Number.isFinite(fromValue)
+    ? fromValue
+    : Number.isFinite(fromTotalAmount)
+      ? fromTotalAmount
+      : finiteAmount(record.amount);
   const currency = (record.totalAmount?.currency || record.currency || "PHP").toUpperCase();
   return { amount, currency };
 }

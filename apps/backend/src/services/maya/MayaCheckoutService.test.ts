@@ -135,6 +135,28 @@ describe("MayaCheckoutService", () => {
     expect(gateway.createCheckout).not.toHaveBeenCalled();
   });
 
+  it("approves when Maya reports the paid total on totalAmount.amount", async () => {
+    const payment = paymentRow();
+    vi.mocked(Payment.findOne).mockResolvedValue(payment as never);
+    vi.mocked(Payment.findByPk).mockResolvedValue(payment as never);
+    gateway.retrieveCheckout.mockResolvedValue({
+      id: "chk_1",
+      status: "COMPLETED",
+      paymentStatus: "PAYMENT_SUCCESS",
+      requestReferenceNumber: "crabc",
+      receiptNumber: "rcpt_amount",
+      totalAmount: { amount: "1500", currency: "PHP", details: { subtotal: "1500" } }
+    });
+    paymentService.approveCapturedPayment.mockResolvedValue({ alreadySettled: false, payment });
+    vi.mocked(Reservation.findAll).mockResolvedValue([reservation()] as never);
+
+    const result = await service.syncByReference(4, "crabc");
+
+    expect(result.status).toBe("PAID");
+    expect(payment.provider_status).not.toBe("AMOUNT_MISMATCH");
+    expect(paymentService.approveCapturedPayment).toHaveBeenCalledWith(9, "Maya receipt rcpt_amount");
+  });
+
   it("approves the booking only after Maya reports the same amount as paid", async () => {
     const payment = paymentRow();
     vi.mocked(Payment.findOne).mockResolvedValue(payment as never);
