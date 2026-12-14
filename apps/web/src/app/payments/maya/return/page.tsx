@@ -24,7 +24,7 @@ function MayaReturnFallback() {
 function MayaReturnContent() {
   const searchParams = useSearchParams();
   const result = searchParams.get("result");
-  const reference = searchParams.get("ref");
+  const reference = searchParams.get("ref") || searchParams.get("id");
   const [view, setView] = useState<View>(result === "cancel" ? "cancelled" : "confirming");
 
   useEffect(() => {
@@ -34,19 +34,43 @@ function MayaReturnContent() {
     }
 
     let cancelled = false;
-    syncMayaCheckout(reference)
-      .then((response) => {
-        if (cancelled) return;
-        if (response.status === "PAID") setView("paid");
-        else if (response.status === "FAILED") setView(result === "cancel" ? "cancelled" : "failed");
-        else setView("pending");
-      })
-      .catch(() => {
-        if (!cancelled) setView(result === "cancel" ? "cancelled" : result === "failure" ? "failed" : "pending");
-      });
+    let attempts = 0;
+    let timer = 0;
+
+    const retry = () => {
+      attempts += 1;
+      if (attempts < 5) {
+        timer = window.setTimeout(confirm, 2000);
+        return true;
+      }
+      return false;
+    };
+
+    const confirm = () => {
+      syncMayaCheckout(reference)
+        .then((response) => {
+          if (cancelled) return;
+          if (response.status === "PAID") {
+            setView("paid");
+            return;
+          }
+          if (response.status === "FAILED") {
+            setView(result === "cancel" ? "cancelled" : "failed");
+            return;
+          }
+          if (!retry()) setView("pending");
+        })
+        .catch(() => {
+          if (cancelled) return;
+          if (!retry()) setView(result === "cancel" ? "cancelled" : result === "failure" ? "failed" : "pending");
+        });
+    };
+
+    confirm();
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, [reference, result]);
 

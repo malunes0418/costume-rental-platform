@@ -177,6 +177,53 @@ describe("MayaCheckoutService", () => {
     expect(payment.provider_status).toBe("AMOUNT_MISMATCH");
   });
 
+  it("approves when the webhook says paid and checkout retrieve is only COMPLETED", async () => {
+    const payment = paymentRow();
+    vi.mocked(Payment.findOne).mockResolvedValue(payment as never);
+    vi.mocked(Payment.findByPk).mockResolvedValue(payment as never);
+    gateway.retrieveCheckout.mockResolvedValue({
+      id: "chk_1",
+      status: "COMPLETED",
+      requestReferenceNumber: "crabc",
+      totalAmount: { value: "1500.00", currency: "PHP" }
+    });
+    paymentService.approveCapturedPayment.mockResolvedValue({ alreadySettled: false, payment });
+    vi.mocked(Reservation.findAll).mockResolvedValue([reservation()] as never);
+
+    await service.handleWebhook({
+      id: "chk_1",
+      status: "COMPLETED",
+      paymentStatus: "PAYMENT_SUCCESS",
+      requestReferenceNumber: "crabc",
+      receiptNumber: "rcpt_maya",
+      totalAmount: { value: "1500.00", currency: "PHP" }
+    });
+
+    expect(paymentService.approveCapturedPayment).toHaveBeenCalledWith(9, "Maya receipt rcpt_maya");
+  });
+
+  it("does not treat a webhook as paid while Maya still shows an unpaid checkout", async () => {
+    const payment = paymentRow();
+    vi.mocked(Payment.findOne).mockResolvedValue(payment as never);
+    gateway.retrieveCheckout.mockResolvedValue({
+      id: "chk_1",
+      status: "PENDING_PAYMENT",
+      paymentStatus: "PENDING_TOKEN",
+      requestReferenceNumber: "crabc",
+      totalAmount: { value: "1500.00", currency: "PHP" }
+    });
+
+    await service.handleWebhook({
+      id: "chk_1",
+      paymentStatus: "PAYMENT_SUCCESS",
+      requestReferenceNumber: "crabc",
+      totalAmount: { value: "1500.00", currency: "PHP" }
+    });
+
+    expect(paymentService.approveCapturedPayment).not.toHaveBeenCalled();
+    expect(payment.provider_status).not.toBe("PAYMENT_SUCCESS");
+  });
+
   it("rejects an expired checkout without approving it", async () => {
     const payment = paymentRow();
     vi.mocked(Payment.findOne).mockResolvedValue(payment as never);
