@@ -12,6 +12,7 @@ export interface MayaCheckoutRecord {
   status?: string;
   requestReferenceNumber?: string;
   receiptNumber?: string;
+  paymentDetails?: { paymentAt?: string | null } | null;
   totalAmount?: { value?: number | string; currency?: string };
   amount?: number | string;
   currency?: string;

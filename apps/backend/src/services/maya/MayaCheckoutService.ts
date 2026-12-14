@@ -20,6 +20,7 @@ import {
   moneyEquals,
   readMayaMoney,
   sameIdSet,
+  mayaReceiptNumber,
   settlementFromRecord,
   splitBuyerName
 } from "./mayaStatus";
@@ -83,7 +84,7 @@ export class MayaCheckoutService {
         ? await Payment.findOne({ where: { maya_checkout_id: checkoutId, provider: "MAYA" } })
         : null;
     if (!payment) return;
-    await this.syncPayment(payment);
+    await this.syncPayment(payment, record);
   }
 
   private assertConfigured() {
@@ -248,18 +249,19 @@ export class MayaCheckoutService {
     }
   }
 
-  private async syncPayment(payment: Payment): Promise<"PAID" | "FAILED" | "PENDING"> {
+  private async syncPayment(payment: Payment, hint?: MayaCheckoutRecord): Promise<"PAID" | "FAILED" | "PENDING"> {
     if (payment.status === "APPROVED") return "PAID";
     if (payment.status === "REJECTED") return "FAILED";
     if (!payment.maya_checkout_id) return "PENDING";
 
-    const record = await this.gateway.retrieveCheckout(payment.maya_checkout_id);
-    if (!this.referenceMatches(record, payment)) {
+    const retrieved = await this.gateway.retrieveCheckout(payment.maya_checkout_id);
+    if (!this.referenceMatches(retrieved, payment)) {
       payment.provider_status = "REFERENCE_MISMATCH";
       await payment.save();
       return "PENDING";
     }
 
+    const record = this.paidRecord(retrieved, hint, payment);
     const settlement = settlementFromRecord(record);
     if (settlement === "PAID") {
       const charged = readMayaMoney(record);
@@ -273,12 +275,13 @@ export class MayaCheckoutService {
         return "PENDING";
       }
 
-      if (record.receiptNumber) payment.maya_receipt_number = String(record.receiptNumber);
+      const receipt = mayaReceiptNumber(record);
+      if (receipt) payment.maya_receipt_number = receipt;
       payment.provider_status = "PAYMENT_SUCCESS";
       await payment.save();
       const result = await this.paymentService.approveCapturedPayment(
         payment.id,
-        record.receiptNumber ? `Maya receipt ${record.receiptNumber}` : "Paid with Maya"
+        receipt ? `Maya receipt ${receipt}` : "Paid with Maya"
       );
       if (!result.alreadySettled) {
         await this.notifyVendors(payment);
@@ -430,6 +433,27 @@ export class MayaCheckoutService {
   private isFresh(payment: Payment) {
     const created = new Date(payment.created_at).getTime();
     return Boolean(payment.checkout_url) && Number.isFinite(created) && Date.now() - created < CHECKOUT_TTL_MS;
+  }
+
+  /**
+   * Checkout GET can stay COMPLETED without paymentStatus after Maya has
+   * already sent PAYMENT_SUCCESS. Use that webhook only when it names this
+   * checkout and the retrieve is not an explicit failure or an unpaid session.
+   */
+  private paidRecord(retrieved: MayaCheckoutRecord, hint: MayaCheckoutRecord | undefined, payment: Payment): MayaCheckoutRecord {
+    if (settlementFromRecord(retrieved) !== "PENDING" || !hint) return retrieved;
+    if (settlementFromRecord(hint) !== "PAID" || !this.referenceMatches(hint, payment)) return retrieved;
+    const retrievedStatus = String(retrieved.status || "").toUpperCase();
+    if (retrievedStatus !== "COMPLETED") return retrieved;
+    return {
+      ...retrieved,
+      paymentStatus: hint.paymentStatus || retrieved.paymentStatus,
+      receiptNumber: retrieved.receiptNumber || hint.receiptNumber,
+      paymentDetails: retrieved.paymentDetails || hint.paymentDetails,
+      totalAmount: retrieved.totalAmount?.value != null ? retrieved.totalAmount : hint.totalAmount,
+      amount: retrieved.amount != null ? retrieved.amount : hint.amount,
+      currency: retrieved.currency || hint.currency
+    };
   }
 
   private referenceMatches(record: MayaCheckoutRecord, payment: Payment) {

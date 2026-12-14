@@ -39,6 +39,7 @@ import {
   PAYMENT_PURPOSE_LABELS,
   getPaymentStatusMeta,
   getReservationStatusMeta,
+  type PaymentStatus,
   type ReservationStatus
 } from "@/lib/reservationStatus";
 import { cn } from "@/lib/utils";
@@ -132,6 +133,9 @@ function canVendorReviewReservation(reservation: Reservation) {
 function getReceiptStatusMeta(reservation: Reservation) {
   const paymentWithProof = getFeaturedPayment(reservation);
   if (paymentWithProof) {
+    if (paymentWithProof.provider === "MAYA") {
+      return mayaPaymentStatus(paymentWithProof.status, reservation.status);
+    }
     if (paymentWithProof.status === "APPROVED" && reservation.status === "PENDING_VENDOR_REVIEW") {
       return {
         label: "Ready for Vendor Review",
@@ -156,6 +160,28 @@ function getReceiptStatusMeta(reservation: Reservation) {
     label: "No Payment Record",
     className: "border-border text-muted-foreground"
   };
+}
+
+function mayaPaymentStatus(status: string, reservationStatus?: string) {
+  if (status === "APPROVED" && reservationStatus === "PENDING_VENDOR_REVIEW") {
+    return {
+      label: "Ready for Vendor Review",
+      className: "border-amber-400/40 text-amber-700 dark:text-amber-400"
+    };
+  }
+  if (status === "APPROVED") {
+    return {
+      label: "Paid with Maya",
+      className: "border-emerald-400/40 text-emerald-700 dark:text-emerald-400"
+    };
+  }
+  if (status === "PENDING") {
+    return {
+      label: "Waiting for Maya",
+      className: "border-amber-400/40 text-amber-700 dark:text-amber-400"
+    };
+  }
+  return getPaymentStatusMeta(status as PaymentStatus);
 }
 
 function getAdjustmentStatusMeta(adjustment: ReservationAdjustment) {
@@ -902,7 +928,10 @@ export default function VendorReservationsPage() {
 
                   <div className="mt-4 space-y-3">
                     {selectedReservation.payments?.map((payment) => {
-                      const paymentStatus = getPaymentStatusMeta(payment.status);
+                      const paymentStatus =
+                        payment.provider === "MAYA"
+                          ? mayaPaymentStatus(payment.status, selectedReservation.status)
+                          : getPaymentStatusMeta(payment.status);
 
                       return (
                         <div key={payment.id} className="rounded-xl border border-border bg-muted/20 px-4 py-4">
@@ -990,12 +1019,16 @@ export default function VendorReservationsPage() {
                       />
                     ) : selectedPayment?.provider === "MAYA" ? (
                       <div className="flex min-h-72 flex-col items-center justify-center gap-3 px-6 py-10 text-center">
-                        <p className="text-[10px] font-semibold uppercase tracking-widest text-primary">Paid with Maya</p>
+                        <p className="text-[10px] font-semibold uppercase tracking-widest text-primary">
+                          {selectedPayment.status === "APPROVED" ? "Paid with Maya" : "Maya checkout"}
+                        </p>
                         <p className="font-display text-2xl font-semibold text-foreground">
                           {selectedPayment.maya_receipt_number || "Maya Checkout"}
                         </p>
                         <p className="max-w-sm text-sm text-muted-foreground">
-                          Maya confirmed this payment. There is no receipt image to review.
+                          {selectedPayment.status === "APPROVED"
+                            ? "Maya collected this payment. Accept or decline the booking. There is no receipt to check."
+                            : "Maya has not confirmed this payment yet. You do not review a receipt for it."}
                         </p>
                       </div>
                     ) : (

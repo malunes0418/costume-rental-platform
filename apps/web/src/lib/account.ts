@@ -75,6 +75,7 @@ export type Payment = {
   reservation_adjustment_id?: number | null;
   reservationAdjustment?: ReservationAdjustment | null;
   provider?: "MANUAL" | "MAYA";
+  request_reference?: string | null;
   maya_receipt_number?: string | null;
   provider_status?: string | null;
   notes?: string;

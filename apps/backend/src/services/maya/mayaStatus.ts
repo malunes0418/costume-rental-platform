@@ -7,6 +7,8 @@ export interface MayaMoneyRecord {
   paymentStatus?: string | null;
   status?: string | null;
   requestReferenceNumber?: string | null;
+  receiptNumber?: string | null;
+  paymentDetails?: { paymentAt?: string | null } | null;
 }
 
 export function money(value: number): number {
@@ -79,7 +81,22 @@ export function settlementFromRecord(record: MayaMoneyRecord): MayaSettlement {
     if (settlement !== "UNKNOWN") return settlement;
   }
 
+  // A paid checkout includes a receipt even when paymentStatus is omitted.
+  // A bare COMPLETED status, with no receipt, is not proof of payment.
+  if (String(record.status || "").toUpperCase() === "COMPLETED" && mayaPaymentCaptured(record)) {
+    return "PAID";
+  }
+
   return "PENDING";
+}
+
+export function mayaPaymentCaptured(record: MayaMoneyRecord): boolean {
+  if (record.receiptNumber) return true;
+  return Boolean(record.paymentDetails?.paymentAt);
+}
+
+export function mayaReceiptNumber(record: MayaMoneyRecord): string {
+  return record.receiptNumber ? String(record.receiptNumber) : "";
 }
 
 export function splitBuyerName(name: string | null | undefined): { firstName: string; lastName: string } {

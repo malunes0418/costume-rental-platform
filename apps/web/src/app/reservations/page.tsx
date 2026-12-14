@@ -23,7 +23,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "../../lib/api";
-import { createMayaCheckout } from "@/lib/maya";
+import { createMayaCheckout, syncMayaCheckout } from "@/lib/maya";
 import { useAuth } from "../../lib/auth";
 import { useCart } from "../../lib/CartContext";
 import {
@@ -320,7 +320,23 @@ export default function ReservationsPage() {
     setIsLoading(true);
 
     Promise.all([myReservations(), myPayments(), listSavedLocations()])
-      .then(([nextReservations, nextPayments, nextLocations]) => {
+      .then(async ([loadedReservations, loadedPayments, nextLocations]) => {
+        if (cancelled) return;
+        let nextReservations = loadedReservations;
+        let nextPayments = loadedPayments;
+        const pendingMaya = nextPayments.filter(
+          (payment) => payment.provider === "MAYA" && payment.status === "PENDING" && payment.request_reference
+        );
+        if (pendingMaya.length > 0) {
+          await Promise.all(
+            pendingMaya.map((payment) => syncMayaCheckout(payment.request_reference as string).catch(() => null))
+          );
+          if (!cancelled) {
+            const [freshReservations, freshPayments] = await Promise.all([myReservations(), myPayments()]);
+            nextReservations = freshReservations;
+            nextPayments = freshPayments;
+          }
+        }
         if (cancelled) return;
         setReservations(nextReservations);
         setPayments(nextPayments);

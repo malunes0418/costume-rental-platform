@@ -12,6 +12,12 @@ describe("maya checkout status", () => {
   it("treats PAYMENT_SUCCESS as paid and ignores a COMPLETED checkout with no payment status", () => {
     expect(settlementFromRecord({ paymentStatus: "PAYMENT_SUCCESS", status: "COMPLETED" })).toBe("PAID");
     expect(settlementFromRecord({ status: "COMPLETED" })).toBe("PENDING");
+    expect(
+      settlementFromRecord({ status: "COMPLETED", receiptNumber: "rcpt_1", totalAmount: { value: "229.00", currency: "PHP" } })
+    ).toBe("PAID");
+    expect(settlementFromRecord({ status: "COMPLETED", paymentDetails: { paymentAt: "2026-12-14T07:54:00.000Z" } })).toBe(
+      "PAID"
+    );
     expect(settlementFromRecord({ paymentStatus: "PAYMENT_FAILED" })).toBe("FAILED");
     expect(settlementFromRecord({ paymentStatus: "PAYMENT_EXPIRED" })).toBe("EXPIRED");
     expect(settlementFromRecord({ status: "PAYMENT_CANCELLED" })).toBe("CANCELLED");
