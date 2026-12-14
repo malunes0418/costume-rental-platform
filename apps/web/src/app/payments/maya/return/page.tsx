@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { BrandLogo } from "@/components/brand/BrandLogo";
@@ -13,7 +13,15 @@ type View = "confirming" | "paid" | "failed" | "pending" | "cancelled";
 
 const actionLabelClass = "text-[10px] font-semibold uppercase tracking-widest";
 
-export default function MayaReturnPage() {
+function MayaReturnFallback() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-background px-6 text-foreground">
+      <p className={cn(actionLabelClass, "text-muted-foreground")}>Confirming with Maya</p>
+    </div>
+  );
+}
+
+function MayaReturnContent() {
   const searchParams = useSearchParams();
   const result = searchParams.get("result");
   const reference = searchParams.get("ref");
@@ -59,6 +67,14 @@ export default function MayaReturnPage() {
         </Link>
       </div>
     </div>
+  );
+}
+
+export default function MayaReturnPage() {
+  return (
+    <Suspense fallback={<MayaReturnFallback />}>
+      <MayaReturnContent />
+    </Suspense>
   );
 }
 
