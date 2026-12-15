@@ -6,9 +6,8 @@
 - [x] Stabilize the booking and fulfillment flow, including delivery handling, payment state transitions, surcharge handling, and evidence-based handoff lifecycle transitions (see `FULFILLMENT_DESIGN.md` and migration `20260612000000-handoff-lifecycle-overhaul.js`).
 - [x] Add Lalamove fulfillment integration and Places address autocomplete for delivery/pickup locations.
 - [x] Add cart-based reservation flow with vendor payment methods and fulfillment preferences.
-- [x] Add Maya Checkout for renter payments. Cart checkout and a pending surcharge can open a Maya session. A successful charge settles from Maya's `totalAmount.amount` with no vendor receipt review (`MayaCheckoutService`, migration `20261214000000-maya-checkout-payments.js`). Checkout and webhook registration stay off until `MAYA_PUBLIC_KEY`, `MAYA_SECRET_KEY`, and `MAYA_WEBHOOK_TOKEN` are set.
-- [ ] Choose a second authorized method for GCash and bank transfer. Both are still receipt uploads beside Maya.
-- [ ] Wire paid vendor subscription checkout. The vendor page still shows Subscribe now at ₱29/month and posts plan name `Pro Vendor`. `SubscriptionService` only allows `BASIC`, `PRO`, and `ENTERPRISE`, then refuses self-activation because billing is not wired.
+- [x] Add Maya Checkout for renter payments. The hosted page covers cards, GCash, Maya wallet, and QR Ph bank payments, so those methods do not need a second gateway. Cart checkout and a pending surcharge can open a Maya session. A successful charge settles from Maya's `totalAmount.amount` with no vendor receipt review (`MayaCheckoutService`, migration `20261214000000-maya-checkout-payments.js`). Checkout and webhook registration stay off until `MAYA_PUBLIC_KEY`, `MAYA_SECRET_KEY`, and `MAYA_WEBHOOK_TOKEN` are set.
+- [ ] Wire paid vendor membership with Maya Vault, not another Maya Checkout. Checkout is a one-time hosted session and does not store a reusable payment method. Vault keeps a card (`customerId` + `cardToken`) and our scheduler calls Create Customer Payment each cycle. GCash and QR Ph cannot be vaulted, so a membership paid that way cannot renew off-session. Checkout API keys are also the wrong scope for `/payments/v1`. The vendor page still shows Subscribe now at ₱29/month and posts plan name `Pro Vendor`. `SubscriptionService` only allows `BASIC`, `PRO`, and `ENTERPRISE`, then refuses self-activation.
 - [x] Add backend unit coverage for lifecycle rules, fulfillment domain helpers, payment guard helpers, and Maya checkout settlement (Vitest in `apps/backend`).
 - [x] Add E2E/browser coverage for receipt checkout and the main renter, vendor, and admin journeys. Playwright runs in CI from `apps/web` (`test:e2e`).
 - [ ] Cover Maya checkout and the physical handoff lifecycle in Playwright. The current suite is receipt checkout, booking approval and rejection, inventory, admin, messenger, wishlist, auth, and browse.
@@ -33,7 +32,7 @@
 
 ### Payment-Dependent Feature
 
-A vendor-requested surcharge can already be paid with Maya or a receipt while the booking is `AWAITING_SURCHARGE_PAYMENT`. Charging that amount without a second customer action still needs a stored payment method. Maya Checkout is a redirect session, not a card on file, so automatic collection on a damaged return is still blocked.
+A vendor-requested surcharge can already be paid through Maya Checkout, including GCash and QR Ph, or with a receipt while the booking is `AWAITING_SURCHARGE_PAYMENT`. Charging that amount without a second customer action needs a vaulted card from Maya Vault. A renter who paid the booking with GCash or a bank QR has no card on file, so that surcharge still needs a new Checkout.
 
 ## Low Priority
 
