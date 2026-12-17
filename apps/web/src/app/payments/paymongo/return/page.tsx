@@ -20,7 +20,6 @@ function PayMongoReturnFallback() {
   return (
     <PayMongoReturnStage
       view="confirming"
-      eyebrow="PayMongo checkout"
       title={copy.title}
       body={copy.body}
       href="/reservations"
@@ -91,7 +90,6 @@ function PayMongoReturnContent() {
   return (
     <PayMongoReturnStage
       view={shown}
-      eyebrow="PayMongo checkout"
       title={copy.title}
       body={copy.body}
       href="/reservations"
@@ -114,29 +112,29 @@ function viewCopy(view: View) {
   if (view === "paid") {
     return {
       title: "Payment confirmed",
-      body: "PayMongo received your payment. The vendor will review the booking next."
+      body: "The vendor reviews the booking next."
     };
   }
   if (view === "failed") {
     return {
       title: "Payment didn't go through",
-      body: "PayMongo didn't complete the charge. You can try again from your reservations, or upload a receipt instead."
+      body: "Try again from your reservations, or upload a receipt."
     };
   }
   if (view === "cancelled") {
     return {
       title: "Checkout cancelled",
-      body: "No charge was made. You can return to your cart and pay when you're ready."
+      body: "No charge was made."
     };
   }
   if (view === "pending") {
     return {
-      title: "We're confirming your payment",
-      body: "If you finished paying, the booking will update as soon as PayMongo confirms it. You can leave this page."
+      title: "Still confirming",
+      body: "You can leave. The booking updates when PayMongo answers."
     };
   }
   return {
     title: "Confirming with PayMongo",
-    body: "PayMongo has the charge. Keep this page open while the house listens for the answer."
+    body: "Keep this page open."
   };
 }

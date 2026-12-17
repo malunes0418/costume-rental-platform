@@ -1875,10 +1875,6 @@ html {
   animation: paymongoRail 2.2s var(--ease-out-expo) infinite;
 }
 
-.paymongo-wait-live {
-  animation: stagePulse 1.8s var(--ease-out-expo) infinite;
-}
-
 @keyframes paymongoRail {
   0% {
     transform: scaleX(0.08);
@@ -1897,8 +1893,7 @@ html {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .paymongo-wait-rail,
-  .paymongo-wait-live {
+  .paymongo-wait-rail {
     animation: none;
     opacity: 1;
     transform: none;

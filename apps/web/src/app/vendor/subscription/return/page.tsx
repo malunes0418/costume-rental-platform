@@ -20,7 +20,6 @@ function SubscriptionReturnFallback() {
   return (
     <PayMongoReturnStage
       view="confirming"
-      eyebrow="Pro Vendor"
       title={copy.title}
       body={copy.body}
       href="/vendor/subscription"
@@ -91,7 +90,6 @@ function SubscriptionReturnContent() {
   return (
     <PayMongoReturnStage
       view={shown}
-      eyebrow="Pro Vendor"
       title={copy.title}
       body={copy.body}
       href="/vendor/subscription"
@@ -114,29 +112,29 @@ function viewCopy(view: View) {
   if (view === "paid") {
     return {
       title: "Membership confirmed",
-      body: "PayMongo received ₱29. Pro Vendor stays active for 30 days. Pay again before it ends to add another month."
+      body: "Pro Vendor is active for 30 days. Pay again before it ends to add another month."
     };
   }
   if (view === "failed") {
     return {
       title: "Payment didn't go through",
-      body: "PayMongo didn't complete the membership charge. You can try again from the subscription page."
+      body: "Try again from the membership page."
     };
   }
   if (view === "cancelled") {
     return {
       title: "Checkout cancelled",
-      body: "No charge was made. Membership starts after PayMongo confirms the ₱29 payment."
+      body: "No charge was made. Membership starts after the ₱29 payment."
     };
   }
   if (view === "pending") {
     return {
-      title: "We're confirming your payment",
-      body: "If you finished paying, membership will update as soon as PayMongo confirms it. You can leave this page."
+      title: "Still confirming",
+      body: "You can leave. Membership updates when PayMongo answers."
     };
   }
   return {
     title: "Confirming with PayMongo",
-    body: "PayMongo has the ₱29 charge. Keep this page open while the house listens for the answer."
+    body: "Keep this page open."
   };
 }
