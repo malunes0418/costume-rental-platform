@@ -1,23 +1,32 @@
 "use client";
 
-import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
-import { BrandLogo } from "@/components/brand/BrandLogo";
-import { buttonVariants } from "@/components/ui/button";
+import { PayMongoReturnStage, type PayMongoReturnView } from "@/components/payments/PayMongoReturnStage";
 import { syncPayMongoCheckout } from "@/lib/paymongo";
-import { cn } from "@/lib/utils";
 
-type View = "confirming" | "paid" | "failed" | "pending" | "cancelled";
+type View = PayMongoReturnView;
 
-const actionLabelClass = "text-[10px] font-semibold uppercase tracking-widest";
+const PREVIEW_VIEWS: View[] = ["confirming", "paid", "failed", "pending", "cancelled"];
+
+function readPreview(value: string | null): View | null {
+  if (process.env.NODE_ENV !== "development") return null;
+  return PREVIEW_VIEWS.find((view) => view === value) ?? null;
+}
 
 function PayMongoReturnFallback() {
+  const copy = viewCopy("confirming");
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-6 text-foreground">
-      <p className={cn(actionLabelClass, "text-muted-foreground")}>Confirming with PayMongo</p>
-    </div>
+    <PayMongoReturnStage
+      view="confirming"
+      eyebrow="PayMongo checkout"
+      title={copy.title}
+      body={copy.body}
+      href="/reservations"
+      actionLabel="View reservations"
+      settlesLabel="Booking updates"
+    />
   );
 }
 
@@ -25,9 +34,11 @@ function PayMongoReturnContent() {
   const searchParams = useSearchParams();
   const result = searchParams.get("result");
   const reference = searchParams.get("ref") || searchParams.get("id");
-  const [view, setView] = useState<View>(result === "cancel" ? "cancelled" : "confirming");
+  const preview = readPreview(searchParams.get("preview"));
+  const [view, setView] = useState<View>(preview ?? (result === "cancel" ? "cancelled" : "confirming"));
 
   useEffect(() => {
+    if (preview) return;
     if (!reference) {
       setView(result === "cancel" ? "cancelled" : result === "failure" ? "failed" : "pending");
       return;
@@ -72,25 +83,22 @@ function PayMongoReturnContent() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [reference, result]);
+  }, [preview, reference, result]);
 
-  const copy = viewCopy(view);
+  const shown = preview ?? view;
+  const copy = viewCopy(shown);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-6 py-16 text-foreground">
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card px-8 py-10 text-center shadow-sm">
-        <BrandLogo size="md" />
-        <p className={cn(actionLabelClass, "mt-8 text-primary")}>PayMongo checkout</p>
-        <h1 className="mt-3 font-display text-3xl font-semibold text-foreground">{copy.title}</h1>
-        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{copy.body}</p>
-        <Link
-          href="/reservations"
-          className={cn(buttonVariants({ size: "lg" }), actionLabelClass, "mt-8 inline-flex h-11 px-6")}
-        >
-          View reservations
-        </Link>
-      </div>
-    </div>
+    <PayMongoReturnStage
+      view={shown}
+      eyebrow="PayMongo checkout"
+      title={copy.title}
+      body={copy.body}
+      href="/reservations"
+      actionLabel="View reservations"
+      settlesLabel="Booking updates"
+      reference={reference}
+    />
   );
 }
 
@@ -129,6 +137,6 @@ function viewCopy(view: View) {
   }
   return {
     title: "Confirming with PayMongo",
-    body: "This usually takes a moment. Keep this page open."
+    body: "PayMongo has the charge. Keep this page open while the house listens for the answer."
   };
 }
