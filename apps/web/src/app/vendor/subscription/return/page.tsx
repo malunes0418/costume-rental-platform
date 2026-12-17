@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { PayMongoReturnStage, type PayMongoReturnView } from "@/components/payments/PayMongoReturnStage";
+import { settlePayMongoReturn } from "@/lib/paymongoReturnView";
 import { syncSubscriptionCheckout } from "@/lib/vendor";
 
 type View = PayMongoReturnView;
@@ -39,7 +40,7 @@ function SubscriptionReturnContent() {
   useEffect(() => {
     if (preview) return;
     if (!reference) {
-      setView(result === "cancel" ? "cancelled" : "pending");
+      setView(settlePayMongoReturn({ result, status: "error", canRetry: false }).view);
       return;
     }
 
@@ -47,32 +48,27 @@ function SubscriptionReturnContent() {
     let attempts = 0;
     let timer = 0;
 
-    const retry = () => {
-      attempts += 1;
-      if (attempts < 5) {
-        timer = window.setTimeout(confirm, 2000);
-        return true;
-      }
-      return false;
-    };
-
     const confirm = () => {
       syncSubscriptionCheckout(reference)
         .then((response) => {
           if (cancelled) return;
-          if (response.status === "PAID") {
-            setView("paid");
+          const next = settlePayMongoReturn({ result, status: response.status, canRetry: attempts + 1 < 5 });
+          if (next.retry) {
+            attempts += 1;
+            timer = window.setTimeout(confirm, 2000);
             return;
           }
-          if (response.status === "FAILED") {
-            setView(result === "cancel" ? "cancelled" : "failed");
-            return;
-          }
-          if (!retry()) setView("pending");
+          setView(next.view);
         })
         .catch(() => {
           if (cancelled) return;
-          if (!retry()) setView(result === "cancel" ? "cancelled" : "pending");
+          const next = settlePayMongoReturn({ result, status: "error", canRetry: attempts + 1 < 5 });
+          if (next.retry) {
+            attempts += 1;
+            timer = window.setTimeout(confirm, 2000);
+            return;
+          }
+          setView(next.view);
         });
     };
 
