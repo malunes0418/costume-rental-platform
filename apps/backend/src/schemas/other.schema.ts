@@ -605,18 +605,36 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/subscriptions/subscribe',
+  path: '/subscriptions/checkout',
   tags: ['Subscriptions'],
-  summary: 'Subscribe to a plan',
+  summary: 'Start PayMongo checkout for Pro Vendor',
   security: [{ bearerAuth: [] }],
   request: {
     body: {
       content: {
         'application/json': {
-          schema: z.object({ planId: z.number() }),
+          schema: z.object({ planName: z.literal('PRO') }),
         },
       },
     },
   },
-  responses: { 200: { description: 'Subscribed successfully' } },
+  responses: { 200: { description: 'Checkout session created' } },
+});
+
+registry.registerPath({
+  method: 'post',
+  path: '/subscriptions/sync',
+  tags: ['Subscriptions'],
+  summary: 'Confirm a PayMongo subscription checkout',
+  security: [{ bearerAuth: [] }],
+  request: {
+    body: {
+      content: {
+        'application/json': {
+          schema: z.object({ reference: z.string() }),
+        },
+      },
+    },
+  },
+  responses: { 200: { description: 'Subscription checkout status' } },
 });

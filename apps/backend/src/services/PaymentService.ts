@@ -418,7 +418,7 @@ export class PaymentService {
             })
           : null;
 
-      await this.commitApprovedPayment(payment, reservations, adjustment, notes, transaction, "MAYA");
+      await this.commitApprovedPayment(payment, reservations, adjustment, notes, transaction, "PAYMONGO");
       return { payment: this.presentPayment(payment), alreadySettled: false as const };
     });
   }
@@ -439,10 +439,10 @@ export class PaymentService {
       await this.notificationService.create(
         payment.user_id,
         "PAYMENT_STATUS",
-        "Maya payment not completed",
+        "PayMongo payment not completed",
         payment.payment_purpose === "RESERVATION_ADJUSTMENT"
-          ? "Your Maya payment for the supplemental charge did not go through. You can try again from the reservation."
-          : "Your Maya payment did not go through. You can try again from your cart."
+          ? "Your PayMongo payment for the supplemental charge did not go through. You can try again from the reservation."
+          : "Your PayMongo payment did not go through. You can try again from your cart."
       );
       return { payment: this.presentPayment(payment), rejected: true };
     });
@@ -454,7 +454,7 @@ export class PaymentService {
     adjustment: ReservationAdjustment | null,
     notes: string,
     transaction: import("sequelize").Transaction,
-    channel: "VENDOR" | "MAYA"
+    channel: "VENDOR" | "PAYMONGO"
   ) {
     if (payment.payment_purpose === "RESERVATION_ADJUSTMENT") {
       if (!adjustment) {
@@ -499,19 +499,19 @@ export class PaymentService {
     }
 
     for (const res of reservations) {
-      if (channel === "MAYA" && payment.payment_purpose === "INITIAL_RESERVATION") {
+      if (channel === "PAYMONGO" && payment.payment_purpose === "INITIAL_RESERVATION") {
         await this.notificationService.create(
           res.user_id,
           "PAYMENT_APPROVED",
           "Payment received",
-          `Maya confirmed your payment for reservation #${res.id}. Your booking is now awaiting vendor review.`
+          `PayMongo confirmed your payment for reservation #${res.id}. Your booking is now awaiting vendor review.`
         );
-      } else if (channel === "MAYA") {
+      } else if (channel === "PAYMONGO") {
         await this.notificationService.create(
           res.user_id,
           "SURCHARGE_PAYMENT_APPROVED",
           "Supplemental payment received",
-          `Maya confirmed your supplemental payment for reservation #${res.id}. The reservation is now confirmed.`
+          `PayMongo confirmed your supplemental payment for reservation #${res.id}. The reservation is now confirmed.`
         );
       } else if (payment.payment_purpose === "INITIAL_RESERVATION") {
         await this.notificationService.create(
@@ -533,11 +533,11 @@ export class PaymentService {
     await this.notificationService.create(
       payment.user_id,
       "PAYMENT_STATUS",
-      channel === "MAYA" ? "Payment received" : "Payment reviewed",
-      channel === "MAYA"
+      channel === "PAYMONGO" ? "Payment received" : "Payment reviewed",
+      channel === "PAYMONGO"
         ? payment.payment_purpose === "RESERVATION_ADJUSTMENT"
-          ? "Maya confirmed your supplemental payment."
-          : "Maya confirmed your payment."
+          ? "PayMongo confirmed your supplemental payment."
+          : "PayMongo confirmed your payment."
         : payment.payment_purpose === "RESERVATION_ADJUSTMENT"
           ? "The vendor verified your supplemental payment."
           : "The vendor verified your payment."

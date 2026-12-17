@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { Op } from "sequelize";
-import type { CreateMayaCheckoutRequest } from "../../dto/payment.dto";
+import type { CreatePayMongoCheckoutRequest } from "../../dto/payment.dto";
 import { Costume } from "../../models/Costume";
 import { Payment } from "../../models/Payment";
 import type { PaymentAttributes } from "../../models/Payment";
@@ -11,30 +11,31 @@ import { User } from "../../models/User";
 import { NotificationService } from "../NotificationService";
 import { PaymentService } from "../PaymentService";
 import { HttpError } from "./httpError";
-import { MayaClient, type MayaCheckoutRecord } from "./MayaClient";
-import type { MayaEnvironmentConfig } from "./mayaConfig";
+import { PayMongoClient, type PayMongoCheckoutCreateInput } from "./PayMongoClient";
+import type { PayMongoEnvironmentConfig } from "./payMongoConfig";
 import {
   idsOverlap,
   lineAmounts,
+  lineItemCentavos,
   money,
-  moneyEquals,
-  readMayaMoney,
+  paidPayment,
+  pesosToCentavos,
+  readWebhookCheckout,
   sameIdSet,
-  mayaReceiptNumber,
   settlementFromRecord,
-  splitBuyerName
-} from "./mayaStatus";
+  type PayMongoCheckoutRecord
+} from "./payMongoStatus";
 
 const CHECKOUT_TTL_MS = 50 * 60 * 1000;
 
-export interface MayaCheckoutResult {
+export interface PayMongoCheckoutResult {
   checkoutUrl: string;
   reference: string;
   paymentId: number;
   resumed: boolean;
 }
 
-export interface MayaSyncResult {
+export interface PayMongoSyncResult {
   status: "PAID" | "FAILED" | "PENDING";
   payment: PaymentAttributes;
 }
@@ -43,15 +44,15 @@ type LoadedReservation = Reservation & {
   items?: Array<ReservationItem & { Costume?: Costume }>;
 };
 
-export class MayaCheckoutService {
+export class PayMongoCheckoutService {
   constructor(
-    private gateway: Pick<MayaClient, "createCheckout" | "retrieveCheckout">,
+    private gateway: Pick<PayMongoClient, "createCheckout" | "retrieveCheckout">,
     private paymentService: Pick<PaymentService, "approveCapturedPayment" | "rejectOpenPayment">,
     private notificationService: NotificationService,
-    private config: MayaEnvironmentConfig
+    private config: PayMongoEnvironmentConfig
   ) {}
 
-  async createCheckout(userId: number, body: CreateMayaCheckoutRequest): Promise<MayaCheckoutResult> {
+  async createCheckout(userId: number, body: CreatePayMongoCheckoutRequest): Promise<PayMongoCheckoutResult> {
     this.assertConfigured();
     const adjustmentId = this.parseAdjustmentId(body.reservationAdjustmentId);
     if (adjustmentId) {
@@ -60,46 +61,45 @@ export class MayaCheckoutService {
     return this.createInitialCheckout(userId, this.parseReservationIds(body.reservationIds));
   }
 
-  async syncByReference(userId: number, reference: string): Promise<MayaSyncResult> {
+  async syncByReference(userId: number, reference: string): Promise<PayMongoSyncResult> {
     this.assertConfigured();
     const payment = await Payment.findOne({
-      where: { request_reference: reference, user_id: userId, provider: "MAYA" }
+      where: { request_reference: reference, user_id: userId, provider: "PAYMONGO" }
     });
     if (!payment) {
-      throw new HttpError("Maya payment not found", 404);
+      throw new HttpError("PayMongo payment not found", 404);
     }
     const status = await this.syncPayment(payment);
     const fresh = await Payment.findByPk(payment.id);
     return { status, payment: this.present(fresh || payment) };
   }
 
-  async handleWebhook(payload: unknown): Promise<void> {
+  async handleWebhook(payload: unknown): Promise<boolean> {
     this.assertConfigured();
-    const record = (payload || {}) as MayaCheckoutRecord;
-    const reference = typeof record.requestReferenceNumber === "string" ? record.requestReferenceNumber : "";
-    const checkoutId = String(record.id || record.checkoutId || "");
-    const payment = reference
-      ? await Payment.findOne({ where: { request_reference: reference, provider: "MAYA" } })
-      : checkoutId
-        ? await Payment.findOne({ where: { maya_checkout_id: checkoutId, provider: "MAYA" } })
+    const located = readWebhookCheckout(payload);
+    const payment = located.referenceNumber
+      ? await Payment.findOne({ where: { request_reference: located.referenceNumber, provider: "PAYMONGO" } })
+      : located.sessionId
+        ? await Payment.findOne({ where: { paymongo_checkout_session_id: located.sessionId, provider: "PAYMONGO" } })
         : null;
-    if (!payment) return;
-    await this.syncPayment(payment, record);
+    if (!payment) return false;
+    await this.syncPayment(payment);
+    return true;
   }
 
   private assertConfigured() {
     if (!this.config.enabled) {
-      throw new HttpError("Maya checkout is not configured", 503);
+      throw new HttpError("PayMongo checkout is not configured", 503);
     }
   }
 
-  private async createInitialCheckout(userId: number, reservationIds: number[]): Promise<MayaCheckoutResult> {
+  private async createInitialCheckout(userId: number, reservationIds: number[]): Promise<PayMongoCheckoutResult> {
     const reservations = await this.loadReservations(userId, reservationIds);
     const existing = await this.findOpenPayments(userId);
     const reusable = this.reusableCheckout(existing, reservationIds);
     if (reusable) return reusable;
 
-    await this.rejectStaleMayaCheckouts(existing, reservationIds);
+    await this.rejectStaleCheckouts(existing, reservationIds);
     this.assertNoBlockingPayment(existing, reservationIds);
 
     const amounts = lineAmounts(reservations.map((reservation) => Number(reservation.total_price)));
@@ -111,7 +111,7 @@ export class MayaCheckoutService {
       amount,
       status: "PENDING",
       payment_purpose: "INITIAL_RESERVATION",
-      provider: "MAYA",
+      provider: "PAYMONGO",
       request_reference: reference,
       provider_status: "CHECKOUT_PENDING"
     });
@@ -119,7 +119,7 @@ export class MayaCheckoutService {
     return this.openCheckout(payment, reservations, amounts, reference);
   }
 
-  private async createAdjustmentCheckout(userId: number, adjustmentId: number): Promise<MayaCheckoutResult> {
+  private async createAdjustmentCheckout(userId: number, adjustmentId: number): Promise<PayMongoCheckoutResult> {
     const adjustment = await ReservationAdjustment.findByPk(adjustmentId);
     if (!adjustment) throw new HttpError("Reservation adjustment not found", 404);
 
@@ -149,7 +149,7 @@ export class MayaCheckoutService {
       }
     });
     const reusable = existing.find(
-      (payment) => payment.provider === "MAYA" && payment.status === "PENDING" && this.isFresh(payment)
+      (payment) => payment.provider === "PAYMONGO" && payment.status === "PENDING" && this.isFresh(payment)
     );
     if (reusable?.checkout_url && reusable.request_reference) {
       return {
@@ -160,8 +160,8 @@ export class MayaCheckoutService {
       };
     }
     for (const payment of existing) {
-      if (payment.provider === "MAYA" && payment.status === "PENDING") {
-        await this.paymentService.rejectOpenPayment(payment.id, "Maya checkout session was replaced", { silent: true });
+      if (payment.provider === "PAYMONGO" && payment.status === "PENDING") {
+        await this.paymentService.rejectOpenPayment(payment.id, "PayMongo checkout session was replaced", { silent: true });
       } else if (payment.status === "PENDING" || payment.status === "APPROVED") {
         throw new HttpError("A surcharge payment has already been submitted for this adjustment", 400);
       }
@@ -176,7 +176,7 @@ export class MayaCheckoutService {
       status: "PENDING",
       payment_purpose: "RESERVATION_ADJUSTMENT",
       reservation_adjustment_id: adjustment.id,
-      provider: "MAYA",
+      provider: "PAYMONGO",
       request_reference: reference,
       provider_status: "CHECKOUT_PENDING"
     });
@@ -190,50 +190,21 @@ export class MayaCheckoutService {
     amounts: number[],
     reference: string,
     itemNameOverride?: string
-  ): Promise<MayaCheckoutResult> {
+  ): Promise<PayMongoCheckoutResult> {
     const buyer = await User.findByPk(payment.user_id);
-    const name = splitBuyerName(buyer?.name);
-    const total = money(amounts.reduce((sum, value) => sum + value, 0));
+    const centavos = lineItemCentavos(amounts);
+    const description = itemNameOverride || "Costume rental";
 
     try {
-      const session = await this.gateway.createCheckout({
-        totalAmount: {
-          value: total,
-          currency: "PHP",
-          details: { subtotal: total }
-        },
-        buyer: {
-          firstName: name.firstName,
-          lastName: name.lastName,
-          contact: buyer?.email ? { email: buyer.email } : undefined
-        },
-        items: reservations.map((reservation, index) => {
-          const costumeName = reservation.items?.[0]?.Costume?.name;
-          return {
-            name: clip(itemNameOverride || costumeName || `Reservation #${reservation.id}`, 100),
-            quantity: "1",
-            code: `RSV-${reservation.id}`,
-            description: "Costume rental",
-            amount: { value: amounts[index] },
-            totalAmount: { value: amounts[index] }
-          };
-        }),
-        redirectUrl: {
-          success: this.returnUrl("success", reference),
-          failure: this.returnUrl("failure", reference),
-          cancel: this.returnUrl("cancel", reference)
-        },
-        requestReferenceNumber: reference,
-        metadata: { paymentId: String(payment.id) }
-      });
+      const session = await this.gateway.createCheckout(this.checkoutInput(payment, reservations, centavos, reference, description, buyer));
 
-      payment.maya_checkout_id = session.checkoutId;
-      payment.checkout_url = session.redirectUrl;
+      payment.paymongo_checkout_session_id = session.checkoutId;
+      payment.checkout_url = session.checkoutUrl;
       payment.provider_status = "AWAITING_PAYMENT";
       await payment.save();
 
       return {
-        checkoutUrl: session.redirectUrl,
+        checkoutUrl: session.checkoutUrl,
         reference,
         paymentId: payment.id,
         resumed: false
@@ -241,47 +212,75 @@ export class MayaCheckoutService {
     } catch (error) {
       payment.status = "REJECTED";
       payment.provider_status = "CHECKOUT_FAILED";
-      payment.notes = "Maya checkout could not be started";
+      payment.notes = "PayMongo checkout could not be started";
       await payment.save();
       if (error instanceof HttpError) throw error;
-      console.error("[Maya] Create checkout failed:", error instanceof Error ? error.message : error);
-      throw new HttpError("Maya checkout could not be started. Try again in a moment.", 502);
+      console.error("[PayMongo] Create checkout failed:", error instanceof Error ? error.message : error);
+      throw new HttpError("PayMongo checkout could not be started. Try again in a moment.", 502);
     }
   }
 
-  private async syncPayment(payment: Payment, hint?: MayaCheckoutRecord): Promise<"PAID" | "FAILED" | "PENDING"> {
+  private checkoutInput(
+    payment: Payment,
+    reservations: LoadedReservation[],
+    centavos: number[],
+    reference: string,
+    description: string,
+    buyer: User | null
+  ): PayMongoCheckoutCreateInput {
+    const name = (buyer?.name || "").trim();
+    return {
+      lineItems: reservations.map((reservation, index) => {
+        const costumeName = reservation.items?.[0]?.Costume?.name;
+        return {
+          name: clip(description === "Supplemental charge" ? description : costumeName || `Reservation #${reservation.id}`, 100),
+          amount: centavos[index],
+          currency: "PHP",
+          quantity: 1,
+          description: "Costume rental"
+        };
+      }),
+      successUrl: this.returnUrl("success", reference),
+      cancelUrl: this.returnUrl("cancel", reference),
+      referenceNumber: reference,
+      description,
+      metadata: { paymentId: String(payment.id), purpose: "rental" },
+      billing: name || buyer?.email ? { name: name || undefined, email: buyer?.email || undefined } : undefined
+    };
+  }
+
+  private async syncPayment(payment: Payment): Promise<"PAID" | "FAILED" | "PENDING"> {
     if (payment.status === "APPROVED") return "PAID";
     if (payment.status === "REJECTED") return "FAILED";
-    if (!payment.maya_checkout_id) return "PENDING";
+    if (!payment.paymongo_checkout_session_id) return "PENDING";
 
-    const retrieved = await this.gateway.retrieveCheckout(payment.maya_checkout_id);
+    const retrieved = await this.gateway.retrieveCheckout(payment.paymongo_checkout_session_id);
     if (!this.referenceMatches(retrieved, payment)) {
       payment.provider_status = "REFERENCE_MISMATCH";
       await payment.save();
       return "PENDING";
     }
 
-    const record = this.paidRecord(retrieved, hint, payment);
-    const settlement = settlementFromRecord(record);
+    const settlement = settlementFromRecord(retrieved);
     if (settlement === "PAID") {
-      const charged = readMayaMoney(record);
-      if (charged.currency !== "PHP" || !moneyEquals(charged.amount, Number(payment.amount))) {
+      const paid = paidPayment(retrieved);
+      const expected = pesosToCentavos(Number(payment.amount));
+      if (!paid || paid.currency.toUpperCase() !== "PHP" || paid.amount !== expected) {
         payment.provider_status = "AMOUNT_MISMATCH";
-        payment.notes = "Maya amount did not match the reservation total";
+        payment.notes = "PayMongo amount did not match the reservation total";
         await payment.save();
         console.error(
-          `[Maya] Amount mismatch for payment ${payment.id}: expected ${payment.amount} PHP, Maya reported ${charged.amount} ${charged.currency}`
+          `[PayMongo] Amount mismatch for payment ${payment.id}: expected ${expected} centavos, PayMongo reported ${paid?.amount ?? "none"} ${paid?.currency ?? ""}`
         );
         return "PENDING";
       }
 
-      const receipt = mayaReceiptNumber(record);
-      if (receipt) payment.maya_receipt_number = receipt;
+      if (paid.id) payment.paymongo_payment_id = paid.id;
       payment.provider_status = "PAYMENT_SUCCESS";
       await payment.save();
       const result = await this.paymentService.approveCapturedPayment(
         payment.id,
-        receipt ? `Maya receipt ${receipt}` : "Paid with Maya"
+        paid.id ? `PayMongo payment ${paid.id}` : "Paid with PayMongo"
       );
       if (!result.alreadySettled) {
         await this.notifyVendors(payment);
@@ -289,21 +288,14 @@ export class MayaCheckoutService {
       return "PAID";
     }
 
-    if (settlement === "FAILED" || settlement === "EXPIRED" || settlement === "CANCELLED") {
-      payment.provider_status = settlement;
+    if (settlement === "EXPIRED") {
+      payment.provider_status = "EXPIRED";
       await payment.save();
-      await this.paymentService.rejectOpenPayment(
-        payment.id,
-        settlement === "CANCELLED"
-          ? "Maya checkout was cancelled"
-          : settlement === "EXPIRED"
-            ? "Maya checkout expired"
-            : "Maya payment failed"
-      );
+      await this.paymentService.rejectOpenPayment(payment.id, "PayMongo checkout expired");
       return "FAILED";
     }
 
-    payment.provider_status = settlement;
+    payment.provider_status = "PENDING";
     await payment.save();
     return "PENDING";
   }
@@ -322,7 +314,7 @@ export class MayaCheckoutService {
     });
     const vendorIds = new Set<number>();
     for (const reservation of reservations) {
-      const items = ((reservation as { items?: Array<{ Costume?: { owner_id?: number } }> }).items || []);
+      const items = (reservation as { items?: Array<{ Costume?: { owner_id?: number } }> }).items || [];
       for (const item of items) {
         const vendorId = Number(item.Costume?.owner_id);
         if (vendorId) vendorIds.add(vendorId);
@@ -333,8 +325,8 @@ export class MayaCheckoutService {
       await this.notificationService.create(
         vendorId,
         "PAYMENT_APPROVED",
-        "Maya payment received",
-        `Maya confirmed payment for reservation${(payment.reservation_ids || []).length === 1 ? "" : "s"} ${label}. Review the booking to continue.`
+        "PayMongo payment received",
+        `PayMongo confirmed payment for reservation${(payment.reservation_ids || []).length === 1 ? "" : "s"} ${label}. Review the booking to continue.`
       );
     }
   }
@@ -381,10 +373,10 @@ export class MayaCheckoutService {
     });
   }
 
-  private reusableCheckout(payments: Payment[], reservationIds: number[]): MayaCheckoutResult | null {
+  private reusableCheckout(payments: Payment[], reservationIds: number[]): PayMongoCheckoutResult | null {
     const match = payments.find(
       (payment) =>
-        payment.provider === "MAYA" &&
+        payment.provider === "PAYMONGO" &&
         payment.status === "PENDING" &&
         payment.payment_purpose === "INITIAL_RESERVATION" &&
         payment.checkout_url &&
@@ -401,17 +393,17 @@ export class MayaCheckoutService {
     };
   }
 
-  private async rejectStaleMayaCheckouts(payments: Payment[], reservationIds: number[]) {
+  private async rejectStaleCheckouts(payments: Payment[], reservationIds: number[]) {
     for (const payment of payments) {
       if (
-        payment.provider === "MAYA" &&
+        payment.provider === "PAYMONGO" &&
         payment.status === "PENDING" &&
         sameIdSet(payment.reservation_ids || [], reservationIds)
       ) {
-        await this.paymentService.rejectOpenPayment(payment.id, "Maya checkout session was replaced", { silent: true });
+        await this.paymentService.rejectOpenPayment(payment.id, "PayMongo checkout session was replaced", { silent: true });
         payment.status = "REJECTED";
+      }
     }
-  }
   }
 
   private assertNoBlockingPayment(payments: Payment[], reservationIds: number[]) {
@@ -421,9 +413,9 @@ export class MayaCheckoutService {
         idsOverlap(payment.reservation_ids || [], reservationIds)
     );
     if (!blocking) return;
-    if (blocking.provider === "MAYA" && blocking.status === "PENDING") {
+    if (blocking.provider === "PAYMONGO" && blocking.status === "PENDING") {
       throw new HttpError(
-        "A Maya checkout is already open for one or more of these reservations. Finish that checkout, or pay the same costumes together.",
+        "A PayMongo checkout is already open for one or more of these reservations. Finish that checkout, or pay the same costumes together.",
         400
       );
     }
@@ -435,37 +427,15 @@ export class MayaCheckoutService {
     return Boolean(payment.checkout_url) && Number.isFinite(created) && Date.now() - created < CHECKOUT_TTL_MS;
   }
 
-  /**
-   * Checkout GET can stay COMPLETED without paymentStatus after Maya has
-   * already sent PAYMENT_SUCCESS. Use that webhook only when it names this
-   * checkout and the retrieve is not an explicit failure or an unpaid session.
-   */
-  private paidRecord(retrieved: MayaCheckoutRecord, hint: MayaCheckoutRecord | undefined, payment: Payment): MayaCheckoutRecord {
-    if (settlementFromRecord(retrieved) !== "PENDING" || !hint) return retrieved;
-    if (settlementFromRecord(hint) !== "PAID" || !this.referenceMatches(hint, payment)) return retrieved;
-    const retrievedStatus = String(retrieved.status || "").toUpperCase();
-    if (retrievedStatus !== "COMPLETED") return retrieved;
-    return {
-      ...retrieved,
-      paymentStatus: hint.paymentStatus || retrieved.paymentStatus,
-      receiptNumber: retrieved.receiptNumber || hint.receiptNumber,
-      paymentDetails: retrieved.paymentDetails || hint.paymentDetails,
-      totalAmount: retrieved.totalAmount?.value != null ? retrieved.totalAmount : hint.totalAmount,
-      amount: retrieved.amount != null ? retrieved.amount : hint.amount,
-      currency: retrieved.currency || hint.currency
-    };
-  }
-
-  private referenceMatches(record: MayaCheckoutRecord, payment: Payment) {
-    if (!record.requestReferenceNumber) {
-      const id = String(record.id || record.checkoutId || "");
-      return Boolean(id) && id === payment.maya_checkout_id;
+  private referenceMatches(record: PayMongoCheckoutRecord, payment: Payment) {
+    if (!record.referenceNumber) {
+      return Boolean(record.id) && record.id === payment.paymongo_checkout_session_id;
     }
-    return record.requestReferenceNumber === payment.request_reference;
+    return record.referenceNumber === payment.request_reference;
   }
 
-  private returnUrl(result: "success" | "failure" | "cancel", reference: string) {
-    const url = new URL("/payments/maya/return", this.config.frontendBaseUrl);
+  private returnUrl(result: "success" | "cancel", reference: string) {
+    const url = new URL("/payments/paymongo/return", this.config.frontendBaseUrl);
     url.searchParams.set("result", result);
     url.searchParams.set("ref", reference);
     return url.toString();
@@ -478,7 +448,7 @@ export class MayaCheckoutService {
     };
   }
 
-  private parseReservationIds(reservationIds: CreateMayaCheckoutRequest["reservationIds"]) {
+  private parseReservationIds(reservationIds: CreatePayMongoCheckoutRequest["reservationIds"]) {
     let parsed: number[] = [];
     if (Array.isArray(reservationIds)) parsed = reservationIds.map(Number);
     else if (typeof reservationIds === "string" && reservationIds.trim()) {
@@ -496,7 +466,7 @@ export class MayaCheckoutService {
     return parsed;
   }
 
-  private parseAdjustmentId(value: CreateMayaCheckoutRequest["reservationAdjustmentId"]) {
+  private parseAdjustmentId(value: CreatePayMongoCheckoutRequest["reservationAdjustmentId"]) {
     if (value === undefined || value === null || value === "") return null;
     const id = Number(value);
     if (!Number.isInteger(id) || id <= 0) throw new HttpError("Invalid reservation adjustment ID", 400);

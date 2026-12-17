@@ -3,7 +3,7 @@ import { sequelize } from "../config/db";
 import type { PaymentPurpose } from "../domain/fulfillment";
 
 export type PaymentStatus = "PENDING" | "APPROVED" | "REJECTED";
-export type PaymentProvider = "MANUAL" | "MAYA";
+export type PaymentProvider = "MANUAL" | "PAYMONGO";
 
 export interface PaymentAttributes {
   id: number;
@@ -17,9 +17,9 @@ export interface PaymentAttributes {
   notes?: string | null;
   provider: PaymentProvider;
   request_reference?: string | null;
-  maya_checkout_id?: string | null;
+  paymongo_checkout_session_id?: string | null;
   checkout_url?: string | null;
-  maya_receipt_number?: string | null;
+  paymongo_payment_id?: string | null;
   provider_status?: string | null;
   created_at?: Date;
   updated_at?: Date;
@@ -39,9 +39,9 @@ export class Payment extends Model<PaymentAttributes, PaymentCreationAttributes>
   public notes!: string | null;
   public provider!: PaymentProvider;
   public request_reference!: string | null;
-  public maya_checkout_id!: string | null;
+  public paymongo_checkout_session_id!: string | null;
   public checkout_url!: string | null;
-  public maya_receipt_number!: string | null;
+  public paymongo_payment_id!: string | null;
   public provider_status!: string | null;
   public created_at!: Date;
   public updated_at!: Date;
@@ -62,11 +62,11 @@ Payment.init(
     reservation_adjustment_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
     proof_url: { type: DataTypes.STRING(500), allowNull: true },
     notes: { type: DataTypes.TEXT, allowNull: true },
-    provider: { type: DataTypes.ENUM("MANUAL", "MAYA"), allowNull: false, defaultValue: "MANUAL" },
+    provider: { type: DataTypes.ENUM("MANUAL", "PAYMONGO"), allowNull: false, defaultValue: "MANUAL" },
     request_reference: { type: DataTypes.STRING(36), allowNull: true, unique: true },
-    maya_checkout_id: { type: DataTypes.STRING(64), allowNull: true },
+    paymongo_checkout_session_id: { type: DataTypes.STRING(64), allowNull: true },
     checkout_url: { type: DataTypes.STRING(2083), allowNull: true },
-    maya_receipt_number: { type: DataTypes.STRING(64), allowNull: true },
+    paymongo_payment_id: { type: DataTypes.STRING(64), allowNull: true },
     provider_status: { type: DataTypes.STRING(40), allowNull: true },
     created_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
     updated_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW }

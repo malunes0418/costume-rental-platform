@@ -1,9 +1,9 @@
 import { Request, Response } from "express";
-import { ApiResponse, CreateMayaCheckoutRequest, SyncMayaCheckoutRequest } from "../dto";
-import { HttpError } from "../services/maya/httpError";
-import { createMayaCheckoutService } from "../services/maya/createMayaCheckoutService";
+import { ApiResponse, CreatePayMongoCheckoutRequest, SyncPayMongoCheckoutRequest } from "../dto";
+import { HttpError } from "../services/paymongo/httpError";
+import { createPayMongoCheckoutService } from "../services/paymongo/createPayMongoServices";
 
-const mayaCheckoutService = createMayaCheckoutService();
+const payMongoCheckoutService = createPayMongoCheckoutService();
 
 function fail(res: Response, error: unknown) {
   if (error instanceof HttpError) {
@@ -13,10 +13,10 @@ function fail(res: Response, error: unknown) {
   ApiResponse.failFromError(res, error);
 }
 
-export class MayaPaymentController {
+export class PayMongoPaymentController {
   async createCheckout(req: Request, res: Response) {
     try {
-      const result = await mayaCheckoutService.createCheckout(req.user!.id, req.body as CreateMayaCheckoutRequest);
+      const result = await payMongoCheckoutService.createCheckout(req.user!.id, req.body as CreatePayMongoCheckoutRequest);
       ApiResponse.ok(res, result);
     } catch (error: unknown) {
       fail(res, error);
@@ -25,12 +25,12 @@ export class MayaPaymentController {
 
   async sync(req: Request, res: Response) {
     try {
-      const reference = String((req.body as SyncMayaCheckoutRequest)?.reference || "");
+      const reference = String((req.body as SyncPayMongoCheckoutRequest)?.reference || "");
       if (!reference) {
         ApiResponse.fail(res, "Payment reference is required", 400);
         return;
       }
-      const result = await mayaCheckoutService.syncByReference(req.user!.id, reference);
+      const result = await payMongoCheckoutService.syncByReference(req.user!.id, reference);
       ApiResponse.ok(res, result);
     } catch (error: unknown) {
       fail(res, error);

@@ -23,7 +23,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "../../lib/api";
-import { createMayaCheckout, syncMayaCheckout } from "@/lib/maya";
+import { createPayMongoCheckout, syncPayMongoCheckout } from "@/lib/paymongo";
 import { useAuth } from "../../lib/auth";
 import { useCart } from "../../lib/CartContext";
 import {
@@ -324,12 +324,12 @@ export default function ReservationsPage() {
         if (cancelled) return;
         let nextReservations = loadedReservations;
         let nextPayments = loadedPayments;
-        const pendingMaya = nextPayments.filter(
-          (payment) => payment.provider === "MAYA" && payment.status === "PENDING" && payment.request_reference
+        const pendingPayMongo = nextPayments.filter(
+          (payment) => payment.provider === "PAYMONGO" && payment.status === "PENDING" && payment.request_reference
         );
-        if (pendingMaya.length > 0) {
+        if (pendingPayMongo.length > 0) {
           await Promise.all(
-            pendingMaya.map((payment) => syncMayaCheckout(payment.request_reference as string).catch(() => null))
+            pendingPayMongo.map((payment) => syncPayMongoCheckout(payment.request_reference as string).catch(() => null))
           );
           if (!cancelled) {
             const [freshReservations, freshPayments] = await Promise.all([myReservations(), myPayments()]);
@@ -388,24 +388,24 @@ export default function ReservationsPage() {
     }
   }
 
-  async function handleContinueMaya(payment: Payment) {
+  async function handleContinuePayMongo(payment: Payment) {
     try {
       const session =
         payment.payment_purpose === "RESERVATION_ADJUSTMENT" && payment.reservation_adjustment_id
-          ? await createMayaCheckout({ reservationAdjustmentId: payment.reservation_adjustment_id })
-          : await createMayaCheckout({ reservationIds: (payment.reservation_ids || []).map(Number) });
+          ? await createPayMongoCheckout({ reservationAdjustmentId: payment.reservation_adjustment_id })
+          : await createPayMongoCheckout({ reservationIds: (payment.reservation_ids || []).map(Number) });
       window.location.assign(session.checkoutUrl);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Maya checkout could not be started.");
+      toast.error(error instanceof Error ? error.message : "PayMongo checkout could not be started.");
     }
   }
 
-  async function handlePayMayaAdjustment(adjustmentId: number) {
+  async function handlePayPayMongoAdjustment(adjustmentId: number) {
     try {
-      const session = await createMayaCheckout({ reservationAdjustmentId: adjustmentId });
+      const session = await createPayMongoCheckout({ reservationAdjustmentId: adjustmentId });
       window.location.assign(session.checkoutUrl);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Maya checkout could not be started.");
+      toast.error(error instanceof Error ? error.message : "PayMongo checkout could not be started.");
     }
   }
 
@@ -831,8 +831,8 @@ export default function ReservationsPage() {
                       onConfirmReceived={() => void handleConfirmReceived(reservation)}
                       onInitiateReturn={() => void handleInitiateReturn(reservation)}
                       onUploadAdjustment={(adjustment) => void handleUploadAdjustmentPayment(reservation, adjustment)}
-                      onContinueMaya={(payment) => void handleContinueMaya(payment)}
-                      onPayMayaAdjustment={(adjustmentId) => void handlePayMayaAdjustment(adjustmentId)}
+                      onContinuePayMongo={(payment) => void handleContinuePayMongo(payment)}
+                      onPayPayMongoAdjustment={(adjustmentId) => void handlePayPayMongoAdjustment(adjustmentId)}
                       onHandoffFileChange={(file) =>
                         setHandoffFiles((current) => ({ ...current, [reservation.id]: file }))
                       }

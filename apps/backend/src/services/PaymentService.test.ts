@@ -199,7 +199,7 @@ describe("PaymentService", () => {
     );
   });
 
-  it("approveCapturedPayment settles a Maya payment that has no receipt file", async () => {
+  it("approveCapturedPayment settles a PayMongo payment that has no receipt file", async () => {
     const res = reservationRow();
     const payment = {
       id: 9,
@@ -218,15 +218,15 @@ describe("PaymentService", () => {
     vi.mocked(Payment.findByPk).mockResolvedValue(payment as never);
     vi.mocked(Reservation.findAll).mockResolvedValue([res] as never);
 
-    const result = await service.approveCapturedPayment(9, "Maya receipt rcpt_1");
+    const result = await service.approveCapturedPayment(9, "PayMongo payment pay_1");
 
     expect(result.alreadySettled).toBe(false);
     expect(res.status).toBe("PENDING_VENDOR_REVIEW");
     expect(payment.status).toBe("APPROVED");
-    expect(payment.notes).toBe("Maya receipt rcpt_1");
+    expect(payment.notes).toBe("PayMongo payment pay_1");
   });
 
-  it("approveCapturedPayment is idempotent when Maya retries a settled payment", async () => {
+  it("approveCapturedPayment is idempotent when PayMongo retries a settled payment", async () => {
     vi.mocked(Payment.findByPk).mockResolvedValue({
       id: 9,
       status: "APPROVED",

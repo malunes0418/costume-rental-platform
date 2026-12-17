@@ -2,14 +2,15 @@ import { Router, Request, Response } from "express";
 import crypto from "crypto";
 import { env } from "../config/env";
 import { LalamoveWebhookService } from "../services/lalamove/LalamoveWebhookService";
-import { createMayaCheckoutService } from "../services/maya/createMayaCheckoutService";
-import { readMayaConfig } from "../services/maya/mayaConfig";
-import { HttpError } from "../services/maya/httpError";
-import { isMayaWebhookAllowed, requestClientIp, tokensMatch as mayaTokensMatch } from "../services/maya/mayaWebhookAuth";
+import { createPayMongoCheckoutService, createPayMongoSubscriptionService } from "../services/paymongo/createPayMongoServices";
+import { readPayMongoConfig } from "../services/paymongo/payMongoConfig";
+import { HttpError } from "../services/paymongo/httpError";
+import { verifyPayMongoSignature } from "../services/paymongo/payMongoWebhookAuth";
 
 const router = Router();
 const lalamoveWebhookService = new LalamoveWebhookService();
-const mayaCheckoutService = createMayaCheckoutService();
+const payMongoCheckoutService = createPayMongoCheckoutService();
+const payMongoSubscriptionService = createPayMongoSubscriptionService();
 
 function tokensMatch(provided: string, expected: string) {
   const a = Buffer.from(provided);
@@ -52,37 +53,44 @@ router.post("/lalamove/:token", async (req: Request, res: Response) => {
 });
 
 /**
- * POST /api/webhooks/maya/:token
+ * POST /api/webhooks/paymongo
  *
- * Maya does not sign the body. The path token keeps the URL unguessable, and the
- * handler confirms the payment with Maya's secret key before changing a booking.
+ * PayMongo signs the raw body. The handler retrieves the checkout session with
+ * the secret key before changing a booking or a membership.
  */
-router.post("/maya/:token", async (req: Request, res: Response) => {
-  const config = readMayaConfig();
-  if (!config.webhookToken) {
-    res.status(503).json({ message: "Maya webhook is not configured" });
-    return;
-  }
-  if (!mayaTokensMatch(String(req.params.token || ""), config.webhookToken)) {
-    res.status(401).json({ message: "Unauthorized" });
+router.post("/paymongo", async (req: Request, res: Response) => {
+  const config = readPayMongoConfig();
+  if (!config.webhookSecret) {
+    res.status(503).json({ message: "PayMongo webhook is not configured" });
     return;
   }
 
-  const ip = requestClientIp(req.headers as Record<string, unknown>, req.ip);
-  if (!isMayaWebhookAllowed(ip, config.environment, config.enforceIp)) {
-    res.status(401).json({ message: "Unauthorized" });
+  const rawBody = (req as Request & { rawBody?: string }).rawBody || "";
+  const signature = String(req.get("Paymongo-Signature") || "");
+  if (
+    !verifyPayMongoSignature({
+      header: signature,
+      rawBody,
+      secret: config.webhookSecret,
+      mode: config.mode
+    })
+  ) {
+    res.status(401).json({ message: "Invalid signature" });
     return;
   }
 
   try {
-    await mayaCheckoutService.handleWebhook(req.body);
+    const handledPayment = await payMongoCheckoutService.handleWebhook(req.body);
+    if (!handledPayment) {
+      await payMongoSubscriptionService.handleWebhook(req.body);
+    }
     res.status(200).json({ ok: true });
   } catch (err) {
     if (err instanceof HttpError && err.statusCode === 503) {
       res.status(503).json({ message: err.message });
       return;
     }
-    console.error("[MayaWebhook] Error processing webhook:", err);
+    console.error("[PayMongoWebhook] Error processing webhook:", err);
     res.status(500).json({ message: "Webhook processing failed" });
   }
 });

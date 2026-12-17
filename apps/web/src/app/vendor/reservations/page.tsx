@@ -133,8 +133,8 @@ function canVendorReviewReservation(reservation: Reservation) {
 function getReceiptStatusMeta(reservation: Reservation) {
   const paymentWithProof = getFeaturedPayment(reservation);
   if (paymentWithProof) {
-    if (paymentWithProof.provider === "MAYA") {
-      return mayaPaymentStatus(paymentWithProof.status, reservation.status);
+    if (paymentWithProof.provider === "PAYMONGO") {
+      return payMongoPaymentStatus(paymentWithProof.status, reservation.status);
     }
     if (paymentWithProof.status === "APPROVED" && reservation.status === "PENDING_VENDOR_REVIEW") {
       return {
@@ -162,7 +162,7 @@ function getReceiptStatusMeta(reservation: Reservation) {
   };
 }
 
-function mayaPaymentStatus(status: string, reservationStatus?: string) {
+function payMongoPaymentStatus(status: string, reservationStatus?: string) {
   if (status === "APPROVED" && reservationStatus === "PENDING_VENDOR_REVIEW") {
     return {
       label: "Ready for Vendor Review",
@@ -171,13 +171,13 @@ function mayaPaymentStatus(status: string, reservationStatus?: string) {
   }
   if (status === "APPROVED") {
     return {
-      label: "Paid with Maya",
+      label: "Paid with PayMongo",
       className: "border-emerald-400/40 text-emerald-700 dark:text-emerald-400"
     };
   }
   if (status === "PENDING") {
     return {
-      label: "Waiting for Maya",
+      label: "Waiting for PayMongo",
       className: "border-amber-400/40 text-amber-700 dark:text-amber-400"
     };
   }
@@ -929,8 +929,8 @@ export default function VendorReservationsPage() {
                   <div className="mt-4 space-y-3">
                     {selectedReservation.payments?.map((payment) => {
                       const paymentStatus =
-                        payment.provider === "MAYA"
-                          ? mayaPaymentStatus(payment.status, selectedReservation.status)
+                        payment.provider === "PAYMONGO"
+                          ? payMongoPaymentStatus(payment.status, selectedReservation.status)
                           : getPaymentStatusMeta(payment.status);
 
                       return (
@@ -1017,18 +1017,18 @@ export default function VendorReservationsPage() {
                         className="max-h-[24rem] w-full object-contain"
                         loading="lazy"
                       />
-                    ) : selectedPayment?.provider === "MAYA" ? (
+                    ) : selectedPayment?.provider === "PAYMONGO" ? (
                       <div className="flex min-h-72 flex-col items-center justify-center gap-3 px-6 py-10 text-center">
                         <p className="text-[10px] font-semibold uppercase tracking-widest text-primary">
-                          {selectedPayment.status === "APPROVED" ? "Paid with Maya" : "Maya checkout"}
+                          {selectedPayment.status === "APPROVED" ? "Paid with PayMongo" : "PayMongo checkout"}
                         </p>
                         <p className="font-display text-2xl font-semibold text-foreground">
-                          {selectedPayment.maya_receipt_number || "Maya Checkout"}
+                          {selectedPayment.paymongo_payment_id || "PayMongo Checkout"}
                         </p>
                         <p className="max-w-sm text-sm text-muted-foreground">
                           {selectedPayment.status === "APPROVED"
-                            ? "Maya collected this payment. Accept or decline the booking. There is no receipt to check."
-                            : "Maya has not confirmed this payment yet. You do not review a receipt for it."}
+                            ? "PayMongo collected this payment. Accept or decline the booking. There is no receipt to check."
+                            : "PayMongo has not confirmed this payment yet. You do not review a receipt for it."}
                         </p>
                       </div>
                     ) : (

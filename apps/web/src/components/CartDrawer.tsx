@@ -14,7 +14,7 @@ import {
   type ReservationWithItems,
 } from "../lib/account";
 import { apiFetch } from "../lib/api";
-import { createMayaCheckout } from "@/lib/maya";
+import { createPayMongoCheckout } from "@/lib/paymongo";
 import {
   isCheckoutSelectable,
   sumReservationTotals,
@@ -51,7 +51,7 @@ function hasActivePayment(reservationId: number, payments: Payment[]) {
   return payments.some(
     (payment) =>
       payment.status !== "REJECTED" &&
-      !(payment.status === "PENDING" && payment.provider === "MAYA") &&
+      !(payment.status === "PENDING" && payment.provider === "PAYMONGO") &&
       Array.isArray(payment.reservation_ids) &&
       payment.reservation_ids.some((id) => Number(id) === reservationId)
   );
@@ -119,7 +119,7 @@ export function CartDrawer() {
   const [items, setItems] = useState<ReservationWithItems[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [step, setStep] = useState<"CART" | "UPLOAD" | "SUCCESS">("CART");
-  const [processingAction, setProcessingAction] = useState<null | "maya" | "proof">(null);
+  const [processingAction, setProcessingAction] = useState<null | "paymongo" | "proof">(null);
   const isProcessing = processingAction !== null;
   const [removingId, setRemovingId] = useState<number | null>(null);
   const [selectedVendorId, setSelectedVendorId] = useState<number | null>(null);
@@ -382,21 +382,21 @@ export function CartDrawer() {
     }
   }
 
-  async function handlePayWithMaya() {
+  async function handlePayWithPayMongo() {
     if (!selectedGroup) {
       toast.error("Choose a vendor checkout group first.");
       setStep("CART");
       return;
     }
 
-    setProcessingAction("maya");
+    setProcessingAction("paymongo");
     try {
       const cartItems = selectedGroup.items.filter((item) => item.status === "CART");
       await Promise.all(cartItems.map((item) => checkoutReservation(item.id)));
-      const session = await createMayaCheckout({ reservationIds: selectedGroup.reservationIds });
+      const session = await createPayMongoCheckout({ reservationIds: selectedGroup.reservationIds });
       window.location.assign(session.checkoutUrl);
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "Maya checkout could not be started.");
+      toast.error(error instanceof Error ? error.message : "PayMongo checkout could not be started.");
       await loadDrawerData();
       setProcessingAction(null);
     }
@@ -628,7 +628,7 @@ export function CartDrawer() {
                     {formatPeso(selectedGroup.subtotal)}
                   </p>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                    {`Pay with Maya, or send one receipt for ${selectedGroup.items.length} selected costume${
+                    {`Pay with PayMongo, or send one receipt for ${selectedGroup.items.length} selected costume${
                       selectedGroup.items.length === 1 ? "" : "s"
                     } using the vendor's details below.`}
                   </p>
@@ -737,18 +737,18 @@ export function CartDrawer() {
           <div className="space-y-3 border-t border-border bg-muted/20 p-6">
             <button
               type="button"
-              data-testid="pay-with-maya"
-              onClick={() => void handlePayWithMaya()}
+              data-testid="pay-with-paymongo"
+              onClick={() => void handlePayWithPayMongo()}
               disabled={isProcessing}
               className={cn(
                 "flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-primary-foreground transition-all hover:bg-primary/90 hover-snap disabled:opacity-50",
                 actionLabelClass
               )}
             >
-              {processingAction === "maya" ? (
+              {processingAction === "paymongo" ? (
                 <div className="size-4 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
               ) : (
-                "Pay with Maya"
+                "Pay with PayMongo"
               )}
             </button>
             <button
