@@ -4,8 +4,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export type PayMongoReturnView = "confirming" | "paid" | "failed" | "pending" | "cancelled";
+export type PayMongoReturnSubject = "reservation" | "membership";
 
-type CueState = "done" | "now" | "next";
+type CueState = "done" | "now" | "later";
 
 type Cue = {
   label: string;
@@ -20,7 +21,7 @@ type PayMongoReturnStageProps = {
   body: string;
   href: string;
   actionLabel: string;
-  settlesLabel: string;
+  subject: PayMongoReturnSubject;
   reference?: string | null;
 };
 
@@ -30,22 +31,23 @@ export function PayMongoReturnStage({
   body,
   href,
   actionLabel,
-  settlesLabel,
+  subject,
   reference
 }: PayMongoReturnStageProps) {
   const waiting = view === "confirming";
-  const cues = cuesFor(view, settlesLabel);
+  const cues = cuesFor(view, subject);
 
   return (
     <section className="flex min-h-[36rem] flex-1 flex-col justify-center bg-background px-6 py-16 text-foreground md:px-20 md:py-24">
       <div className="flex w-full max-w-xl flex-col gap-12">
         <div role="status" aria-live="polite" aria-atomic="true" className="flex flex-col gap-5">
-          <h1 className="max-w-[12ch] font-display text-5xl font-semibold leading-[0.95] tracking-tight text-foreground md:text-6xl">
+          <h1 className="max-w-[16ch] font-display text-5xl font-semibold leading-[1.02] tracking-tight text-foreground md:text-6xl">
             {title}
           </h1>
           <p className="max-w-[36ch] text-base leading-relaxed text-muted-foreground">{body}</p>
         </div>
 
+        {cues.length > 0 ? (
         <ol className="flex flex-col gap-6">
           {cues.map((cue, index) => (
             <li
@@ -56,7 +58,7 @@ export function PayMongoReturnStage({
               <span
                 className={cn(
                   "font-display text-3xl font-semibold leading-none tabular-nums",
-                  cue.state === "next" ? "text-muted-foreground" : "text-primary"
+                  cue.state === "later" ? "text-muted-foreground" : "text-primary"
                 )}
               >
                 {String(index + 1).padStart(2, "0")}
@@ -65,7 +67,7 @@ export function PayMongoReturnStage({
                 <span
                   className={cn(
                     "block text-base font-medium",
-                    cue.state === "next" ? "text-muted-foreground" : "text-foreground"
+                    cue.state === "later" ? "text-muted-foreground" : "text-foreground"
                   )}
                 >
                   {cue.label}
@@ -77,6 +79,7 @@ export function PayMongoReturnStage({
             </li>
           ))}
         </ol>
+        ) : null}
 
         <div className="flex flex-col items-start gap-8">
           {waiting ? (
@@ -96,7 +99,7 @@ export function PayMongoReturnStage({
           )}
           {reference ? (
             <p className="max-w-[42ch] text-sm leading-relaxed text-muted-foreground">
-              <span className={actionLabelClass}>Reference</span>
+              <span className={actionLabelClass}>Payment reference</span>
               <span className="mt-2 block break-all">{reference}</span>
             </p>
           ) : null}
@@ -106,38 +109,35 @@ export function PayMongoReturnStage({
   );
 }
 
-function cuesFor(view: PayMongoReturnView, settlesLabel: string): Cue[] {
+function cuesFor(view: PayMongoReturnView, subject: PayMongoReturnSubject): Cue[] {
+  const marked = subject === "membership" ? "Membership is active" : "Reservation marked paid";
+  const unmarked = subject === "membership" ? "Membership has not started" : "Reservation not marked paid";
+
+  if (view === "cancelled") return [];
   if (view === "paid") {
     return [
-      { label: "Charge sent", state: "done" },
+      { label: "Payment sent", state: "done" },
       { label: "PayMongo confirmed", state: "done" },
-      { label: settlesLabel, state: "done" }
+      { label: marked, state: "done" }
     ];
   }
   if (view === "failed") {
     return [
-      { label: "Charge sent", state: "done" },
-      { label: "PayMongo declined", state: "now" },
-      { label: settlesLabel, state: "next" }
-    ];
-  }
-  if (view === "cancelled") {
-    return [
-      { label: "Checkout closed", state: "done" },
-      { label: "No charge made", state: "done" },
-      { label: settlesLabel, state: "next" }
+      { label: "Payment sent", state: "done" },
+      { label: "Payment not completed", state: "now" },
+      { label: unmarked, state: "done" }
     ];
   }
   if (view === "pending") {
     return [
-      { label: "Charge sent", state: "done" },
-      { label: "Still with PayMongo", state: "now" },
-      { label: settlesLabel, state: "next" }
+      { label: "Payment sent", state: "done" },
+      { label: "Waiting on PayMongo", state: "now" },
+      { label: unmarked, state: "later" }
     ];
   }
   return [
-    { label: "Charge sent", state: "done" },
+    { label: "Payment sent", state: "done" },
     { label: "Waiting on PayMongo", state: "now" },
-    { label: settlesLabel, state: "next" }
+    { label: unmarked, state: "later" }
   ];
 }

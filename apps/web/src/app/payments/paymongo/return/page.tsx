@@ -24,7 +24,7 @@ function PayMongoReturnFallback() {
       body={copy.body}
       href="/reservations"
       actionLabel="View reservations"
-      settlesLabel="Booking updates"
+      subject="reservation"
     />
   );
 }
@@ -94,7 +94,7 @@ function PayMongoReturnContent() {
       body={copy.body}
       href="/reservations"
       actionLabel="View reservations"
-      settlesLabel="Booking updates"
+      subject="reservation"
       reference={reference}
     />
   );
@@ -112,7 +112,7 @@ function viewCopy(view: View) {
   if (view === "paid") {
     return {
       title: "Payment confirmed",
-      body: "The vendor reviews the booking next."
+      body: "The vendor reviews the reservation next."
     };
   }
   if (view === "failed") {
@@ -129,12 +129,12 @@ function viewCopy(view: View) {
   }
   if (view === "pending") {
     return {
-      title: "Still confirming",
-      body: "You can leave. The booking updates when PayMongo answers."
+      title: "Not confirmed yet",
+      body: "You can leave. The reservation updates when PayMongo confirms the payment."
     };
   }
   return {
-    title: "Confirming with PayMongo",
-    body: "Keep this page open."
+    title: "Confirming your payment",
+    body: "This usually takes a moment."
   };
 }

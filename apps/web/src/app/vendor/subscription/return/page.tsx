@@ -23,8 +23,8 @@ function SubscriptionReturnFallback() {
       title={copy.title}
       body={copy.body}
       href="/vendor/subscription"
-      actionLabel="Back to membership"
-      settlesLabel="Membership updates"
+      actionLabel="View membership"
+      subject="membership"
     />
   );
 }
@@ -93,8 +93,8 @@ function SubscriptionReturnContent() {
       title={copy.title}
       body={copy.body}
       href="/vendor/subscription"
-      actionLabel="Back to membership"
-      settlesLabel="Membership updates"
+      actionLabel="View membership"
+      subject="membership"
       reference={reference}
     />
   );
@@ -129,12 +129,12 @@ function viewCopy(view: View) {
   }
   if (view === "pending") {
     return {
-      title: "Still confirming",
-      body: "You can leave. Membership updates when PayMongo answers."
+      title: "Not confirmed yet",
+      body: "You can leave. Membership starts when PayMongo confirms the ₱29 payment."
     };
   }
   return {
-    title: "Confirming with PayMongo",
-    body: "Keep this page open."
+    title: "Confirming your payment",
+    body: "This usually takes a moment."
   };
 }
