@@ -1,4 +1,4 @@
-import express from "express";
+import express, { type Request } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
@@ -29,7 +29,18 @@ app.use(cors({
   credentials: true
 }));
 
-app.use(express.json({ limit: "1mb" }));
+app.use(
+  express.json({
+    limit: "1mb",
+    verify: (req, _res, buf) => {
+      const incoming = req as Request & { rawBody?: string };
+      const path = incoming.originalUrl || incoming.url || "";
+      if (path.startsWith("/api/webhooks/paymongo")) {
+        incoming.rawBody = buf.toString("utf8");
+      }
+    }
+  })
+);
 app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 app.use(cookieParser());

@@ -15,6 +15,7 @@ import { Message } from "./Message";
 import { Conversation } from "./Conversation";
 import { ConversationRead } from "./ConversationRead";
 import { Subscription } from "./Subscription";
+import { SubscriptionCheckout } from "./SubscriptionCheckout";
 import { VendorFulfillmentSettings } from "./VendorFulfillmentSettings";
 import { CostumeFulfillmentOverride } from "./CostumeFulfillmentOverride";
 import { UserSavedLocation } from "./UserSavedLocation";
@@ -80,6 +81,9 @@ VendorPaymentMethod.belongsTo(User, { foreignKey: "user_id" });
 
 User.hasOne(Subscription, { foreignKey: "user_id" });
 Subscription.belongsTo(User, { foreignKey: "user_id" });
+
+User.hasMany(SubscriptionCheckout, { foreignKey: "user_id", as: "subscriptionCheckouts" });
+SubscriptionCheckout.belongsTo(User, { foreignKey: "user_id" });
 
 User.hasOne(VendorFulfillmentSettings, { foreignKey: "vendor_id", as: "fulfillmentSettings" });
 VendorFulfillmentSettings.belongsTo(User, { foreignKey: "vendor_id", as: "vendor" });
@@ -217,6 +221,7 @@ export const db = {
   Conversation,
   ConversationRead,
   Subscription,
+  SubscriptionCheckout,
   VendorFulfillmentSettings,
   CostumeFulfillmentOverride,
   UserSavedLocation,

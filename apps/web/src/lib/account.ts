@@ -74,9 +74,9 @@ export type Payment = {
   payment_purpose: "INITIAL_RESERVATION" | "RESERVATION_ADJUSTMENT";
   reservation_adjustment_id?: number | null;
   reservationAdjustment?: ReservationAdjustment | null;
-  provider?: "MANUAL" | "MAYA";
+  provider?: "MANUAL" | "PAYMONGO";
   request_reference?: string | null;
-  maya_receipt_number?: string | null;
+  paymongo_payment_id?: string | null;
   provider_status?: string | null;
   notes?: string;
   created_at?: string;

@@ -51,8 +51,8 @@ interface ActiveReservationCardProps {
   onConfirmReceived: () => void;
   onInitiateReturn: () => void;
   onUploadAdjustment: (adjustment: ReservationAdjustment) => void;
-  onContinueMaya: (payment: Payment) => void;
-  onPayMayaAdjustment: (adjustmentId: number) => void;
+  onContinuePayMongo: (payment: Payment) => void;
+  onPayPayMongoAdjustment: (adjustmentId: number) => void;
   onHandoffFileChange: (file: File | null) => void;
   onAdjustmentFileChange: (file: File | null) => void;
 }
@@ -67,8 +67,8 @@ export function ActiveReservationCard({
   onConfirmReceived,
   onInitiateReturn,
   onUploadAdjustment,
-  onContinueMaya,
-  onPayMayaAdjustment,
+  onContinuePayMongo,
+  onPayPayMongoAdjustment,
   onHandoffFileChange,
   onAdjustmentFileChange
 }: ActiveReservationCardProps) {
@@ -111,11 +111,11 @@ export function ActiveReservationCard({
       : 0;
   const status = resolveReservationStatus(reservation, reservationPayments);
   const reserveAgainHref = buildReserveAgainHref(reservation);
-  const openMayaPayment = reservationPayments.find(
+  const openPayMongoPayment = reservationPayments.find(
     (payment) =>
       payment.payment_purpose === "INITIAL_RESERVATION" &&
       payment.status === "PENDING" &&
-      payment.provider === "MAYA"
+      payment.provider === "PAYMONGO"
   );
   const canContinuePayment =
     reservation.status === "PENDING_PAYMENT" && !hasActivePaymentForReservation(reservationPayments);
@@ -246,9 +246,9 @@ export function ActiveReservationCard({
           ) : null}
 
           <div className="flex flex-wrap items-center gap-2">
-            {openMayaPayment ? (
-              <Button type="button" size="sm" className={actionLabelClass} onClick={() => onContinueMaya(openMayaPayment)}>
-                Continue Maya checkout
+            {openPayMongoPayment ? (
+              <Button type="button" size="sm" className={actionLabelClass} onClick={() => onContinuePayMongo(openPayMongoPayment)}>
+                Continue PayMongo checkout
               </Button>
             ) : canContinuePayment ? (
               <Button type="button" size="sm" className={actionLabelClass} onClick={onOpenCart}>
@@ -518,14 +518,14 @@ export function ActiveReservationCard({
                 (payment) =>
                   payment.reservation_adjustment_id === pendingAdjustment.id &&
                   payment.status === "PENDING" &&
-                  payment.provider === "MAYA"
+                  payment.provider === "PAYMONGO"
               ) ? (
                 <Button
                   type="button"
                   className={actionLabelClass}
-                  onClick={() => onPayMayaAdjustment(pendingAdjustment.id)}
+                  onClick={() => onPayPayMongoAdjustment(pendingAdjustment.id)}
                 >
-                  Continue Maya checkout
+                  Continue PayMongo checkout
                 </Button>
               ) : hasActivePaymentForAdjustment(pendingAdjustment.id, reservationPayments) ? (
                 <p className="text-xs text-muted-foreground">
@@ -536,9 +536,9 @@ export function ActiveReservationCard({
                   <Button
                     type="button"
                     className={cn("w-fit", actionLabelClass)}
-                    onClick={() => onPayMayaAdjustment(pendingAdjustment.id)}
+                    onClick={() => onPayPayMongoAdjustment(pendingAdjustment.id)}
                   >
-                    Pay with Maya
+                    Pay with PayMongo
                   </Button>
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                     <input
@@ -592,9 +592,9 @@ export function ActiveReservationCard({
                         >
                           View proof <ExternalLink className="size-3" />
                         </a>
-                      ) : payment.provider === "MAYA" ? (
+                      ) : payment.provider === "PAYMONGO" ? (
                         <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                          {payment.maya_receipt_number ? `Maya ${payment.maya_receipt_number}` : "Maya"}
+                          {payment.paymongo_payment_id ? `PayMongo ${payment.paymongo_payment_id}` : "PayMongo"}
                         </span>
                       ) : null}
                     </div>

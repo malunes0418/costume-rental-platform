@@ -6,30 +6,30 @@ import { useSearchParams } from "next/navigation";
 
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { buttonVariants } from "@/components/ui/button";
-import { syncMayaCheckout } from "@/lib/maya";
+import { syncSubscriptionCheckout } from "@/lib/vendor";
 import { cn } from "@/lib/utils";
 
 type View = "confirming" | "paid" | "failed" | "pending" | "cancelled";
 
 const actionLabelClass = "text-[10px] font-semibold uppercase tracking-widest";
 
-function MayaReturnFallback() {
+function SubscriptionReturnFallback() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-6 text-foreground">
-      <p className={cn(actionLabelClass, "text-muted-foreground")}>Confirming with Maya</p>
+      <p className={cn(actionLabelClass, "text-muted-foreground")}>Confirming with PayMongo</p>
     </div>
   );
 }
 
-function MayaReturnContent() {
+function SubscriptionReturnContent() {
   const searchParams = useSearchParams();
   const result = searchParams.get("result");
-  const reference = searchParams.get("ref") || searchParams.get("id");
+  const reference = searchParams.get("ref");
   const [view, setView] = useState<View>(result === "cancel" ? "cancelled" : "confirming");
 
   useEffect(() => {
     if (!reference) {
-      setView(result === "cancel" ? "cancelled" : result === "failure" ? "failed" : "pending");
+      setView(result === "cancel" ? "cancelled" : "pending");
       return;
     }
 
@@ -47,7 +47,7 @@ function MayaReturnContent() {
     };
 
     const confirm = () => {
-      syncMayaCheckout(reference)
+      syncSubscriptionCheckout(reference)
         .then((response) => {
           if (cancelled) return;
           if (response.status === "PAID") {
@@ -62,7 +62,7 @@ function MayaReturnContent() {
         })
         .catch(() => {
           if (cancelled) return;
-          if (!retry()) setView(result === "cancel" ? "cancelled" : result === "failure" ? "failed" : "pending");
+          if (!retry()) setView(result === "cancel" ? "cancelled" : "pending");
         });
     };
 
@@ -80,24 +80,24 @@ function MayaReturnContent() {
     <div className="flex min-h-screen items-center justify-center bg-background px-6 py-16 text-foreground">
       <div className="w-full max-w-md rounded-2xl border border-border bg-card px-8 py-10 text-center shadow-sm">
         <BrandLogo size="md" />
-        <p className={cn(actionLabelClass, "mt-8 text-primary")}>Maya checkout</p>
+        <p className={cn(actionLabelClass, "mt-8 text-primary")}>Pro Vendor</p>
         <h1 className="mt-3 font-display text-3xl font-semibold text-foreground">{copy.title}</h1>
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{copy.body}</p>
         <Link
-          href="/reservations"
+          href="/vendor/subscription"
           className={cn(buttonVariants({ size: "lg" }), actionLabelClass, "mt-8 inline-flex h-11 px-6")}
         >
-          View reservations
+          Back to membership
         </Link>
       </div>
     </div>
   );
 }
 
-export default function MayaReturnPage() {
+export default function SubscriptionReturnPage() {
   return (
-    <Suspense fallback={<MayaReturnFallback />}>
-      <MayaReturnContent />
+    <Suspense fallback={<SubscriptionReturnFallback />}>
+      <SubscriptionReturnContent />
     </Suspense>
   );
 }
@@ -105,30 +105,30 @@ export default function MayaReturnPage() {
 function viewCopy(view: View) {
   if (view === "paid") {
     return {
-      title: "Payment confirmed",
-      body: "Maya received your payment. The vendor will review the booking next."
+      title: "Membership confirmed",
+      body: "PayMongo received ₱29. Pro Vendor stays active for 30 days. Pay again before it ends to add another month."
     };
   }
   if (view === "failed") {
     return {
       title: "Payment didn't go through",
-      body: "Maya didn't complete the charge. You can try again from your reservations, or upload a receipt instead."
+      body: "PayMongo didn't complete the membership charge. You can try again from the subscription page."
     };
   }
   if (view === "cancelled") {
     return {
       title: "Checkout cancelled",
-      body: "No charge was made. You can return to your cart and pay when you're ready."
+      body: "No charge was made. Membership starts after PayMongo confirms the ₱29 payment."
     };
   }
   if (view === "pending") {
     return {
       title: "We're confirming your payment",
-      body: "If you finished paying, the booking will update as soon as Maya confirms it. You can leave this page."
+      body: "If you finished paying, membership will update as soon as PayMongo confirms it. You can leave this page."
     };
   }
   return {
-    title: "Confirming with Maya",
+    title: "Confirming with PayMongo",
     body: "This usually takes a moment. Keep this page open."
   };
 }

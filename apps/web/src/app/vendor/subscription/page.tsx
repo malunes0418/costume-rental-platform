@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import {
   getMySubscription,
   getVendorProfile,
-  subscribeToPlan,
+  createSubscriptionCheckout,
   type Subscription,
   type VendorStatus,
 } from "@/lib/vendor";
@@ -115,9 +115,8 @@ export default function SubscriptionPage() {
     if (!user) return;
     setSubmitting(true);
     try {
-      const res = await subscribeToPlan("Pro Vendor");
-      setSubscription(res);
-      toast.success("Subscribed to Pro Vendor — welcome aboard.");
+      const session = await createSubscriptionCheckout("PRO");
+      window.location.assign(session.checkoutUrl);
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : "Failed to subscribe. Please try again.");
     } finally {
@@ -358,7 +357,7 @@ function PlanUpsell({
             className="hover-snap flex h-12 w-full items-center justify-center gap-2.5 rounded-md bg-primary text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-coral transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <CreditCard className="size-3.5" />
-            {submitting ? "Processing…" : "Subscribe now"}
+            {submitting ? "Opening PayMongo…" : "Subscribe with PayMongo"}
           </button>
           <Link
             href={secondaryHref}
@@ -369,7 +368,7 @@ function PlanUpsell({
           <p className="text-center text-xs leading-6 text-muted-foreground">
             {isApplicant
               ? "Membership and application are separate — subscribe anytime, then finish your boutique review."
-              : "Cancel anytime. Billing is handled securely."}
+              : "₱29 on PayMongo covers 30 days. Pay again before it ends to add another month."}
           </p>
         </div>
       </aside>

@@ -6,7 +6,7 @@ import { db } from "./models";
 import { attachConversationSocket } from "./realtime/conversationSocket";
 import { presenceService } from "./realtime/presenceServiceSingleton";
 import { conversationService } from "./services/conversationServiceSingleton";
-import { registerMayaWebhooksIfConfigured } from "./services/maya/registerMayaWebhooks";
+import { registerPayMongoWebhooksIfConfigured } from "./services/paymongo/registerPayMongoWebhooks";
 
 async function bootstrap() {
   await db.sequelize.authenticate();
@@ -15,7 +15,7 @@ async function bootstrap() {
   attachConversationSocket(server, conversationService, presenceService);
   server.listen(env.port, () => {
     console.log(`Server running on port ${env.port}`);
-    void registerMayaWebhooksIfConfigured();
+    void registerPayMongoWebhooksIfConfigured();
   });
 }
 

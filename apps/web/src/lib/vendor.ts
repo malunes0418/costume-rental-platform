@@ -122,8 +122,8 @@ export type ReservationPayment = {
   reservationAdjustment?: ReservationAdjustment | null;
   proof_url?: string | null;
   notes?: string | null;
-  provider?: "MANUAL" | "MAYA";
-  maya_receipt_number?: string | null;
+  provider?: "MANUAL" | "PAYMONGO";
+  paymongo_payment_id?: string | null;
   provider_status?: string | null;
   created_at?: string;
 };
@@ -438,10 +438,30 @@ export function previewLalamoveDispatch(reservationId: number) {
   );
 }
 
-export function subscribeToPlan(planName: string) {
-  return apiFetch<Subscription>("/api/subscriptions/subscribe", {
+export type SubscriptionCheckoutSession = {
+  checkoutUrl: string;
+  reference: string;
+  checkoutId: number;
+  resumed: boolean;
+};
+
+export type SubscriptionSyncResult = {
+  status: "PAID" | "FAILED" | "PENDING";
+  subscription: Subscription | null;
+};
+
+export function createSubscriptionCheckout(planName: string) {
+  return apiFetch<SubscriptionCheckoutSession>("/api/subscriptions/checkout", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ planName })
+  });
+}
+
+export function syncSubscriptionCheckout(reference: string) {
+  return apiFetch<SubscriptionSyncResult>("/api/subscriptions/sync", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reference })
   });
 }

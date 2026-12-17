@@ -1,31 +1,31 @@
 import { apiFetch } from "./api";
 import type { Payment } from "./account";
 
-export type MayaCheckoutSession = {
+export type PayMongoCheckoutSession = {
   checkoutUrl: string;
   reference: string;
   paymentId: number;
   resumed: boolean;
 };
 
-export type MayaSyncResult = {
+export type PayMongoSyncResult = {
   status: "PAID" | "FAILED" | "PENDING";
   payment: Payment;
 };
 
-export function createMayaCheckout(input: {
+export function createPayMongoCheckout(input: {
   reservationIds?: number[];
   reservationAdjustmentId?: number;
 }) {
-  return apiFetch<MayaCheckoutSession>("/api/payments/maya/checkout", {
+  return apiFetch<PayMongoCheckoutSession>("/api/payments/paymongo/checkout", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input)
   });
 }
 
-export function syncMayaCheckout(reference: string) {
-  return apiFetch<MayaSyncResult>("/api/payments/maya/sync", {
+export function syncPayMongoCheckout(reference: string) {
+  return apiFetch<PayMongoSyncResult>("/api/payments/paymongo/sync", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ reference })

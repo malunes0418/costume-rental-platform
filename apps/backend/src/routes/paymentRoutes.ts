@@ -1,16 +1,16 @@
 import { Router } from "express";
 import { PaymentController } from "../controllers/PaymentController";
-import { MayaPaymentController } from "../controllers/MayaPaymentController";
+import { PayMongoPaymentController } from "../controllers/PayMongoPaymentController";
 import { authMiddleware } from "../middleware/authMiddleware";
 import { upload, setUploadKind } from "../middleware/uploadMiddleware";
 import { uploadRateLimiter } from "../middleware/rateLimitMiddleware";
 
 const router = Router();
 const controller = new PaymentController();
-const mayaController = new MayaPaymentController();
+const payMongoController = new PayMongoPaymentController();
 
-router.post("/maya/checkout", authMiddleware, (req, res) => mayaController.createCheckout(req, res));
-router.post("/maya/sync", authMiddleware, (req, res) => mayaController.sync(req, res));
+router.post("/paymongo/checkout", authMiddleware, (req, res) => payMongoController.createCheckout(req, res));
+router.post("/paymongo/sync", authMiddleware, (req, res) => payMongoController.sync(req, res));
 
 router.post(
   "/proof",

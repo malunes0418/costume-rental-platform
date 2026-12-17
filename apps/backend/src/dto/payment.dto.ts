@@ -22,23 +22,23 @@ export interface ReviewPaymentResponse {
   reservations: import("../models/Reservation").ReservationAttributes[];
 }
 
-export interface CreateMayaCheckoutRequest {
+export interface CreatePayMongoCheckoutRequest {
   reservationIds?: number[] | string;
   reservationAdjustmentId?: number | string;
 }
 
-export interface CreateMayaCheckoutResponse {
+export interface CreatePayMongoCheckoutResponse {
   checkoutUrl: string;
   reference: string;
   paymentId: number;
   resumed: boolean;
 }
 
-export interface SyncMayaCheckoutRequest {
+export interface SyncPayMongoCheckoutRequest {
   reference?: string;
 }
 
-export interface SyncMayaCheckoutResponse {
+export interface SyncPayMongoCheckoutResponse {
   status: "PAID" | "FAILED" | "PENDING";
   payment: PaymentAttributes;
 }
