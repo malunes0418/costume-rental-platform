@@ -56,6 +56,7 @@ export function displayCategory(costume: {
     return label || OTHER_CATEGORY;
   }
 
+  if (isPlatformCategory(category)) return categoryLabel(category);
   return category;
 }
 

@@ -1,21 +1,17 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, Suspense } from "react";
 import { ApiError } from "../lib/api";
 import { CostumeCard, CostumeCardSkeleton } from "../components/CostumeCard";
-import { listCostumes, type Costume, type CostumeListQuery } from "../lib/costumes";
+import { listCostumeBrowseMeta, listCostumes, type Costume, type CostumeBrowseMeta, type CostumeListQuery } from "../lib/costumes";
 import { myWishlist } from "../lib/account";
 import { useAuth } from "../lib/auth";
-import { getCostumePricingSummary } from "../lib/pricing";
 import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { LoadFailure } from "@/components/feedback/LoadFailure";
 import {
   ChevronLeftIcon as ChevronLeft,
   ChevronRightIcon as ChevronRight,
-  ExclamationTriangleIcon as AlertCircle,
-  MagnifyingGlassIcon as Search,
 } from "@radix-ui/react-icons";
 import { cn } from "@/lib/utils";
 import { FilterSidebar, type MarketplaceFilters } from "@/components/marketplace/FilterSidebar";
@@ -54,9 +50,13 @@ function MarketplacePageInner() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savedIds, setSavedIds] = useState<Set<number>>(new Set());
-  const [ownerScope, setOwnerScope] = useState<"all" | "mine">("all");
+  const [browseMeta, setBrowseMeta] = useState<CostumeBrowseMeta | null>(null);
+  const [metaLoading, setMetaLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [wishlistNote, setWishlistNote] = useState<string | null>(null);
 
   const isApprovedVendor = user?.vendor_status === "APPROVED";
+  const ownerScope = isApprovedVendor && searchParams.get("owner") === "mine" ? "mine" : "all";
 
   const serverQuery = useMemo<CostumeListQuery>(() => {
     const query: CostumeListQuery = {
@@ -67,13 +67,21 @@ function MarketplacePageInner() {
       size,
       gender,
       theme,
+      priceMin,
+      priceMax,
       sort: sort === "price_asc" || sort === "price_desc" ? sort : undefined,
     };
     if (isApprovedVendor && ownerScope === "mine" && user) {
       query.ownerId = user.id;
     }
     return query;
-  }, [page, q, category, size, gender, theme, sort, isApprovedVendor, ownerScope, user]);
+  }, [page, q, category, size, gender, theme, priceMin, priceMax, sort, isApprovedVendor, ownerScope, user]);
+
+  const metaQuery = useMemo(() => {
+    const query: Pick<CostumeListQuery, "q" | "category" | "ownerId"> = { q, category };
+    if (isApprovedVendor && ownerScope === "mine" && user) query.ownerId = user.id;
+    return query;
+  }, [q, category, isApprovedVendor, ownerScope, user]);
 
   const updateParams = useCallback(
     (updates: Record<string, string | undefined | null>, resetPage = true) => {
@@ -97,39 +105,17 @@ function MarketplacePageInner() {
     [category, size, gender, theme, priceMin, priceMax]
   );
 
-  const priceBounds = useMemo(() => {
-    if (items.length === 0) return { min: 0, max: 10000 };
-    const prices = items.map((c) => getCostumePricingSummary(c).amount);
-    return {
-      min: Math.floor(Math.min(...prices)),
-      max: Math.ceil(Math.max(...prices)),
-    };
-  }, [items]);
+  const priceBounds = browseMeta
+    ? { min: browseMeta.priceMin, max: browseMeta.priceMax }
+    : { min: 0, max: 10000 };
 
-  const facets = useMemo(() => {
-    const sizes = new Set<string>();
-    const genders = new Set<string>();
-    const themes = new Set<string>();
-    for (const item of items) {
-      if (item.size) sizes.add(item.size);
-      if (item.gender) genders.add(item.gender);
-      if (item.theme) themes.add(item.theme);
-    }
-    return {
-      sizes: [...sizes].sort(),
-      genders: [...genders].sort(),
-      themes: [...themes].sort(),
-    };
-  }, [items]);
+  const facets = browseMeta
+    ? { sizes: browseMeta.sizes, genders: browseMeta.genders, themes: browseMeta.themes }
+    : { sizes: [], genders: [], themes: [] };
 
-  const filteredItems = useMemo(() => {
-    const lo = priceMin ?? priceBounds.min;
-    const hi = priceMax ?? priceBounds.max;
-    return items.filter((c) => {
-      const amount = getCostumePricingSummary(c).amount;
-      return amount >= lo && amount <= hi;
-    });
-  }, [items, priceMin, priceMax, priceBounds]);
+  const hasActiveFilters = Boolean(
+    q || category || size || gender || theme || priceMin !== undefined || priceMax !== undefined
+  );
 
   useEffect(() => {
     if (isAuthLoading) return;
@@ -142,9 +128,32 @@ function MarketplacePageInner() {
       return;
     }
     myWishlist()
-      .then((list) => setSavedIds(new Set(list.map((i) => i.costume_id))))
-      .catch(() => {});
+      .then((list) => {
+        setSavedIds(new Set(list.map((i) => i.costume_id)));
+        setWishlistNote(null);
+      })
+      .catch(() => {
+        setWishlistNote("Saved looks could not be loaded. Hearts on these cards may be out of date.");
+      });
   }, [user]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setMetaLoading(true);
+    listCostumeBrowseMeta(metaQuery)
+      .then((meta) => {
+        if (!cancelled) setBrowseMeta(meta);
+      })
+      .catch(() => {
+        if (!cancelled) setBrowseMeta(null);
+      })
+      .finally(() => {
+        if (!cancelled) setMetaLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [metaQuery, reloadKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -158,6 +167,8 @@ function MarketplacePageInner() {
       })
       .catch((e: unknown) => {
         if (cancelled) return;
+        setItems([]);
+        setTotal(0);
         setError(e instanceof ApiError ? e.message : "Failed to load costumes");
       })
       .finally(() => {
@@ -166,7 +177,7 @@ function MarketplacePageInner() {
     return () => {
       cancelled = true;
     };
-  }, [serverQuery]);
+  }, [serverQuery, reloadKey]);
 
   const canPrev = page > 1;
   const canNext = page * PAGE_SIZE < total;
@@ -214,7 +225,22 @@ function MarketplacePageInner() {
     });
   }
 
-  if (user?.role === "ADMIN") return null;
+  if (user?.role === "ADMIN") {
+    return (
+      <p role="status" className="px-6 py-16 font-display text-2xl text-foreground">
+        Opening Housekeeping
+      </p>
+    );
+  }
+
+  function listingStatus(costume: Costume) {
+    if (ownerScope !== "mine") return null;
+    if (costume.status === "DRAFT") return { label: "Draft", tone: "draft" as const };
+    if (costume.status === "HIDDEN") return { label: "Hidden", tone: "hidden" as const };
+    if (costume.status === "FLAGGED") return { label: "Flagged", tone: "flagged" as const };
+    if (costume.status === "ACTIVE") return { label: "Live", tone: "live" as const };
+    return null;
+  }
 
   return (
     <div className="marketplace-shell flex flex-1 flex-col">
@@ -223,6 +249,7 @@ function MarketplacePageInner() {
         total={total}
         query={q}
         category={category}
+        filtered={hasActiveFilters}
       />
 
       <div
@@ -236,21 +263,18 @@ function MarketplacePageInner() {
                 <button
                   key={scope}
                   type="button"
-                  onClick={() => {
-                    setOwnerScope(scope);
-                    updateParams({});
-                  }}
+                  onClick={() => updateParams({ owner: scope === "mine" ? "mine" : null })}
                   className={cn(
                     "marketplace-segment-btn text-muted-foreground",
                     ownerScope === scope && "marketplace-segment-btn--active"
                   )}
                 >
-                  {scope === "all" ? "All Listings" : "My Listings"}
+                  {scope === "all" ? "Full catalog" : "My house"}
                 </button>
               ))}
             </div>
             <p className="text-xs text-muted-foreground">
-              {ownerScope === "mine" ? "Viewing your catalog" : "Viewing the full catalog"}
+              {ownerScope === "mine" ? "Looks on your floor" : "Every house on the floor"}
             </p>
           </div>
         )}
@@ -261,7 +285,7 @@ function MarketplacePageInner() {
             facets={facets}
             priceBounds={priceBounds}
             onChange={handleFilterChange}
-            loading={isLoading}
+            loading={metaLoading}
             className="hidden lg:block"
           />
 
@@ -273,10 +297,9 @@ function MarketplacePageInner() {
                 priceBounds={priceBounds}
                 onChange={handleFilterChange}
                 onClearFacets={handleClearFacets}
-                loading={isLoading}
+                loading={metaLoading}
               />
               <ResultsToolbar
-                count={filteredItems.length}
                 total={total}
                 sort={sort || "_newest"}
                 view={view}
@@ -296,42 +319,76 @@ function MarketplacePageInner() {
               onClearAll={handleClearAll}
             />
 
-            {error && (
-              <Alert variant="destructive" className="rounded-xl">
-                <AlertCircle className="size-4" />
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
+            {wishlistNote ? (
+              <p role="status" className="max-w-[62ch] text-sm leading-relaxed text-muted-foreground">
+                {wishlistNote}
+              </p>
+            ) : null}
 
-            {view === "grid" ? (
-              <div className="marketplace-card-grid grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5">
-                {isLoading
-                  ? Array.from({ length: PAGE_SIZE }).map((_, i) => <CostumeCardSkeleton key={i} />)
-                  : filteredItems.length
-                    ? filteredItems.map((c) => (
-                        <CostumeCard key={c.id} costume={c} savedIds={savedIds} variant="grid" />
-                      ))
-                    : (
-                      <EmptyState scope={ownerScope} />
-                    )}
+            {error && !isLoading ? (
+              <LoadFailure
+                title="The catalog did not load"
+                message={error}
+                onRetry={() => setReloadKey((key) => key + 1)}
+              />
+            ) : view === "grid" ? (
+              <div
+                className="marketplace-card-grid grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5"
+                aria-busy={isLoading}
+              >
+                {isLoading ? (
+                  <>
+                    <p className="sr-only" role="status">Updating the catalog</p>
+                    {Array.from({ length: PAGE_SIZE }).map((_, i) => <CostumeCardSkeleton key={i} />)}
+                  </>
+                ) : items.length ? (
+                  items.map((c) => {
+                    const status = listingStatus(c);
+                    return (
+                      <CostumeCard
+                        key={c.id}
+                        costume={c}
+                        savedIds={savedIds}
+                        variant="grid"
+                        statusLabel={status?.label}
+                        statusTone={status?.tone}
+                      />
+                    );
+                  })
+                ) : (
+                  <EmptyState scope={ownerScope} hasFilters={hasActiveFilters} onClear={handleClearAll} />
+                )}
               </div>
             ) : (
-              <div className="space-y-3">
-                {isLoading
-                  ? Array.from({ length: PAGE_SIZE }).map((_, i) => (
+              <div className="space-y-3" aria-busy={isLoading}>
+                {isLoading ? (
+                  <>
+                    <p className="sr-only" role="status">Updating the catalog</p>
+                    {Array.from({ length: PAGE_SIZE }).map((_, i) => (
                       <CostumeCardSkeleton key={i} variant="list" />
-                    ))
-                  : filteredItems.length
-                    ? filteredItems.map((c) => (
-                        <CostumeCard key={c.id} costume={c} savedIds={savedIds} variant="list" />
-                      ))
-                    : (
-                      <EmptyState scope={ownerScope} />
-                    )}
+                    ))}
+                  </>
+                ) : items.length ? (
+                  items.map((c) => {
+                    const status = listingStatus(c);
+                    return (
+                      <CostumeCard
+                        key={c.id}
+                        costume={c}
+                        savedIds={savedIds}
+                        variant="list"
+                        statusLabel={status?.label}
+                        statusTone={status?.tone}
+                      />
+                    );
+                  })
+                ) : (
+                  <EmptyState scope={ownerScope} hasFilters={hasActiveFilters} onClear={handleClearAll} />
+                )}
               </div>
             )}
 
-            {(canPrev || canNext) && (
+            {!error && (canPrev || canNext) && (
               <div className="flex items-center justify-center gap-4 pt-6">
                 <Button
                   type="button"
@@ -341,7 +398,7 @@ function MarketplacePageInner() {
                   className="rounded-xl"
                 >
                   <ChevronLeft className="mr-1 size-4" />
-                  Prev
+                  Previous
                 </Button>
                 <span className="text-sm text-muted-foreground">
                   Page {page}
@@ -365,28 +422,34 @@ function MarketplacePageInner() {
   );
 }
 
-function EmptyState({ scope }: { scope: "all" | "mine" }) {
+function EmptyState({
+  scope,
+  hasFilters,
+  onClear,
+}: {
+  scope: "all" | "mine";
+  hasFilters: boolean;
+  onClear: () => void;
+}) {
+  const title = scope === "mine"
+    ? "Nothing from your house matches"
+    : hasFilters
+      ? "No looks match this search"
+      : "The floor is empty";
+  const body = scope === "mine"
+    ? "Widen the search, or clear the filters to see every look you have on the floor."
+    : hasFilters
+      ? "Clear the filters to see the full catalog."
+      : "Published looks show up here. Check back when a house opens a collection.";
   return (
-    <div className="marketplace-empty-stage col-span-full rounded-2xl border border-border p-12 text-center sm:p-16">
-      <div className="mb-5 flex justify-center">
-        <span className="flex size-16 items-center justify-center rounded-2xl border border-border bg-muted/50 text-muted-foreground/40">
-          <Search className="size-8" />
-        </span>
-      </div>
-      <p className="font-display text-2xl text-foreground md:text-3xl">
-        {scope === "mine" ? "No listings on stage yet." : "No costumes in the wings."}
-      </p>
-      <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">
-        {scope === "mine"
-          ? "None of your listings match the current filters — try widening the search or clearing filters."
-          : "Adjust filters or search terms — the right character might be one category away."}
-      </p>
-      <Link
-        href="/"
-        className="mt-6 inline-flex h-10 items-center rounded-full bg-primary px-6 text-xs font-semibold uppercase tracking-widest text-primary-foreground transition-colors hover:bg-primary/90 hover-snap"
-      >
-        Clear all filters
-      </Link>
+    <div className="marketplace-empty-stage col-span-full flex flex-col items-start gap-3 rounded-2xl border border-border px-6 py-12">
+      <p className="font-display text-2xl text-foreground text-balance md:text-3xl">{title}</p>
+      <p className="max-w-[52ch] text-pretty text-sm leading-relaxed text-muted-foreground">{body}</p>
+      {hasFilters ? (
+        <Button type="button" onClick={onClear} className="mt-2">
+          Clear all filters
+        </Button>
+      ) : null}
     </div>
   );
 }

@@ -12,6 +12,15 @@ const costumeService = new CostumeService();
 const reservationService = new ReservationService();
 
 export class CostumeController {
+  async browseMeta(req: Request, res: Response) {
+    try {
+      const result = await costumeService.browseMetaFromRequestQuery(req.query);
+      ApiResponse.ok(res, result);
+    } catch (e: unknown) {
+      ApiResponse.failFromError(res, e);
+    }
+  }
+
   async list(req: Request, res: Response) {
     try {
       const result = await costumeService.listFromRequestQuery(req.query);

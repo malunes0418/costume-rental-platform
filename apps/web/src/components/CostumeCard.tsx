@@ -73,13 +73,14 @@ export function CostumeCard({
       <article className="panel-card group flex overflow-hidden transition-shadow">
         <Link
           href={`/costumes/${costume.id}`}
+          tabIndex={-1}
+          aria-hidden="true"
           className="relative w-32 shrink-0 overflow-hidden bg-muted sm:w-40"
-          aria-label={costume.name}
         >
           {img ? (
             <img
               src={resolveApiAsset(img)}
-              alt={costume.name}
+              alt=""
               loading="lazy"
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
             />
@@ -104,8 +105,8 @@ export function CostumeCard({
               {formatPeso(pricingSummary.amount)}
               <span className="ml-1 text-xs font-normal text-muted-foreground">{pricingSummary.label}</span>
             </p>
-            <Link href={`/costumes/${costume.id}`}>
-              <h3 className="mt-1 line-clamp-2 font-display text-lg font-semibold text-foreground transition-colors group-hover:text-primary">
+            <Link href={`/costumes/${costume.id}`} className="block rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+              <h3 className="mt-1 line-clamp-2 text-balance font-display text-lg font-semibold text-foreground transition-colors group-hover:text-primary">
                 {costume.name}
               </h3>
             </Link>
@@ -126,8 +127,9 @@ export function CostumeCard({
             )}
             <Link
               href={`/costumes/${costume.id}`}
-              className="flex size-10 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform hover:scale-105 active:scale-95"
-              aria-label={`View ${costume.name}`}
+              tabIndex={-1}
+              aria-hidden="true"
+              className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground"
             >
               <ArrowRightIcon className="size-4" />
             </Link>
@@ -148,13 +150,14 @@ export function CostumeCard({
         <Link
           href={`/costumes/${costume.id}`}
           id={`costume-card-${costume.id}`}
-          aria-label={costume.name}
+          tabIndex={-1}
+          aria-hidden="true"
           className="block h-full w-full"
         >
           {img ? (
             <img
               src={resolveApiAsset(img)}
-              alt={costume.name}
+              alt=""
               loading="lazy"
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
             />
@@ -190,13 +193,12 @@ export function CostumeCard({
         )}
 
         {!compact ? (
-          <Link
-            href={`/costumes/${costume.id}`}
-            className="absolute bottom-3 right-3 flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition-transform hover:scale-105 active:scale-95"
-            aria-label={`View ${costume.name}`}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-3 right-3 flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md"
           >
             <ArrowRightIcon className="size-4" />
-          </Link>
+          </span>
         ) : null}
       </div>
 
@@ -205,10 +207,10 @@ export function CostumeCard({
           {formatPeso(pricingSummary.amount)}
           <span className="ml-1 text-[10px] font-normal text-muted-foreground">{pricingSummary.label}</span>
         </p>
-        <Link href={`/costumes/${costume.id}`} tabIndex={-1} aria-hidden="true">
+        <Link href={`/costumes/${costume.id}`} className="block rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           <p
             className={cn(
-              "line-clamp-2 font-display leading-snug text-foreground transition-colors group-hover:text-primary",
+              "line-clamp-2 text-balance font-display leading-snug text-foreground transition-colors group-hover:text-primary",
               compact ? "text-sm" : "text-base"
             )}
           >

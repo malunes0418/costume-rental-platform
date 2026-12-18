@@ -55,6 +55,13 @@ describe("buildCostumeListWhere", () => {
     expect(where).not.toHaveProperty("category");
   });
 
+  it("adds a price floor and ceiling without treating them as text columns", () => {
+    const where = buildCostumeListWhere({ priceMin: 100, priceMax: 800 });
+    const and = where[Op.and] as unknown[];
+    expect(and).toHaveLength(2);
+    expect(where).not.toHaveProperty("priceMin");
+  });
+
   it("applies size, gender, theme, and ownerId as equality filters", () => {
     const where = buildCostumeListWhere({
       size: "M",
