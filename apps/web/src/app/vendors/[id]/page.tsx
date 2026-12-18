@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { ExclamationTriangleIcon, ImageIcon } from "@radix-ui/react-icons";
 
 import { initialsFromName } from "@/components/chat/MessageAvatar";
+import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button";
@@ -35,12 +36,12 @@ function VendorCostumeTile({ costume }: { costume: ConversationCostumeSummary })
 
   return (
     <article className="group flex flex-col">
-      <Link href={href} className="flex flex-col" aria-label={costume.name}>
+      <Link href={href} className="flex flex-col rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label={`${costume.name}, ${costume.price_or_status}`}>
         <div className="costume-card-frame relative aspect-[3/4] w-full overflow-hidden bg-muted">
           {src ? (
             <img
               src={src}
-              alt={costume.name}
+              alt=""
               loading="lazy"
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
             />
@@ -51,7 +52,10 @@ function VendorCostumeTile({ costume }: { costume: ConversationCostumeSummary })
           )}
         </div>
         <div className="mt-3 space-y-1">
-          <p className="costume-card-price font-display text-lg text-primary">{costume.price_or_status}</p>
+          <p className={cn(
+            "font-display text-lg",
+            /\d|₱/.test(costume.price_or_status) ? "text-primary" : "text-muted-foreground"
+          )}>{costume.price_or_status}</p>
           <p className="line-clamp-2 font-display text-base leading-snug text-foreground transition-colors group-hover:text-primary">
             {costume.name}
           </p>
@@ -91,7 +95,7 @@ function ProfileNotFound() {
 
 function ProfileSkeleton() {
   return (
-    <div className="marketplace-shell flex flex-1 flex-col" aria-hidden="true">
+    <div className="marketplace-shell flex flex-1 flex-col" role="status" aria-label="Loading house">
       <header className="relative overflow-hidden border-b border-border bg-card">
         <div className="pointer-events-none absolute inset-0 marketplace-hero-glow" />
         <div className="marketplace-content relative py-8 sm:py-10">
@@ -126,6 +130,7 @@ export default function VendorPublicProfilePage() {
   const id = Number(params.id);
   const [profile, setProfile] = useState<VendorPublicProfile | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "notfound" | "error">("loading");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!Number.isFinite(id) || id <= 0) {
@@ -153,7 +158,7 @@ export default function VendorPublicProfilePage() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, reloadKey]);
 
   if (status === "loading") return <ProfileSkeleton />;
   if (status === "notfound") return <ProfileNotFound />;
@@ -161,11 +166,14 @@ export default function VendorPublicProfilePage() {
     return (
       <div className="marketplace-shell flex flex-1 flex-col">
         <div className="marketplace-content">
-          <Alert variant="destructive" className="rounded-xl">
-            <ExclamationTriangleIcon className="h-4 w-4" />
-            <AlertTitle>Could not load profile</AlertTitle>
-            <AlertDescription>Please try again in a moment.</AlertDescription>
-          </Alert>
+          <LoadFailure
+            title="This house did not load"
+            message="The profile could not be loaded. Retry, or go back to the catalog."
+            onRetry={() => setReloadKey((key) => key + 1)}
+          />
+          <Link href="/" className={cn(buttonVariants({ variant: "outline" }), "mt-4")}>
+            Back to marketplace
+          </Link>
         </div>
       </div>
     );
@@ -202,9 +210,7 @@ export default function VendorPublicProfilePage() {
               {profile.bio?.trim() ? (
                 <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">{profile.bio.trim()}</p>
               ) : null}
-              {profile.is_online ? (
-                <p className="text-sm text-muted-foreground">{formatActivityStatus(profile)}</p>
-              ) : null}
+              <p className="text-sm text-muted-foreground">{formatActivityStatus(profile)}</p>
             </div>
           </div>
         </div>
@@ -213,8 +219,8 @@ export default function VendorPublicProfilePage() {
       <div className="marketplace-content">
         <div className="mb-6 flex items-end justify-between gap-4">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Wardrobe</p>
-            <h2 className="mt-1 font-display text-2xl font-semibold text-foreground">Available costumes</h2>
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Collection</p>
+            <h2 className="mt-1 font-display text-2xl font-semibold text-foreground">Looks</h2>
           </div>
           <p className="text-sm tabular-nums text-muted-foreground">
             {profile.costumes.length} {profile.costumes.length === 1 ? "look" : "looks"}
@@ -228,10 +234,10 @@ export default function VendorPublicProfilePage() {
             ))}
           </div>
         ) : (
-          <div className="panel-card flex flex-col items-center gap-3 px-8 py-16 text-center">
-            <p className="font-display text-xl font-semibold text-foreground">No public listings yet</p>
-            <p className="max-w-sm text-sm text-muted-foreground">
-              This house hasn&apos;t published costumes to the marketplace.
+          <div className="flex flex-col items-start gap-2 rounded-2xl border border-border px-6 py-12">
+            <p className="font-display text-2xl font-semibold text-foreground">No looks published yet</p>
+            <p className="max-w-[52ch] text-sm leading-relaxed text-muted-foreground">
+              This house has not put a look on the floor.
             </p>
           </div>
         )}
