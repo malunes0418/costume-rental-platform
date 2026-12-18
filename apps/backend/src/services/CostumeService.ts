@@ -50,7 +50,7 @@ export class CostumeService {
     const genders = new Set<string>();
     const themes = new Set<string>();
     const prices: number[] = [];
-    for (const row of rows as Array<Record<string, unknown>>) {
+    for (const row of rows as unknown as Array<Record<string, unknown>>) {
       if (typeof row.size === "string" && row.size.trim()) sizes.add(row.size);
       if (typeof row.gender === "string" && row.gender.trim()) genders.add(row.gender);
       if (typeof row.theme === "string" && row.theme.trim()) themes.add(row.theme);
