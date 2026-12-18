@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 
 import { BrandWordmark } from "@/components/brand/BrandWordmark";
 import { cn } from "@/lib/utils";
@@ -8,6 +9,7 @@ type BrandLogoSize = "sm" | "md" | "lg";
 
 type BrandLogoProps = {
   className?: string;
+  href?: string;
   priority?: boolean;
   size?: BrandLogoSize;
   variant?: BrandLogoVariant;
@@ -126,17 +128,30 @@ function BrandLockup({ priority = false, size = "md" }: Pick<BrandLogoProps, "pr
 
 export function BrandLogo({
   className,
+  href,
   priority = false,
   size = "md",
   variant = "full",
 }: BrandLogoProps) {
+  const mark =
+    variant === "mark" ? (
+      <BrandMark priority={priority} size={size} />
+    ) : (
+      <BrandLockup priority={priority} size={size} />
+    );
+  if (!href) {
+    return <span className={cn("inline-flex items-center", className)}>{mark}</span>;
+  }
   return (
-    <span className={cn("inline-flex items-center", className)}>
-      {variant === "mark" ? (
-        <BrandMark priority={priority} size={size} />
-      ) : (
-        <BrandLockup priority={priority} size={size} />
+    <Link
+      href={href}
+      aria-label="SnapCos, back to the catalog"
+      className={cn(
+        "inline-flex items-center rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        className
       )}
-    </span>
+    >
+      {mark}
+    </Link>
   );
 }
