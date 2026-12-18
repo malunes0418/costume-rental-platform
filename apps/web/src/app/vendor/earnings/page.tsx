@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
 import { CardStackIcon } from "@radix-ui/react-icons";
 
+import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth";
 import { getPlatformFeeRate } from "@/lib/admin";
@@ -32,11 +33,14 @@ export default function VendorEarningsPage() {
   const { user } = useAuth();
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [platformFeeRate, setPlatformFeeRate] = useState(DEFAULT_PLATFORM_FEE_RATE);
 
   useEffect(() => {
     if (!user) return;
     async function fetchEarnings() {
+      setLoadError(null);
       try {
         const [value, settings] = await Promise.all([
           listVendorReservations(),
@@ -50,13 +54,14 @@ export default function VendorEarningsPage() {
           setPlatformFeeRate(settings.platform_fee_rate);
         }
       } catch {
-        // silent
+        setReservations([]);
+        setLoadError("Earnings did not load. The figures below are not a real ledger.");
       } finally {
         setLoading(false);
       }
     }
     void fetchEarnings();
-  }, [user]);
+  }, [reloadKey, user]);
 
   const ledger = useMemo(() => {
     const completedReservations = reservations.filter(
@@ -122,6 +127,21 @@ export default function VendorEarningsPage() {
           <Skeleton className="h-32 rounded-xl" />
         </div>
         <Skeleton className="mt-8 h-64 w-full rounded-xl" />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="mx-auto max-w-[1200px] px-6 py-12">
+        <LoadFailure
+          title="Earnings did not load"
+          message={loadError}
+          onRetry={() => {
+            setLoading(true);
+            setReloadKey((key) => key + 1);
+          }}
+        />
       </div>
     );
   }
