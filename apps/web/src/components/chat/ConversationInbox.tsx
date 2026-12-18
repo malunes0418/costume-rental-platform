@@ -119,16 +119,6 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
     };
   }, [conversationId, refreshInbox]);
 
-  useEffect(() => {
-    if (!inboxReady || opening || reservationId || conversationId) return;
-    if (inbox.length === 0) return;
-    const wide =
-      typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
-    if (inbox.length === 1 || wide) {
-      router.replace(`${basePath}?c=${inbox[0].id}`);
-    }
-  }, [basePath, conversationId, inbox, inboxReady, opening, reservationId, router]);
-
   const openInboxFromCostume = useCallback(
     async (
       payload: {
