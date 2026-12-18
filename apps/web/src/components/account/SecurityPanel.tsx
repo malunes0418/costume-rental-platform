@@ -79,7 +79,6 @@ function RequirementRow({ met, label }: { met: boolean; label: string }) {
 }
 
 export function SecurityPanel() {
-  const [usesGoogleSignIn, setUsesGoogleSignIn] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -98,7 +97,7 @@ export function SecurityPanel() {
   const canSubmit =
     requirements.minLength &&
     requirements.matches &&
-    (usesGoogleSignIn || currentPassword.trim().length > 0);
+    currentPassword.trim().length > 0;
 
   function resetForm() {
     setCurrentPassword("");
@@ -119,19 +118,19 @@ export function SecurityPanel() {
       toast.error("Passwords do not match.");
       return;
     }
-    if (!usesGoogleSignIn && !currentPassword.trim()) {
-      toast.error("Enter your current password, or check Google sign-in below.");
+    if (!currentPassword.trim()) {
+      toast.error("Enter your current password.");
       return;
     }
 
     setIsSaving(true);
     try {
       await changePassword({
-        ...(usesGoogleSignIn || !currentPassword ? {} : { current_password: currentPassword }),
+        current_password: currentPassword,
         new_password: newPassword,
       });
       resetForm();
-      toast.success(usesGoogleSignIn ? "Password set. You can now sign in with email too." : "Password updated.");
+      toast.success("Password updated.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Unable to update password.");
     } finally {
@@ -173,45 +172,27 @@ export function SecurityPanel() {
               <Shield className="size-4" aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-foreground">
-                {usesGoogleSignIn ? "Setting your first password" : "Update your password"}
+              <p className="text-sm font-medium text-foreground">Update your password</p>
+              <p className="mt-1 max-w-[52ch] text-xs leading-relaxed text-muted-foreground">
+                Enter the current password, then the new one. This form does not skip the current password.
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {usesGoogleSignIn
-                  ? "You signed in with Google and have not set a password yet. Choose one to also log in with email."
-                  : "Enter your current password, then choose a new one. Leave Google sign-in checked if you never set a password."}
-              </p>
-              <label className="mt-4 flex cursor-pointer items-center gap-3">
-                <input
-                  type="checkbox"
-                  checked={usesGoogleSignIn}
-                  onChange={(event) => {
-                    setUsesGoogleSignIn(event.target.checked);
-                    if (event.target.checked) setCurrentPassword("");
-                  }}
-                  className="size-4 rounded border-border accent-primary"
-                />
-                <span className="text-xs text-muted-foreground">I sign in with Google (no password yet)</span>
-              </label>
             </div>
           </div>
         </div>
 
         <div className="space-y-6 px-6 py-8 md:px-8">
-          {!usesGoogleSignIn ? (
-            <PasswordField
-              id="security-current-password"
-              label="Current password"
-              value={currentPassword}
-              onChange={setCurrentPassword}
-              autoComplete="current-password"
-              placeholder="Your existing password"
-            />
-          ) : null}
+          <PasswordField
+            id="security-current-password"
+            label="Current password"
+            value={currentPassword}
+            onChange={setCurrentPassword}
+            autoComplete="current-password"
+            placeholder="Your existing password"
+          />
 
           <PasswordField
             id="security-new-password"
-            label={usesGoogleSignIn ? "New password" : "New password"}
+            label="New password"
             value={newPassword}
             onChange={setNewPassword}
             autoComplete="new-password"
@@ -267,8 +248,6 @@ export function SecurityPanel() {
                       <Loader2 className="size-3.5 animate-spin" />
                       Saving…
                     </>
-                  ) : usesGoogleSignIn ? (
-                    "Set password"
                   ) : (
                     "Update password"
                   )}

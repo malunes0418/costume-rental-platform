@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 
 import { Sparkle } from "@/components/brand/Sparkle";
+import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
@@ -154,6 +155,8 @@ export function DeliveryPreferencesPanel({ nextUrl }: DeliveryPreferencesPanelPr
   const [savedLocations, setSavedLocations] = useState<SavedLocation[]>([]);
   const [preferences, setPreferences] = useState<FulfillmentPreferences | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [isSavingPreferences, setIsSavingPreferences] = useState(false);
   const [defaultLocationId, setDefaultLocationId] = useState("");
   const [deliveryWindowSlot, setDeliveryWindowSlot] = useState<FulfillmentWindowSlot>("AFTERNOON");
@@ -174,7 +177,9 @@ export function DeliveryPreferencesPanel({ nextUrl }: DeliveryPreferencesPanelPr
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          toast.error(error instanceof ApiError ? error.message : "Failed to load delivery preferences");
+          setSavedLocations([]);
+          setPreferences(null);
+          setLoadError(error instanceof ApiError ? error.message : "Failed to load delivery preferences");
         }
       })
       .finally(() => {
@@ -184,7 +189,7 @@ export function DeliveryPreferencesPanel({ nextUrl }: DeliveryPreferencesPanelPr
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
   const savedLocationId = preferences?.default_saved_location_id
     ? String(preferences.default_saved_location_id)
@@ -235,6 +240,10 @@ export function DeliveryPreferencesPanel({ nextUrl }: DeliveryPreferencesPanelPr
     } finally {
       setIsSavingPreferences(false);
     }
+  }
+
+  if (loadError) {
+    return <LoadFailure message={loadError} onRetry={() => setReloadKey((key) => key + 1)} />;
   }
 
   if (isLoading) {

@@ -6,7 +6,9 @@ import { toast } from "sonner";
 
 import { Sparkle } from "@/components/brand/Sparkle";
 import { SavedLocationFields } from "@/components/SavedLocationFields";
+import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { Button } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/ui/confirm-button";
 import {
   Dialog,
   DialogContent,
@@ -74,6 +76,8 @@ function AddressesLoadingSkeleton() {
 export function AddressesPanel() {
   const [savedLocations, setSavedLocations] = useState<SavedLocation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [locationDraft, setLocationDraft] = useState<SavedLocationInput>(() => emptyLocationDraft());
   const [editingLocationId, setEditingLocationId] = useState<number | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -85,6 +89,7 @@ export function AddressesPanel() {
   useEffect(() => {
     let cancelled = false;
     setIsLoading(true);
+    setLoadError(null);
 
     listSavedLocations()
       .then((locations) => {
@@ -92,7 +97,8 @@ export function AddressesPanel() {
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          toast.error(error instanceof ApiError ? error.message : "Failed to load addresses");
+          setSavedLocations([]);
+          setLoadError(error instanceof ApiError ? error.message : "Failed to load addresses");
         }
       })
       .finally(() => {
@@ -102,7 +108,7 @@ export function AddressesPanel() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
   function openAddModal() {
     setEditingLocationId(null);
@@ -225,6 +231,8 @@ export function AddressesPanel() {
         <div role="status" aria-live="polite" aria-busy="true" aria-label="Loading addresses">
           <AddressesLoadingSkeleton />
         </div>
+      ) : loadError ? (
+        <LoadFailure message={loadError} onRetry={() => setReloadKey((key) => key + 1)} />
       ) : savedLocations.length > 0 ? (
         <ul className="space-y-4">
           {savedLocations.map((location) => (
@@ -293,21 +301,23 @@ export function AddressesPanel() {
                   >
                     <Pencil className="size-3.5" />
                   </Button>
-                  <Button
+                  <ConfirmButton
                     type="button"
-                    variant="ghost"
-                    size="icon-sm"
                     aria-label={`Delete ${location.label}`}
-                    onClick={() => void handleDeleteLocation(location.id)}
+                    title={`Delete ${location.label}?`}
+                    description="Quotes that used this address need another one. This cannot be undone from here."
+                    confirmLabel="Delete address"
+                    destructive
                     disabled={deletingLocationId === location.id}
-                    className="text-muted-foreground hover:text-destructive"
+                    onConfirm={() => void handleDeleteLocation(location.id)}
+                    className="flex size-11 items-center justify-center rounded-full text-muted-foreground hover:text-destructive"
                   >
                     {deletingLocationId === location.id ? (
                       <Loader2 className="size-3.5 animate-spin" />
                     ) : (
                       <Trash2 className="size-3.5" />
                     )}
-                  </Button>
+                  </ConfirmButton>
                 </div>
               </article>
             </li>
