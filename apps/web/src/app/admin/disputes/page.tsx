@@ -62,6 +62,7 @@ export default function AdminDisputesPage() {
   const { user } = useAuth();
   const [rows, setRows] = useState<AdminDispute[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [actioning, setActioning] = useState(false);
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
@@ -101,10 +102,9 @@ export default function AdminDisputesPage() {
       });
       setRows(res.data || []);
       setTotal(res.total || 0);
+      setLoadError(null);
     } catch {
-      toast.error("Failed to load disputes.");
-      setRows([]);
-      setTotal(0);
+      setLoadError("Failed to load disputes.");
     } finally {
       setLoading(false);
     }
@@ -268,6 +268,8 @@ export default function AdminDisputesPage() {
         rows={rows}
         rowKey={(r) => r.id}
         loading={loading}
+        error={loadError}
+        onRetry={() => void load()}
         emptyTitle="No disputes"
         emptyDescription="Opened disputes will appear in this queue."
         onRowClick={(row) => void openDrawer(row)}

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { adminListUsers, adminUpdateUserRole, type AdminUser } from "@/lib/admin";
 import { toast } from "sonner";
+import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { MagnifyingGlassIcon, DotsHorizontalIcon, Pencil2Icon, ExclamationTriangleIcon } from "@radix-ui/react-icons";
@@ -29,14 +30,19 @@ export default function AdminUsersPage() {
   const [all, setAll]       = useState<AdminUser[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!user || user.role !== "ADMIN") return;
     adminListUsers()
-      .then((v) => setAll(Array.isArray(v) ? v : (v as any)?.data || []))
-      .catch(() => toast.error("Failed to load users."))
+      .then((v) => {
+        setAll(Array.isArray(v) ? v : (v as any)?.data || []);
+        setLoadError(null);
+      })
+      .catch(() => setLoadError("Failed to load users."))
       .finally(() => setLoading(false));
-  }, [user]);
+  }, [user, reloadKey]);
 
   const q = search.trim().toLowerCase();
   const items = q
@@ -83,7 +89,7 @@ export default function AdminUsersPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name or email…"
-            className="pl-9 h-9 text-xs rounded-xl border-border bg-card focus-visible:ring-0 shadow-sm"
+            className="h-10 rounded-xl border-border bg-card pl-9 text-xs shadow-sm"
           />
         </div>
       </div>
@@ -92,10 +98,18 @@ export default function AdminUsersPage() {
         <div className="space-y-2">
           {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-14 w-full rounded-xl" />)}
         </div>
+      ) : loadError && all.length === 0 ? (
+        <LoadFailure
+          message={loadError}
+          onRetry={() => {
+            setLoading(true);
+            setReloadKey((key) => key + 1);
+          }}
+        />
       ) : (
         <div className="rounded-xl border border-border divide-y divide-border bg-card">
           {items.length === 0 && (
-            <p className="px-6 py-16 text-center text-sm text-muted-foreground">No users found.</p>
+            <p className="px-6 py-16 text-sm text-muted-foreground">No users found.</p>
           )}
           {items.map((u) => (
             <div key={u.id} className="flex items-center justify-between gap-4 px-6 py-4 group transition-colors hover:bg-muted/30">

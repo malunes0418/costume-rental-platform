@@ -64,6 +64,7 @@ export default function AdminPayoutsPage() {
   const [balances, setBalances] = useState<AdminVendorBalance[]>([]);
   const [payouts, setPayouts] = useState<AdminPayout[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [actioning, setActioning] = useState(false);
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
@@ -100,11 +101,9 @@ export default function AdminPayoutsPage() {
         setPayouts(res.data || []);
         setTotal(res.total || 0);
       }
+      setLoadError(null);
     } catch {
-      toast.error("Failed to load payouts.");
-      setBalances([]);
-      setPayouts([]);
-      setTotal(0);
+      setLoadError("Failed to load payouts.");
     } finally {
       setLoading(false);
     }
@@ -349,6 +348,8 @@ export default function AdminPayoutsPage() {
           rows={orderedBalances}
           rowKey={(r) => r.vendor_id}
           loading={loading}
+          error={loadError}
+          onRetry={() => void load()}
           emptyTitle="No vendor balances"
           emptyDescription="Approved vendors with earnings will appear here."
           onRowClick={(row) => void openVendor(row.vendor_id)}
@@ -384,6 +385,8 @@ export default function AdminPayoutsPage() {
           rows={payouts}
           rowKey={(r) => r.id}
           loading={loading}
+          error={loadError}
+          onRetry={() => void load()}
           emptyTitle="No payouts yet"
           emptyDescription="Created payouts will appear here."
           onRowClick={setSelectedPayout}

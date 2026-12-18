@@ -20,6 +20,7 @@ import {
   ListingPhoto,
   type AdminDataTableColumn,
 } from "@/components/admin";
+import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Input } from "@/components/ui/input";
 import {
   MagnifyingGlassIcon,
@@ -76,6 +77,7 @@ export default function AdminInventoryPage() {
   const { user } = useAuth();
   const [items, setItems] = useState<AdminInventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [actioning, setActioning] = useState(false);
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
@@ -112,10 +114,9 @@ export default function AdminInventoryPage() {
       setItems(res.data || []);
       setTotal(res.total || 0);
       setSelected(new Set());
+      setLoadError(null);
     } catch {
-      toast.error("Failed to load global inventory.");
-      setItems([]);
-      setTotal(0);
+      setLoadError("Failed to load global inventory.");
     } finally {
       setLoading(false);
     }
@@ -299,14 +300,17 @@ export default function AdminInventoryPage() {
               />
             </div>
           </div>
-          <button
-            type="button"
-            disabled={actioning}
-            onClick={() => void applyBulk()}
-            className="inline-flex h-9 items-center rounded-xl border border-foreground bg-primary px-5 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40"
+          <ConfirmButton
+            disabled={actioning || selected.size === 0}
+            title="Apply this status?"
+            description={`Mark ${selected.size} selected look${selected.size === 1 ? "" : "s"} as ${bulkStatus.toLowerCase()}.`}
+            confirmLabel="Apply status"
+            destructive={bulkStatus === "HIDDEN" || bulkStatus === "FLAGGED"}
+            onConfirm={() => void applyBulk()}
+            className="inline-flex h-10 items-center rounded-xl border border-foreground bg-primary px-5 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-40"
           >
             Apply status
-          </button>
+          </ConfirmButton>
         </div>
       )}
 
@@ -315,6 +319,8 @@ export default function AdminInventoryPage() {
         rows={items}
         rowKey={(row) => row.id}
         loading={loading}
+        error={loadError}
+        onRetry={() => void load()}
         emptyTitle="No items found."
         emptyDescription="Try adjusting search or status filters."
         selectable

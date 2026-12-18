@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export type AdminDataTableColumn<T> = {
@@ -17,6 +18,8 @@ type AdminDataTableProps<T> = {
   rows: T[];
   rowKey: (row: T) => string | number;
   loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   emptyTitle?: string;
   emptyDescription?: string;
   onRowClick?: (row: T) => void;
@@ -33,6 +36,8 @@ export function AdminDataTable<T>({
   rows,
   rowKey,
   loading,
+  error,
+  onRetry,
   emptyTitle = "No results",
   emptyDescription,
   onRowClick,
@@ -53,11 +58,17 @@ export function AdminDataTable<T>({
     );
   }
 
+  if (error && rows.length === 0) {
+    return <LoadFailure message={error} onRetry={onRetry} />;
+  }
+
   if (rows.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-card py-20 text-center">
+      <div className="flex flex-col items-start gap-2 rounded-xl border border-border bg-card px-6 py-16">
         <p className="font-display text-2xl font-semibold text-foreground">{emptyTitle}</p>
-        {emptyDescription ? <p className="text-sm text-muted-foreground">{emptyDescription}</p> : null}
+        {emptyDescription ? (
+          <p className="max-w-[62ch] text-sm text-muted-foreground">{emptyDescription}</p>
+        ) : null}
       </div>
     );
   }
@@ -65,6 +76,21 @@ export function AdminDataTable<T>({
   const allSelected = selectable && rows.length > 0 && rows.every((row) => selectedKeys?.has(rowKey(row)));
 
   return (
+    <div className="space-y-3">
+      {error ? (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
+          <p className="text-sm text-foreground">{error}</p>
+          {onRetry ? (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="text-xs font-semibold uppercase tracking-widest text-primary"
+            >
+              Retry
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     <div className={cn("overflow-hidden rounded-xl border border-border bg-card", className)}>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
@@ -77,7 +103,7 @@ export function AdminDataTable<T>({
                     aria-label="Select all"
                     checked={!!allSelected}
                     onChange={() => onToggleSelectAll?.()}
-                    className="size-3.5 accent-[hsl(var(--primary))]"
+                    className="size-5 accent-[var(--primary)]"
                   />
                 </th>
               ) : null}
@@ -100,7 +126,15 @@ export function AdminDataTable<T>({
                     onRowClick && "cursor-pointer",
                     selected && "bg-primary/5"
                   )}
+                  tabIndex={onRowClick ? 0 : undefined}
                   onClick={() => onRowClick?.(row)}
+                  onKeyDown={(event) => {
+                    if (!onRowClick || event.target !== event.currentTarget) return;
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onRowClick(row);
+                    }
+                  }}
                 >
                   {selectable ? (
                     <td className="p-4" onClick={(e) => e.stopPropagation()}>
@@ -109,7 +143,7 @@ export function AdminDataTable<T>({
                         aria-label={`Select row ${key}`}
                         checked={!!selected}
                         onChange={() => onToggleSelect?.(row)}
-                        className="size-3.5 accent-[hsl(var(--primary))]"
+                        className="size-5 accent-[var(--primary)]"
                       />
                     </td>
                   ) : null}
@@ -125,6 +159,7 @@ export function AdminDataTable<T>({
         </table>
       </div>
       {footer ? <div className="border-t border-border px-4 py-3">{footer}</div> : null}
+    </div>
     </div>
   );
 }

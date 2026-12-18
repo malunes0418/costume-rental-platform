@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { adminListPendingVendors, adminListAllVendors, adminApproveVendor, adminRejectVendor, type PendingVendor } from "@/lib/admin";
 import { toast } from "sonner";
+import { LoadFailure } from "@/components/feedback/LoadFailure";
+import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CheckIcon, Cross2Icon } from "@radix-ui/react-icons";
 import { cn } from "@/lib/utils";
@@ -50,6 +52,8 @@ export default function AdminVendorsPage() {
   const [allVendors, setAllVendors]             = useState<PendingVendor[]>([]);
   
   const [loading, setLoading]     = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [actioning, setActioning] = useState<number | null>(null);
 
   useEffect(() => {
@@ -59,16 +63,22 @@ export default function AdminVendorsPage() {
     
     if (activeTab === "PENDING") {
       adminListPendingVendors()
-        .then((v) => setPendingVendors(Array.isArray(v) ? v : (v as any)?.data || []))
-        .catch(() => toast.error("Failed to load pending vendors."))
+        .then((v) => {
+          setPendingVendors(Array.isArray(v) ? v : (v as any)?.data || []);
+          setLoadError(null);
+        })
+        .catch(() => setLoadError("Failed to load pending vendors."))
         .finally(() => setLoading(false));
     } else {
       adminListAllVendors()
-        .then((v) => setAllVendors(Array.isArray(v) ? v : (v as any)?.data || []))
-        .catch(() => toast.error("Failed to load active vendors."))
+        .then((v) => {
+          setAllVendors(Array.isArray(v) ? v : (v as any)?.data || []);
+          setLoadError(null);
+        })
+        .catch(() => setLoadError("Failed to load active vendors."))
         .finally(() => setLoading(false));
     }
-  }, [user, activeTab]);
+  }, [user, activeTab, reloadKey]);
 
   async function handle(userId: number, action: "approve" | "reject") {
     if (!user) return;
@@ -125,6 +135,14 @@ export default function AdminVendorsPage() {
         <div className="space-y-3">
           {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-20 w-full rounded-xl" />)}
         </div>
+      ) : loadError && (activeTab === "PENDING" ? pendingVendors.length === 0 : allVendors.length === 0) ? (
+        <LoadFailure
+          message={loadError}
+          onRetry={() => {
+            setLoading(true);
+            setReloadKey((key) => key + 1);
+          }}
+        />
       ) : activeTab === "PENDING" ? (
         pendingVendors.length === 0 ? (
           <div className="flex flex-col items-center gap-4 border border-border bg-card rounded-xl py-28 text-center">
@@ -156,23 +174,28 @@ export default function AdminVendorsPage() {
                   {v.id_document_url ? <IdDocumentPreview url={v.id_document_url} /> : null}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
+                  <ConfirmButton
                     data-testid="admin-vendor-approve"
                     disabled={actioning === v.user_id}
-                    onClick={() => handle(v.user_id, "approve")}
-                    className="flex h-9 items-center gap-1.5 rounded-xl border border-emerald-400/40 px-4 text-[10px] font-semibold uppercase tracking-widest text-emerald-700 transition-colors hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-900/20 disabled:opacity-40"
+                    title="Approve this house?"
+                    description="They can publish looks after you approve the application."
+                    confirmLabel="Approve"
+                    onConfirm={() => handle(v.user_id, "approve")}
+                    className="flex h-10 items-center gap-1.5 rounded-xl border border-emerald-400/40 px-4 text-[10px] font-semibold uppercase tracking-widest text-emerald-700 transition-colors hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-900/20 disabled:opacity-40"
                   >
                     <CheckIcon className="size-3" /> Approve
-                  </button>
-                  <button
-                    type="button"
+                  </ConfirmButton>
+                  <ConfirmButton
                     disabled={actioning === v.user_id}
-                    onClick={() => handle(v.user_id, "reject")}
-                    className="flex h-9 items-center gap-1.5 rounded-xl border border-destructive/30 px-4 text-[10px] font-semibold uppercase tracking-widest text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-40"
+                    title="Reject this application?"
+                    description="The house stays closed until they apply again."
+                    confirmLabel="Reject"
+                    destructive
+                    onConfirm={() => handle(v.user_id, "reject")}
+                    className="flex h-10 items-center gap-1.5 rounded-xl border border-destructive/30 px-4 text-[10px] font-semibold uppercase tracking-widest text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-40"
                   >
                     <Cross2Icon className="size-3" /> Reject
-                  </button>
+                  </ConfirmButton>
                 </div>
               </div>
             ))}

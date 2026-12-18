@@ -12,6 +12,7 @@ import {
   type ReservationStatus,
 } from "@/lib/reservationStatus";
 import { toast } from "sonner";
+import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import {
@@ -57,6 +58,8 @@ export default function AdminReservationsPage() {
   const [all, setAll] = useState<AdminReservation[]>([]);
   const [filter, setFilter] = useState<"" | ReservationStatus>("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [selectedRes, setSelectedRes] = useState<AdminReservation | null>(null);
   const [actioning, setActioning] = useState(false);
 
@@ -64,9 +67,10 @@ export default function AdminReservationsPage() {
     if (!user || user.role !== "ADMIN") return;
     adminListReservations()
       .then((value) => setAll(Array.isArray(value) ? value : (value as never as { data?: AdminReservation[] })?.data || []))
-      .catch(() => toast.error("Failed to load reservations."))
+      .then(() => setLoadError(null))
+      .catch(() => setLoadError("Failed to load reservations."))
       .finally(() => setLoading(false));
-  }, [user]);
+  }, [user, reloadKey]);
 
   const items = filter ? all.filter((reservation) => reservation.status === filter) : all;
   const trackedStatuses = new Set<ReservationStatus>([
@@ -134,10 +138,18 @@ export default function AdminReservationsPage() {
             <Skeleton key={index} className="h-20 w-full rounded-xl" />
           ))}
         </div>
+      ) : loadError && all.length === 0 ? (
+        <LoadFailure
+          message={loadError}
+          onRetry={() => {
+            setLoading(true);
+            setReloadKey((key) => key + 1);
+          }}
+        />
       ) : (
         <div className="overflow-hidden rounded-xl border border-border bg-card">
           {items.length === 0 && (
-            <p className="px-6 py-16 text-center text-sm text-muted-foreground">
+            <p className="px-6 py-16 text-sm text-muted-foreground">
               No reservations match this filter.
             </p>
           )}

@@ -76,7 +76,7 @@ export function FilterChips({
               onRemove(chip.key);
             }
           }}
-          className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-brand-coral-soft px-3 py-1.5 text-xs font-semibold text-primary transition-[background,transform] hover:bg-primary/10 active:scale-[0.98]"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-primary/25 bg-brand-coral-soft px-3 py-1.5 text-xs font-semibold text-primary transition-[background,transform] hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.98] motion-reduce:active:scale-100"
         >
           {chip.label}
           <Cross2Icon className="size-3" />
