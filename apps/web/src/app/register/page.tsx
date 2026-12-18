@@ -25,9 +25,9 @@ import { ApiError } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 
 const TRUST_POINTS = [
-  { label: "Browse free", detail: "No credit card required to explore the collection" },
-  { label: "Save anything", detail: "Wishlist costumes and come back when you're ready" },
-  { label: "Book fast", detail: "Reserve in minutes — cancel anytime before delivery" },
+  { label: "Saved looks", detail: "Keep a rack of costumes and come back when the date is set" },
+  { label: "Pay by house", detail: "Dates, delivery, and payment stay with the house that owns the look" },
+  { label: "Open a house", detail: "The same account can list looks once the application is approved" },
 ] as const;
 
 const FLOATING_TAGS = [
@@ -46,6 +46,7 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [oauthError, setOauthError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -53,7 +54,6 @@ export default function RegisterPage() {
     if (!error) return;
 
     setOauthError(error);
-    toast.error(error);
     params.delete("oauthError");
     const query = params.toString();
     router.replace(query ? `/register?${query}` : "/register");
@@ -67,7 +67,12 @@ export default function RegisterPage() {
       toast.success("Account created — welcome to SnapCos.");
       router.replace(getDefaultPostLoginPath(authUser));
     } catch (e: unknown) {
-      toast.error(e instanceof ApiError ? e.message : "Registration failed");
+      const message = e instanceof ApiError ? e.message : "Registration failed";
+      setFormError(
+        /already/i.test(message)
+          ? `${message} Use Log in if this email is already a house account, or continue with Google.`
+          : message
+      );
       setIsSubmitting(false);
     }
   }
@@ -82,16 +87,6 @@ export default function RegisterPage() {
       <div className="relative z-10 flex flex-1 flex-col lg:flex-row">
         <main className="order-2 flex flex-1 items-center justify-center px-5 py-10 sm:px-8 lg:order-1 lg:py-14">
           <div className="w-full max-w-[26rem]">
-            <div className="mb-8 text-center lg:hidden">
-              <p className="costume-act-label flex items-center justify-center gap-2">
-                <Sparkle size="sm" animated={false} />
-                Casting call
-              </p>
-              <p className="mt-3 font-display text-2xl font-semibold text-foreground">
-                Create account
-              </p>
-            </div>
-
             <div className="login-ticket-panel animate-fade-up">
               <div
                 className="costume-ticket-notch costume-ticket-notch--left hidden sm:block"
@@ -102,19 +97,15 @@ export default function RegisterPage() {
                 aria-hidden="true"
               />
 
-              <div className="hidden space-y-2 lg:block">
-                <p className="costume-act-label">Join the cast</p>
-                <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
-                  Create account
+              <div className="space-y-2">
+                <BrandLogo size="sm" href="/" />
+                <h1 className="mt-5 text-balance font-display text-3xl font-semibold tracking-tight text-foreground">
+                  Join the cast
                 </h1>
-                <p className="text-sm text-muted-foreground">
-                  Start renting extraordinary costumes today.
+                <p className="max-w-[42ch] text-pretty text-sm leading-relaxed text-muted-foreground">
+                  One account for renting and listing.
                 </p>
               </div>
-
-              <p className="text-center text-sm text-muted-foreground lg:hidden">
-                Join SnapCos and start renting extraordinary costumes.
-              </p>
 
               {oauthError ? (
                 <Alert variant="destructive" className="mt-6 border-destructive/40">
@@ -143,9 +134,9 @@ export default function RegisterPage() {
                 <div className="space-y-2">
                   <Label
                     htmlFor="register-name"
-                    className="text-[0.625rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground"
+                    className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground"
                   >
-                    Full name
+                    Full name <span className="font-normal normal-case tracking-normal">(optional)</span>
                   </Label>
                   <Input
                     id="register-name"
@@ -154,16 +145,16 @@ export default function RegisterPage() {
                     type="text"
                     autoComplete="name"
                     placeholder="Your name"
-                    className="login-field text-foreground placeholder:text-muted-foreground/50"
+                    className="login-field text-base text-foreground placeholder:text-muted-foreground/50"
                   />
                 </div>
 
                 <div className="space-y-2">
                   <Label
                     htmlFor="register-email"
-                    className="text-[0.625rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground"
+                    className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground"
                   >
-                    Email <span className="text-destructive">*</span>
+                    Email
                   </Label>
                   <Input
                     id="register-email"
@@ -173,16 +164,16 @@ export default function RegisterPage() {
                     autoComplete="email"
                     required
                     placeholder="you@example.com"
-                    className="login-field text-foreground placeholder:text-muted-foreground/50"
+                    className="login-field text-base text-foreground placeholder:text-muted-foreground/50"
                   />
                 </div>
 
                 <div className="space-y-2">
                   <Label
                     htmlFor="register-password"
-                    className="text-[0.625rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground"
+                    className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground"
                   >
-                    Password <span className="text-destructive">*</span>
+                    Password
                   </Label>
                   <div className="relative">
                     <Input
@@ -193,18 +184,30 @@ export default function RegisterPage() {
                       autoComplete="new-password"
                       required
                       placeholder="········"
-                      className="login-field pr-12 text-foreground placeholder:text-muted-foreground/50"
+                      minLength={8}
+                      aria-invalid={formError ? true : undefined}
+                      aria-describedby="register-password-hint"
+                      className="login-field pr-14 text-base text-foreground placeholder:text-muted-foreground/50"
                     />
                     <button
                       type="button"
                       aria-label={showPassword ? "Hide password" : "Show password"}
                       onClick={() => setShowPassword((value) => !value)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                      className="absolute right-2 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                     </button>
                   </div>
-                  <p className="text-[0.625rem] text-muted-foreground">Use at least 8 characters.</p>
+                  <p id="register-password-hint" className="text-xs leading-relaxed text-muted-foreground">
+                    Use at least 8 characters. Email and password are required.
+                  </p>
+                  {formError ? (
+                    <Alert variant="destructive" className="border-destructive/40">
+                      <ExclamationTriangleIcon />
+                      <AlertTitle>Could not create the account</AlertTitle>
+                      <AlertDescription>{formError}</AlertDescription>
+                    </Alert>
+                  ) : null}
                 </div>
 
                 <Button
@@ -219,21 +222,9 @@ export default function RegisterPage() {
                       Creating account...
                     </>
                   ) : (
-                    "Create account"
+                    "Enter the house"
                   )}
                 </Button>
-
-                <p className="text-center text-[0.625rem] leading-relaxed text-muted-foreground">
-                  By creating an account, you agree to our{" "}
-                  <Link href="#" className="underline underline-offset-4 hover:text-foreground">
-                    Terms of Service
-                  </Link>{" "}
-                  and{" "}
-                  <Link href="#" className="underline underline-offset-4 hover:text-foreground">
-                    Privacy Policy
-                  </Link>
-                  .
-                </p>
               </form>
 
               <p className="mt-7 text-center text-xs text-muted-foreground">
@@ -289,9 +280,9 @@ export default function RegisterPage() {
             </p>
 
             <h2 className="mt-5 font-display text-[clamp(2.25rem,4vw,3.25rem)] font-semibold leading-[1.05] tracking-tight text-foreground">
-              Wear something
+              Step into
               <br />
-              <span className="hero-character-word inline-block text-primary">extraordinary.</span>
+              <span className="hero-character-word inline-block text-primary">character.</span>
             </h2>
 
             <p className="mt-5 max-w-[22rem] text-base leading-relaxed text-muted-foreground">
@@ -320,7 +311,7 @@ export default function RegisterPage() {
           </div>
 
           <div className="login-backstage-footer">
-            <BrandLogo size="sm" />
+            <BrandLogo size="sm" href="/" />
             <span>© {new Date().getFullYear()} SnapCos</span>
           </div>
         </aside>

@@ -15,6 +15,8 @@ export interface CostumeListQuery {
   sort?: string;
   page?: number;
   pageSize?: number;
+  priceMin?: number;
+  priceMax?: number;
 }
 
 /** Query for `GET /costumes/:id/availability`. */

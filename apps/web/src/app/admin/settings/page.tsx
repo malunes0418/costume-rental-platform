@@ -10,29 +10,39 @@ import {
 import { toast } from "sonner";
 import { AdminPageHeader } from "@/components/admin";
 import { Input } from "@/components/ui/input";
+import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function AdminSettingsPage() {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [feePercent, setFeePercent] = useState("10");
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [feePercent, setFeePercent] = useState("");
   const [flags, setFlags] = useState<AdminPlatformSettings["feature_flags"]>({
-    moderation_enabled: true,
-    disputes_enabled: true,
-    payouts_enabled: true,
+    moderation_enabled: false,
+    disputes_enabled: false,
+    payouts_enabled: false,
   });
 
   useEffect(() => {
     if (!user || user.role !== "ADMIN") return;
+    setLoading(true);
+    setLoadError(null);
     adminGetSettings()
       .then((settings) => {
         setFeePercent(String(Math.round(settings.platform_fee_rate * 10000) / 100));
         setFlags(settings.feature_flags);
+        setLoaded(true);
       })
-      .catch(() => toast.error("Failed to load settings."))
+      .catch(() => {
+        setLoaded(false);
+        setLoadError("Settings did not load. Nothing here can be saved until they do.");
+      })
       .finally(() => setLoading(false));
-  }, [user]);
+  }, [reloadKey, user]);
 
   async function save() {
     const rate = Number(feePercent) / 100;
@@ -61,6 +71,18 @@ export default function AdminSettingsPage() {
       <div className="space-y-6 p-6 md:p-10">
         <Skeleton className="h-10 w-48" />
         <Skeleton className="h-64 w-full max-w-xl rounded-xl" />
+      </div>
+    );
+  }
+
+  if (loadError || !loaded) {
+    return (
+      <div className="p-6 md:p-10">
+        <LoadFailure
+          title="Settings did not load"
+          message={loadError ?? "Settings did not load."}
+          onRetry={() => setReloadKey((key) => key + 1)}
+        />
       </div>
     );
   }
@@ -120,7 +142,7 @@ export default function AdminSettingsPage() {
 
         <button
           type="button"
-          disabled={saving}
+          disabled={saving || !loaded}
           onClick={() => void save()}
           className="rounded-xl bg-primary px-5 py-2.5 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground disabled:opacity-50"
         >

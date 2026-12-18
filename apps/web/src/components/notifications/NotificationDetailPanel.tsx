@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { BellIcon as Bell } from "@radix-ui/react-icons";
 
 import type { Notification } from "@/lib/account";
@@ -65,6 +66,12 @@ export function NotificationDetailPanel({ notification }: NotificationDetailPane
             {notification.message || "No additional details were provided."}
           </p>
         </div>
+
+        {/reservation|payment|booking/i.test(notification.type) ? (
+          <Link href="/reservations" className="inline-flex h-10 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline">
+            Open Pay by house
+          </Link>
+        ) : null}
 
         <div className="rounded-xl border border-border bg-muted/25 px-4 py-4">
           <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Received</p>

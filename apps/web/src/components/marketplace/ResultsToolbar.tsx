@@ -48,7 +48,7 @@ export function ResultsToolbar({
           <span className="text-muted-foreground"> of {total}</span>
         ) : null}{" "}
         <span className="text-xs font-semibold uppercase tracking-widest">
-          result{displayCount === 1 ? "" : "s"}
+          look{displayCount === 1 ? "" : "s"}
         </span>
       </p>
 
@@ -76,8 +76,9 @@ export function ResultsToolbar({
             type="button"
             onClick={() => onViewChange("grid")}
             aria-pressed={view === "grid"}
+            aria-label="Grid"
             className={cn(
-              "flex size-8 items-center justify-center rounded-md transition-colors",
+              "flex size-11 items-center justify-center rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
               view === "grid"
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -89,8 +90,9 @@ export function ResultsToolbar({
             type="button"
             onClick={() => onViewChange("list")}
             aria-pressed={view === "list"}
+            aria-label="List"
             className={cn(
-              "flex size-8 items-center justify-center rounded-md transition-colors",
+              "flex size-11 items-center justify-center rounded-md transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
               view === "list"
                 ? "bg-primary text-primary-foreground"
                 : "text-muted-foreground hover:bg-muted hover:text-foreground"

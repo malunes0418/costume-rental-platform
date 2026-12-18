@@ -181,7 +181,7 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
       onSubmit={handleSubmit}
       className={
         variant === "desktop"
-          ? "hidden flex-1 md:flex md:max-w-xl lg:max-w-2xl"
+          ? "hidden flex-1 sm:flex sm:max-w-xl lg:max-w-2xl"
           : "flex gap-2"
       }
     >
@@ -217,10 +217,10 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
             variant === "desktop" ? "Search costumes, themes, characters…" : "Search costumes…"
           }
           aria-label="Search costumes"
-          role="combobox"
-          aria-expanded={!isMarketplace && open}
-          aria-controls={listboxId}
-          aria-autocomplete="list"
+          role={isMarketplace ? "searchbox" : "combobox"}
+          aria-expanded={isMarketplace ? undefined : open}
+          aria-controls={isMarketplace ? undefined : listboxId}
+          aria-autocomplete={isMarketplace ? undefined : "list"}
           autoComplete="off"
           className="h-10 flex-1 border-0 bg-transparent px-2 shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-0"
         />

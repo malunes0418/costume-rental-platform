@@ -13,9 +13,13 @@ export class CostumeService {
   private fulfillmentService = new FulfillmentService();
 
   private costumeListQueryFromRequestQuery(q: Request["query"]): CostumeListQuery {
-    const { q: search, category, size, gender, theme, ownerId, sort, page, pageSize } = q;
+    const { q: search, category, size, gender, theme, ownerId, sort, page, pageSize, priceMin, priceMax } = q;
     const str = (v: unknown) => (typeof v === "string" ? v : undefined);
     const num = (v: unknown) => (v !== undefined && v !== "" && v !== null ? Number(v) : undefined);
+    const finite = (v: unknown) => {
+      const n = num(v);
+      return n !== undefined && Number.isFinite(n) ? n : undefined;
+    };
     return {
       q: str(search),
       category: str(category),
@@ -25,7 +29,43 @@ export class CostumeService {
       ownerId: num(ownerId),
       sort: str(sort),
       page: num(page),
-      pageSize: num(pageSize)
+      pageSize: num(pageSize),
+      priceMin: finite(priceMin),
+      priceMax: finite(priceMax)
+    };
+  }
+
+  async browseMetaFromRequestQuery(q: Request["query"]) {
+    const query = this.costumeListQueryFromRequestQuery(q);
+    return this.browseMeta({ q: query.q, category: query.category, ownerId: query.ownerId });
+  }
+
+  async browseMeta(query: Pick<CostumeListQuery, "q" | "category" | "ownerId">) {
+    const rows = await Costume.findAll({
+      where: buildCostumeListWhere(query),
+      attributes: ["size", "gender", "theme", "pricing_mode", "package_price", "base_price_per_day"],
+      raw: true
+    });
+    const sizes = new Set<string>();
+    const genders = new Set<string>();
+    const themes = new Set<string>();
+    const prices: number[] = [];
+    for (const row of rows as unknown as Array<Record<string, unknown>>) {
+      if (typeof row.size === "string" && row.size.trim()) sizes.add(row.size);
+      if (typeof row.gender === "string" && row.gender.trim()) genders.add(row.gender);
+      if (typeof row.theme === "string" && row.theme.trim()) themes.add(row.theme);
+      const amount =
+        row.pricing_mode === "PACKAGE" ? Number(row.package_price) : Number(row.base_price_per_day);
+      if (Number.isFinite(amount)) prices.push(amount);
+    }
+    const priceMin = prices.length ? Math.floor(Math.min(...prices)) : 0;
+    const priceMax = prices.length ? Math.ceil(Math.max(...prices)) : 10000;
+    return {
+      sizes: [...sizes].sort(),
+      genders: [...genders].sort(),
+      themes: [...themes].sort(),
+      priceMin,
+      priceMax: Math.max(priceMax, priceMin)
     };
   }
 

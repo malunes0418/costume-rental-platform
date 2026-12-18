@@ -19,6 +19,7 @@ import { ReservationsSidebar } from "@/components/reservations/ReservationsSideb
 import { SavedCartItem } from "@/components/reservations/SavedCartItem";
 import type { ViewMode } from "@/components/marketplace/ResultsToolbar";
 import { VendorCartSetupModal } from "@/components/VendorCartSetupModal";
+import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -119,6 +120,8 @@ export default function ReservationsPage() {
   const [savedLocations, setSavedLocations] = useState<SavedLocation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [layoutHint, setLayoutHint] = useState<ReservationsSkeletonVariant>(() => readLayoutHint());
   const [adjustmentFiles, setAdjustmentFiles] = useState<Record<number, File | null>>({});
   const [uploadingAdjustmentId, setUploadingAdjustmentId] = useState<number | null>(null);
@@ -318,6 +321,7 @@ export default function ReservationsPage() {
 
     let cancelled = false;
     setIsLoading(true);
+    setLoadError(null);
 
     Promise.all([myReservations(), myPayments(), listSavedLocations()])
       .then(async ([loadedReservations, loadedPayments, nextLocations]) => {
@@ -345,8 +349,7 @@ export default function ReservationsPage() {
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          toast.error(error instanceof ApiError ? error.message : "Failed to load reservations");
-          setHasLoadedOnce(true);
+          setLoadError(error instanceof ApiError ? error.message : "Failed to load reservations");
         }
       })
       .finally(() => {
@@ -358,7 +361,7 @@ export default function ReservationsPage() {
     return () => {
       cancelled = true;
     };
-  }, [user, isAuthLoading, router, refreshKey]);
+  }, [user, isAuthLoading, reloadKey, router, refreshKey]);
 
   async function reloadReservations() {
     const [nextReservations, nextPayments] = await Promise.all([myReservations(), myPayments()]);
@@ -522,7 +525,9 @@ export default function ReservationsPage() {
   const housePay = payByHouseTarget
     ? cartHousePayState(payByHouseTarget.group.items, payByHouseTarget.selectedItems)
     : null;
-  const lookLabel = housePay?.lookCount === 1 ? "look" : "looks";
+  const payableCount = housePay?.payableCount ?? 0;
+  const excludedLooks = housePay ? housePay.lookCount - housePay.payableCount : 0;
+  const lookLabel = payableCount === 1 ? "look" : "looks";
 
   return (
     <div className="min-h-screen reservations-shell">
@@ -725,7 +730,7 @@ export default function ReservationsPage() {
                       <dl className="space-y-2 text-sm">
                         <div className="flex items-baseline justify-between gap-4">
                           <dt className="text-muted-foreground">
-                            Subtotal ({housePay.lookCount} {lookLabel})
+                            Subtotal ({payableCount} {lookLabel})
                           </dt>
                           <dd className="tabular-nums text-foreground">
                             {housePay.priced ? formatPeso(housePay.totals.costumeSubtotal) : "—"}
@@ -745,6 +750,13 @@ export default function ReservationsPage() {
                             {housePay.priced ? formatPeso(housePay.totals.total) : "—"}
                           </dd>
                         </div>
+                        {excludedLooks > 0 ? (
+                          <p className="pt-1 text-sm leading-relaxed text-muted-foreground">
+                            {excludedLooks === 1
+                              ? "1 other look in this house is not in this total."
+                              : `${excludedLooks} other looks in this house are not in this total.`}
+                          </p>
+                        ) : null}
                         {housePay.priced ? null : (
                           <p className="pt-1 text-sm leading-relaxed text-muted-foreground">
                             Add dates and delivery to see the price.
@@ -764,6 +776,9 @@ export default function ReservationsPage() {
                       >
                         Pay {payByHouseTarget.group.vendorName}
                       </Button>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        Opens delivery for the looks in this total. Money moves after that step.
+                      </p>
                       <Link
                         href="/"
                         className={cn(
@@ -845,6 +860,12 @@ export default function ReservationsPage() {
                 })}
               </div>
             </section>
+          ) : cartVendorGroups.length === 0 && loadError ? (
+            <LoadFailure
+              title="Reservations did not load"
+              message={loadError}
+              onRetry={() => setReloadKey((key) => key + 1)}
+            />
           ) : cartVendorGroups.length === 0 ? (
             <div className="panel-card flex flex-col items-center gap-6 px-8 py-20 text-center sm:px-12 animate-fade-up">
               <div className="rounded-full border border-border bg-muted/40 p-5 text-muted-foreground/25">

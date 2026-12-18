@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     template: "%s | SnapCos",
   },
   description:
-    "Discover extraordinary costumes for any occasion. Browse, book, and wear with confidence.",
+    "Snap into character. Browse looks by size, theme, and budget, then book with the house that owns them.",
   keywords: ["costume rental", "cosplay", "party costumes", "theatrical costumes"],
   icons: {
     icon: "/icon.png",
@@ -37,14 +37,14 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "SnapCos - Premium Costume Rentals",
-    description: "Discover extraordinary costumes for any occasion.",
+    description: "Snap into character. Browse looks by size, theme, and budget.",
     type: "website",
     images: ["/brand/snapcos-lockup.png"],
   },
   twitter: {
     card: "summary_large_image",
     title: "SnapCos - Premium Costume Rentals",
-    description: "Discover extraordinary costumes for any occasion.",
+    description: "Snap into character. Browse looks by size, theme, and budget.",
     images: ["/brand/snapcos-lockup.png"],
   },
 };

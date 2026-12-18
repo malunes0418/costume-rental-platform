@@ -14,6 +14,7 @@ import {
 import { toast } from "sonner";
 
 import { Sparkle } from "@/components/brand/Sparkle";
+import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
@@ -156,6 +157,8 @@ export function NotificationsPanel() {
   const [savedPreferences, setSavedPreferences] = useState<NotificationPreferences | null>(null);
   const [preferences, setPreferences] = useState<NotificationPreferences | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -171,7 +174,7 @@ export function NotificationsPanel() {
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          toast.error(error instanceof ApiError ? error.message : "Failed to load notification preferences");
+          setLoadError(error instanceof ApiError ? error.message : "Failed to load notification preferences");
         }
       })
       .finally(() => {
@@ -181,7 +184,7 @@ export function NotificationsPanel() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [reloadKey]);
 
   const isDirty = useMemo(() => {
     if (!preferences || !savedPreferences) return false;
@@ -226,6 +229,10 @@ export function NotificationsPanel() {
     } finally {
       setIsSaving(false);
     }
+  }
+
+  if (loadError && !preferences) {
+    return <LoadFailure message={loadError} onRetry={() => setReloadKey((key) => key + 1)} />;
   }
 
   if (isLoading || !preferences) {

@@ -26,7 +26,8 @@ export default function MessagesPage() {
 
   useEffect(() => {
     if (!isLoading && !user) {
-      router.replace("/login?next=/messages");
+      const next = `${window.location.pathname}${window.location.search}`;
+      router.replace(`/login?next=${encodeURIComponent(next)}`);
     }
   }, [isLoading, router, user]);
 

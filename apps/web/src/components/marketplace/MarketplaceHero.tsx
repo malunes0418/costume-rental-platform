@@ -31,10 +31,11 @@ interface MarketplaceHeroProps {
   filteredCount?: number;
   query?: string;
   category?: string;
+  filtered?: boolean;
 }
 
-export function MarketplaceHero({ variant, total, filteredCount, query, category }: MarketplaceHeroProps) {
-  const hasFilters = Boolean(query || category);
+export function MarketplaceHero({ variant, total, filteredCount, query, category, filtered }: MarketplaceHeroProps) {
+  const hasFilters = filtered ?? Boolean(query || category);
   const matchingCount = filteredCount ?? total;
   const showMatching = hasFilters && matchingCount !== total;
   const browseTitle = query
@@ -79,34 +80,22 @@ export function MarketplaceHero({ variant, total, filteredCount, query, category
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl space-y-2">
             <p className="animate-fade-up text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              {hasFilters ? "Filtered browse" : "THE CATALOG · FRONT OF HOUSE"}
+              THE CATALOG · FRONT OF HOUSE
             </p>
             <h1
               className={cn(
-                "animate-fade-up-delay-1 font-display font-semibold tracking-tight text-foreground",
+                "animate-fade-up-delay-1 text-balance font-display font-semibold tracking-tight text-foreground",
                 hasFilters ? "text-2xl md:text-3xl lg:text-4xl" : "text-3xl md:text-4xl lg:text-5xl"
               )}
             >
               {browseTitle}
             </h1>
-            <p className="animate-fade-up-delay-2 max-w-lg text-sm leading-relaxed text-muted-foreground md:text-base">
+            <p className="animate-fade-up-delay-2 max-w-[62ch] text-pretty text-sm leading-relaxed text-muted-foreground md:text-base">
               {hasFilters
-                ? "Refine with filters or sort — every listing shows real pricing from verified vendors."
-                : "Filter by character, size, and budget — then snap into the look that fits the scene."}
+                ? "Size, gender, theme, and budget narrow this floor. The count under the hero is the number of matching looks."
+                : "Filter by size, gender, theme, and budget — then snap into the look that fits the scene."}
             </p>
           </div>
-          {total > 0 && (
-            <div className="animate-fade-up-delay-3 flex flex-wrap gap-3" role="list" aria-label="Browse summary">
-              <StatChip
-                label={showMatching ? "Matching" : "Available"}
-                value={showMatching ? matchingCount : total}
-                tone="coral"
-              />
-              {showMatching ? (
-                <StatChip label="In catalog" value={total} tone="default" />
-              ) : null}
-            </div>
-          )}
         </div>
       </div>
       <div className="navbar-stage-line" aria-hidden="true" />

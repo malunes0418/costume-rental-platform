@@ -25,7 +25,7 @@ import { useAuth } from "../../lib/auth";
 
 const BACKSTAGE_PERKS = [
   { label: "Saved costumes", detail: "Wishlist and favorites, synced across devices" },
-  { label: "Reservations", detail: "Upcoming rentals, receipts, and delivery details" },
+  { label: "Pay by house", detail: "Upcoming rentals, receipts, and delivery details" },
   { label: "Vendor tools", detail: "List looks and manage your house from the same account" },
 ] as const;
 
@@ -39,6 +39,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [oauthError, setOauthError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -68,9 +69,22 @@ export default function LoginPage() {
       await new Promise((resolve) => setTimeout(resolve, 400));
       router.replace(resolvePostLoginPath(authUser, next));
     } catch (e: unknown) {
-      toast.error(e instanceof ApiError ? e.message : "Login failed");
+      const message = e instanceof ApiError ? e.message : "Login failed";
+      setFormError(
+        /invalid credentials/i.test(message)
+          ? "That email and password did not match. Check both, or continue with Google if this address uses Google."
+          : message
+      );
       setIsSubmitting(false);
     }
+  }
+
+  if (isAuthLoading || user) {
+    return (
+      <p role="status" className="px-6 py-16 font-display text-2xl text-foreground">
+        Opening your house
+      </p>
+    );
   }
 
   return (
@@ -108,7 +122,7 @@ export default function LoginPage() {
           </div>
 
           <div className="login-backstage-footer">
-            <BrandLogo size="sm" />
+            <BrandLogo size="sm" href="/" />
             <span>© {new Date().getFullYear()} SnapCos</span>
           </div>
         </aside>
@@ -126,7 +140,7 @@ export default function LoginPage() {
               />
 
               <div className="space-y-2 text-center lg:text-left">
-                <BrandLogo size="sm" className="mx-auto lg:mx-0" />
+                <BrandLogo size="sm" href="/" className="mx-auto lg:mx-0" />
                 <p className="costume-act-label mt-5">BACKSTAGE</p>
                 <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">
                   Log in
@@ -156,43 +170,65 @@ export default function LoginPage() {
                     id="login-email"
                     data-testid="login-email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setFormError(null);
+                    }}
+                    aria-invalid={formError ? true : undefined}
+                    aria-describedby={formError ? "login-form-error" : undefined}
                     type="email"
                     autoComplete="email"
                     required
                     placeholder="you@example.com"
-                    className="login-field text-foreground placeholder:text-muted-foreground/50"
+                    className="login-field text-base text-foreground placeholder:text-muted-foreground/50"
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <Label
-                    htmlFor="login-password"
-                    className="text-[0.625rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground"
-                  >
-                    Password
-                  </Label>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <Label
+                      htmlFor="login-password"
+                      className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground"
+                    >
+                      Password
+                    </Label>
+                    <p className="max-w-[22ch] text-right text-xs leading-snug text-muted-foreground">
+                      No reset yet. Use Google below if this email is a Google account.
+                    </p>
+                  </div>
                   <div className="relative">
                     <Input
                       id="login-password"
                       data-testid="login-password"
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setFormError(null);
+                      }}
+                      aria-invalid={formError ? true : undefined}
+                      aria-describedby={formError ? "login-form-error" : undefined}
                       type={showPassword ? "text" : "password"}
                       autoComplete="current-password"
                       required
                       placeholder="········"
-                      className="login-field pr-12 text-foreground placeholder:text-muted-foreground/50"
+                      className="login-field pr-14 text-base text-foreground placeholder:text-muted-foreground/50"
                     />
                     <button
                       type="button"
                       aria-label={showPassword ? "Hide password" : "Show password"}
                       onClick={() => setShowPassword((value) => !value)}
-                      className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+                      className="absolute right-2 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                     </button>
                   </div>
+                  {formError ? (
+                    <Alert id="login-form-error" variant="destructive" className="border-destructive/40">
+                      <ExclamationTriangleIcon />
+                      <AlertTitle>Could not log in</AlertTitle>
+                      <AlertDescription>{formError}</AlertDescription>
+                    </Alert>
+                  ) : null}
                 </div>
 
                 <Button

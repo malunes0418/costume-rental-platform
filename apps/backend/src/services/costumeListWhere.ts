@@ -1,4 +1,4 @@
-import { Op, type WhereOptions } from "sequelize";
+import { Op, literal, where as sqlWhere, type WhereOptions } from "sequelize";
 import type { CostumeListQuery } from "../dto";
 import {
   KNOWN_BROWSE_CATEGORIES,
@@ -41,6 +41,16 @@ export function buildCostumeListWhere(query: CostumeListQuery): WhereOptions {
   if (query.gender) Object.assign(where, { gender: query.gender });
   if (query.theme) Object.assign(where, { theme: query.theme });
   if (query.ownerId !== undefined) Object.assign(where, { owner_id: query.ownerId });
+
+  const priceExpr = literal(
+    "CASE WHEN pricing_mode = 'PACKAGE' THEN COALESCE(package_price, 0) ELSE COALESCE(base_price_per_day, 0) END"
+  );
+  if (query.priceMin !== undefined && Number.isFinite(query.priceMin)) {
+    andParts.push(sqlWhere(priceExpr, { [Op.gte]: query.priceMin }));
+  }
+  if (query.priceMax !== undefined && Number.isFinite(query.priceMax)) {
+    andParts.push(sqlWhere(priceExpr, { [Op.lte]: query.priceMax }));
+  }
 
   if (andParts.length === 1) {
     Object.assign(where, andParts[0]);

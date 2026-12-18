@@ -185,7 +185,7 @@ function AccountSettingsPageContent() {
   const searchParams = useSearchParams();
   const nextUrl = searchParams.get("next");
 
-  const [activeTab, setActiveTab] = useState<SettingsTab>(nextUrl ? "addresses" : "personal");
+  const [activeTab, setActiveTab] = useState<SettingsTab>(nextUrl ? "delivery" : "personal");
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
@@ -207,30 +207,13 @@ function AccountSettingsPageContent() {
         <h1 className="mt-6 font-display text-3xl font-semibold text-foreground">Account settings</h1>
         <p className="mt-2 text-sm text-muted-foreground">Log in to manage your account.</p>
         <Link
-          href="/login"
+          href={nextUrl ? `/login?next=${encodeURIComponent(`/account/settings?next=${nextUrl}`)}` : "/login?next=/account/settings"}
           className="mt-6 inline-flex h-10 items-center rounded-md bg-primary px-6 text-[10px] font-semibold uppercase tracking-widest text-primary-foreground"
         >
           Log in
         </Link>
       </div>
     );
-  }
-
-  function renderPanel() {
-    switch (activeTab) {
-      case "personal":
-        return <PersonalInfoPanel />;
-      case "addresses":
-        return <AddressesPanel />;
-      case "security":
-        return <SecurityPanel />;
-      case "delivery":
-        return <DeliveryPreferencesPanel nextUrl={nextUrl} />;
-      case "notifications":
-        return <NotificationsPanel />;
-      default:
-        return null;
-    }
   }
 
   return (
@@ -271,7 +254,13 @@ function AccountSettingsPageContent() {
           <div className="size-9" />
         </div>
 
-        <div className="flex-1 px-6 py-8 md:px-10">{renderPanel()}</div>
+        <div className="flex-1 px-6 py-8 md:px-10">
+          <div className={activeTab === "personal" ? undefined : "hidden"}><PersonalInfoPanel /></div>
+          <div className={activeTab === "addresses" ? undefined : "hidden"}><AddressesPanel /></div>
+          <div className={activeTab === "security" ? undefined : "hidden"}><SecurityPanel /></div>
+          <div className={activeTab === "delivery" ? undefined : "hidden"}><DeliveryPreferencesPanel nextUrl={nextUrl} /></div>
+          <div className={activeTab === "notifications" ? undefined : "hidden"}><NotificationsPanel /></div>
+        </div>
       </div>
     </div>
   );

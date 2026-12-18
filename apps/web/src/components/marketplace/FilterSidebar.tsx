@@ -49,13 +49,15 @@ function FilterSection({ title, children }: { title: string; children: React.Rea
   );
 }
 
-function CheckboxOption({
+function RadioOption({
   id,
+  name,
   label,
   checked,
   onChange,
 }: {
   id: string;
+  name: string;
   label: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
@@ -64,7 +66,7 @@ function CheckboxOption({
     <label
       htmlFor={id}
       className={cn(
-        "flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors",
+        "flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors",
         checked
           ? "bg-brand-coral-soft/60 text-foreground"
           : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
@@ -72,10 +74,14 @@ function CheckboxOption({
     >
       <input
         id={id}
-        type="checkbox"
+        name={name}
+        type="radio"
         checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="size-4 shrink-0 rounded border-border accent-primary focus-visible:ring-2 focus-visible:ring-primary/30"
+        onClick={() => {
+          if (checked) onChange(false);
+        }}
+        onChange={() => onChange(true)}
+        className="size-4 shrink-0 border-border accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       />
       <span className={cn(checked && "font-medium text-foreground")}>{label}</span>
     </label>
@@ -118,11 +124,12 @@ export function MarketplaceFilterFields({
         if (facets.sizes.length === 0) return null;
         return (
           <FilterSection key="size" title="Size">
-            <div className="space-y-0.5">
+            <div className="space-y-0.5" role="radiogroup" aria-label="Size">
               {facets.sizes.map((size) => (
-                <CheckboxOption
+                <RadioOption
                   key={size}
                   id={`${idPrefix}-size-${size}`}
+                  name={`${idPrefix}-size`}
                   label={size}
                   checked={filters.size === size}
                   onChange={(checked) => onChange({ size: checked ? size : undefined })}
@@ -136,11 +143,12 @@ export function MarketplaceFilterFields({
         if (facets.genders.length === 0) return null;
         return (
           <FilterSection key="gender" title="Gender">
-            <div className="space-y-0.5">
+            <div className="space-y-0.5" role="radiogroup" aria-label="Gender">
               {facets.genders.map((gender) => (
-                <CheckboxOption
+                <RadioOption
                   key={gender}
                   id={`${idPrefix}-gender-${gender}`}
+                  name={`${idPrefix}-gender`}
                   label={gender}
                   checked={filters.gender === gender}
                   onChange={(checked) => onChange({ gender: checked ? gender : undefined })}
@@ -154,11 +162,12 @@ export function MarketplaceFilterFields({
         if (facets.themes.length === 0) return null;
         return (
           <FilterSection key="theme" title="Theme">
-            <div className="max-h-40 space-y-0.5 overflow-y-auto pr-1">
+            <div className="max-h-48 space-y-0.5 overflow-y-auto pr-1" role="radiogroup" aria-label="Theme">
               {facets.themes.map((theme) => (
-                <CheckboxOption
+                <RadioOption
                   key={theme}
                   id={`${idPrefix}-theme-${theme}`}
+                  name={`${idPrefix}-theme`}
                   label={theme}
                   checked={filters.theme === theme}
                   onChange={(checked) => onChange({ theme: checked ? theme : undefined })}
@@ -168,6 +177,7 @@ export function MarketplaceFilterFields({
           </FilterSection>
         );
       case "price":
+        if (loading) return <FacetSectionSkeleton key="price" title="Price range" rows={2} />;
         return (
           <FilterSection key="price" title="Price range">
             <div className="flex items-center gap-2">
@@ -181,7 +191,7 @@ export function MarketplaceFilterFields({
                   if (!Number.isFinite(val)) return;
                   onChange({ priceMin: Math.min(Math.max(val, priceBounds.min), priceMax) });
                 }}
-                className="h-9 rounded-lg text-sm"
+                className="h-10 rounded-lg text-base"
                 aria-label="Minimum price"
               />
               <span className="text-muted-foreground">–</span>
@@ -195,7 +205,7 @@ export function MarketplaceFilterFields({
                   if (!Number.isFinite(val)) return;
                   onChange({ priceMax: Math.max(Math.min(val, priceBounds.max), priceMin) });
                 }}
-                className="h-9 rounded-lg text-sm"
+                className="h-10 rounded-lg text-base"
                 aria-label="Maximum price"
               />
             </div>
@@ -208,8 +218,8 @@ export function MarketplaceFilterFields({
                 onChange={(lo, hi) => onChange({ priceMin: lo, priceMax: hi })}
               />
             </div>
-            <p className="mt-2 text-xs text-muted-foreground">
-              ₱{priceMin.toLocaleString()} – ₱{priceMax.toLocaleString()}
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              ₱{priceMin.toLocaleString()} – ₱{priceMax.toLocaleString()}. Per day, or the package price when the look is sold as a set.
             </p>
           </FilterSection>
         );
@@ -259,6 +269,9 @@ export function FilterSidebar({
           </span>
         ) : null}
       </div>
+      <p className="mb-5 max-w-[28ch] text-xs leading-relaxed text-muted-foreground">
+        Category stays in the top rail. Size, gender, and theme each keep one value.
+      </p>
 
       <MarketplaceFilterFields
         filters={filters}

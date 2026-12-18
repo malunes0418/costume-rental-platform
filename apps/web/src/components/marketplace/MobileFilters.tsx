@@ -90,7 +90,7 @@ export function MobileFilters({
               }}
               disabled={activeCount === 0}
             >
-              Clear facets
+              Clear filters
             </Button>
             <Button
               type="button"

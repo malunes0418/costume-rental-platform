@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { NotificationDetailPanel } from "@/components/notifications/NotificationDetailPanel";
 import { NotificationRow } from "@/components/notifications/NotificationRow";
 import { NotificationsHero } from "@/components/notifications/NotificationsHero";
+import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api";
@@ -60,6 +61,8 @@ function NotificationsPageContent() {
   const searchParams = useSearchParams();
   const [items, setItems] = useState<Notification[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [markingAll, setMarkingAll] = useState(false);
 
   useEffect(() => {
@@ -73,13 +76,15 @@ function NotificationsPageContent() {
     let cancelled = false;
     setIsLoading(true);
 
+    setLoadError(null);
     myNotifications()
       .then((notifications) => {
         if (!cancelled) setItems(notifications);
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          toast.error(error instanceof ApiError ? error.message : "Failed to load notifications");
+          setItems([]);
+          setLoadError(error instanceof ApiError ? error.message : "Failed to load notifications");
         }
       })
       .finally(() => {
@@ -89,7 +94,7 @@ function NotificationsPageContent() {
     return () => {
       cancelled = true;
     };
-  }, [isAuthLoading, user]);
+  }, [isAuthLoading, reloadKey, user]);
 
   const selectedId = useMemo(() => {
     const value = searchParams.get("notification");
@@ -101,7 +106,8 @@ function NotificationsPageContent() {
 
   const selectedNotification = useMemo(() => {
     if (items.length === 0) return null;
-    return items.find((item) => item.id === selectedId) || items[0];
+    if (selectedId == null) return null;
+    return items.find((item) => item.id === selectedId) ?? null;
   }, [items, selectedId]);
 
   useEffect(() => {
@@ -207,6 +213,12 @@ function NotificationsPageContent() {
               <Skeleton className="mt-4 h-24 w-full" />
             </div>
           </div>
+        ) : loadError ? (
+          <LoadFailure
+            title="The call board did not load"
+            message={loadError}
+            onRetry={() => setReloadKey((key) => key + 1)}
+          />
         ) : items.length === 0 ? (
           <div className="panel-card flex flex-col items-center gap-6 px-8 py-20 text-center animate-fade-up">
             <div className="rounded-full border border-border bg-brand-gold-soft/50 p-5 text-accent-foreground/40">

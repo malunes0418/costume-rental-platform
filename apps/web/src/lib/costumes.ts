@@ -57,7 +57,17 @@ export type CostumeListQuery = Partial<{
   sort: "price_asc" | "price_desc";
   page: number;
   pageSize: number;
+  priceMin: number;
+  priceMax: number;
 }>;
+
+export type CostumeBrowseMeta = {
+  sizes: string[];
+  genders: string[];
+  themes: string[];
+  priceMin: number;
+  priceMax: number;
+};
 
 export type CostumeDetailResponse = {
   costume: Costume;
@@ -96,6 +106,12 @@ function toQueryString(q: Record<string, unknown>) {
 
 export function listCostumes(query: CostumeListQuery) {
   return apiFetch<PaginatedResult<Costume>>(`/api/costumes${toQueryString(query)}`);
+}
+
+export function listCostumeBrowseMeta(
+  query: Pick<CostumeListQuery, "q" | "category" | "ownerId">
+) {
+  return apiFetch<CostumeBrowseMeta>(`/api/costumes/meta${toQueryString(query)}`);
 }
 
 export function getCostume(id: number) {

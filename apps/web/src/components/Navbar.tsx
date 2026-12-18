@@ -237,7 +237,7 @@ function NavbarInner() {
                         <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
                           <Link href="/reservations">
                             <CalendarDays className="size-3.5 shrink-0 text-primary/80" />
-                            Reservations
+                            Pay by house
                           </Link>
                         </DropdownMenuItem>
                         <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
@@ -268,7 +268,7 @@ function NavbarInner() {
                         <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
                           <Link href="/admin">
                             <Shield className="size-3.5 shrink-0 text-primary/80" />
-                            Admin Dashboard
+                            Housekeeping
                           </Link>
                         </DropdownMenuItem>
                       </div>
@@ -282,7 +282,7 @@ function NavbarInner() {
                         <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
                           <Link href="/vendor">
                             <Store className="size-3.5 shrink-0 text-primary/80" />
-                            Vendor Dashboard
+                            Front of house
                           </Link>
                         </DropdownMenuItem>
                         <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
@@ -374,7 +374,7 @@ function NavbarInner() {
                       ? [
                           ...(user?.role !== "ADMIN"
                             ? [
-                                { href: "/reservations", label: "Reservations" },
+                                { href: "/reservations", label: "Pay by house" },
                                 {
                                   href: "/messages",
                                   label: "Messages",
@@ -385,9 +385,9 @@ function NavbarInner() {
                               ]
                             : []),
                           ...(user?.role === "ADMIN"
-                            ? [{ href: "/admin", label: "Admin Dashboard" }]
+                            ? [{ href: "/admin", label: "Housekeeping" }]
                             : [
-                                { href: "/vendor", label: "Vendor Dashboard" },
+                                { href: "/vendor", label: "Front of house" },
                                 { href: "/vendor/subscription", label: "Subscription" },
                               ]),
                         ]
