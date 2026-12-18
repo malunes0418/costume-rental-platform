@@ -9,6 +9,7 @@ import { ReservationCostumePicker } from "@/components/chat/ReservationCostumePi
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/ui/confirm-button";
 import { resolveApiAsset } from "@/lib/assets";
 import type { Payment, ReservationWithItems } from "@/lib/account";
 import type { DeliveryOrder, ReservationAdjustment } from "@/lib/fulfillment";
@@ -259,16 +260,18 @@ export function ActiveReservationCard({
 
             {reservation.status === "PENDING_PAYMENT" &&
             !hasActivePaymentForReservation(reservationPayments) ? (
-              <Button
+              <ConfirmButton
                 type="button"
-                variant="destructive"
-                size="sm"
-                className={actionLabelClass}
-                onClick={onCancel}
+                className="inline-flex h-10 items-center rounded-full bg-destructive px-4 text-[10px] font-semibold uppercase tracking-widest text-destructive-foreground"
                 disabled={handoffActionId === reservation.id}
+                title="Cancel this reservation?"
+                description="An open PayMongo checkout for this booking may stay pending until it expires."
+                confirmLabel="Cancel reservation"
+                destructive
+                onConfirm={onCancel}
               >
                 Cancel reservation
-              </Button>
+              </ConfirmButton>
             ) : null}
 
             {firstItem?.costume_id ? (

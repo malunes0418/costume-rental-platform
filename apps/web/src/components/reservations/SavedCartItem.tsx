@@ -6,6 +6,7 @@ import { ImageIcon, TrashIcon } from "@radix-ui/react-icons";
 import type { ViewMode } from "@/components/marketplace/ResultsToolbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/ui/confirm-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { resolveApiAsset } from "@/lib/assets";
@@ -91,17 +92,19 @@ export function SavedCartItem({
                 Setup
               </span>
             )}
-            <Button
+            <ConfirmButton
               type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="size-7 bg-background/90 text-muted-foreground shadow-sm backdrop-blur-sm hover:text-destructive"
-              onClick={onRemove}
+              className="flex size-11 items-center justify-center rounded-full bg-background/90 text-muted-foreground shadow-sm hover:text-destructive"
               disabled={isRemoving}
               aria-label={`Remove ${title} from saved cart`}
+              title={`Remove ${title}?`}
+              description="Dates and delivery on this look are discarded."
+              confirmLabel="Remove look"
+              destructive
+              onConfirm={onRemove}
             >
               <TrashIcon className="size-3.5" />
-            </Button>
+            </ConfirmButton>
           </div>
         </div>
 
