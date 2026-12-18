@@ -16,6 +16,7 @@ import {
   AdminQueueBanner,
   type AdminDataTableColumn,
 } from "@/components/admin";
+import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   adminGetModerationQueue,
@@ -130,6 +131,8 @@ export default function AdminOverviewPage() {
   const [pendingVendors, setPendingVendors] = useState<PendingVendor[]>([]);
   const [flagged, setFlagged] = useState<AdminInventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!user || user.role !== "ADMIN") return;
@@ -148,6 +151,7 @@ export default function AdminOverviewPage() {
       })
       .catch(() => {
         if (!cancelled) {
+          setLoadError("Unable to load platform overview.");
           setOverview(null);
           setPendingVendors([]);
           setFlagged([]);
@@ -160,7 +164,7 @@ export default function AdminOverviewPage() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, reloadKey]);
 
   const vendorColumns: AdminDataTableColumn<PendingVendor>[] = useMemo(
     () => [
@@ -238,7 +242,14 @@ export default function AdminOverviewPage() {
   if (!overview) {
     return (
       <div className="p-6 md:p-10">
-        <AdminPageHeader title="Housekeeping" description="Unable to load platform overview." />
+        <LoadFailure
+          title="Housekeeping is unavailable"
+          message={loadError || "Unable to load platform overview."}
+          onRetry={() => {
+            setLoading(true);
+            setReloadKey((key) => key + 1);
+          }}
+        />
       </div>
     );
   }

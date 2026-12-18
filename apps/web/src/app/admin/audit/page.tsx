@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { adminListAuditLogs, type AdminAuditLog } from "@/lib/admin";
-import { toast } from "sonner";
 import {
   AdminPageHeader,
   AdminDataTable,
@@ -34,6 +33,7 @@ export default function AdminAuditPage() {
   const [pageSize] = useState(20);
   const [total, setTotal] = useState(0);
   const [drawer, setDrawer] = useState<AdminAuditLog | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQ(q.trim()), 250);
@@ -57,10 +57,9 @@ export default function AdminAuditPage() {
       });
       setRows(res.data || []);
       setTotal(res.total || 0);
+      setLoadError(null);
     } catch {
-      toast.error("Failed to load audit logs.");
-      setRows([]);
-      setTotal(0);
+      setLoadError("Failed to load audit logs.");
     } finally {
       setLoading(false);
     }
@@ -139,6 +138,8 @@ export default function AdminAuditPage() {
         rows={rows}
         rowKey={(r) => r.id}
         loading={loading}
+        error={loadError}
+        onRetry={() => void load()}
         emptyTitle="No audit entries"
         emptyDescription="Admin actions will appear here as they happen."
         onRowClick={setDrawer}

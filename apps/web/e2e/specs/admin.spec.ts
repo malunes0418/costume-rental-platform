@@ -14,6 +14,7 @@ test("admin approves a pending vendor", async ({ adminPage }) => {
   );
   await expect(row).toBeVisible();
   await row.getByTestId("admin-vendor-approve").click();
+  await adminPage.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
   await expect(row).toHaveCount(0);
   await adminPage.getByRole("button", { name: /all vendors/i }).click();
   await expect(adminPage.getByText(ACCOUNTS.pendingVendor.email)).toBeVisible();

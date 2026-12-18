@@ -62,6 +62,7 @@ export default function AdminModerationPage() {
   const [pageSize] = useState(20);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [actioning, setActioning] = useState(false);
   const [flagged, setFlagged] = useState<AdminInventoryItem[]>([]);
   const [reports, setReports] = useState<AdminContentReport[]>([]);
@@ -102,16 +103,14 @@ export default function AdminModerationPage() {
         pageSize,
       });
       setTotal(res.total || 0);
+      setLoadError(null);
       if (tab === "flagged") {
         setFlagged((res.data as AdminInventoryItem[]) || []);
       } else {
         setReports((res.data as AdminContentReport[]) || []);
       }
     } catch {
-      toast.error("Failed to load moderation queue.");
-      setFlagged([]);
-      setReports([]);
-      setTotal(0);
+      setLoadError("Failed to load moderation queue.");
     } finally {
       setLoading(false);
     }
@@ -299,6 +298,8 @@ export default function AdminModerationPage() {
           rows={flagged}
           rowKey={(r) => r.id}
           loading={loading}
+          error={loadError}
+          onRetry={() => void load()}
           emptyTitle="No flagged listings"
           emptyDescription="Flagged costumes will appear here."
           onRowClick={setDrawerCostume}
@@ -334,6 +335,8 @@ export default function AdminModerationPage() {
           rows={reports}
           rowKey={(r) => r.id}
           loading={loading}
+          error={loadError}
+          onRetry={() => void load()}
           emptyTitle="No open reports"
           emptyDescription="Content reports awaiting review will appear here."
           onRowClick={setDrawerReport}
