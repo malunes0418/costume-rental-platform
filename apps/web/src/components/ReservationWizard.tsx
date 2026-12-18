@@ -64,6 +64,12 @@ const STEP_LABELS: Record<WizardStep, string> = {
   review: "Review"
 };
 
+function startOfLocalDay(date: Date) {
+  const next = new Date(date);
+  next.setHours(0, 0, 0, 0);
+  return next;
+}
+
 function fmtMoney(value: number) {
   return `₱${currencyFormatter.format(Number(value) || 0)}`;
 }
@@ -375,6 +381,10 @@ export function ReservationWizard({
         toast.error("Please choose start and end dates.");
         return;
       }
+      if (startOfLocalDay(startDate) < startOfLocalDay(new Date()) || startOfLocalDay(endDate) < startOfLocalDay(startDate)) {
+        toast.error("Choose dates that start today or later, and end on or after the start.");
+        return;
+      }
       setStep(profileComplete ? "review" : "delivery");
       return;
     }
@@ -401,6 +411,10 @@ export function ReservationWizard({
     }
     if (!startDate || !endDate) {
       toast.error("Please choose dates first.");
+      return;
+    }
+    if (startOfLocalDay(startDate) < startOfLocalDay(new Date()) || startOfLocalDay(endDate) < startOfLocalDay(startDate)) {
+      toast.error("Choose dates that start today or later, and end on or after the start.");
       return;
     }
     if (!supportsDeliveryBooking(data.effective_fulfillment)) {
@@ -519,7 +533,13 @@ export function ReservationWizard({
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar mode="single" selected={startDate} onSelect={handleStartDateSelect} initialFocus />
+                    <Calendar
+                      mode="single"
+                      selected={startDate}
+                      onSelect={handleStartDateSelect}
+                      disabled={(date) => date < startOfLocalDay(new Date())}
+                      initialFocus
+                    />
                   </PopoverContent>
                 </Popover>
               </div>
@@ -543,7 +563,13 @@ export function ReservationWizard({
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar mode="single" selected={endDate} onSelect={handleEndDateSelect} initialFocus />
+                    <Calendar
+                      mode="single"
+                      selected={endDate}
+                      onSelect={handleEndDateSelect}
+                      disabled={(date) => date < startOfLocalDay(startDate ?? new Date())}
+                      initialFocus
+                    />
                   </PopoverContent>
                 </Popover>
               </div>

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ExclamationTriangleIcon as AlertCircle } from "@radix-ui/react-icons";
 import { toast } from "sonner";
 
 import { CostumeCard } from "@/components/CostumeCard";
@@ -20,16 +19,17 @@ import {
   ReservationWizard,
   type ReservationWizardIntent
 } from "@/components/ReservationWizard";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { addCostumeToCart, getFulfillmentPreferences, listSavedLocations, myWishlist } from "../../../lib/account";
+import { LoadFailure } from "@/components/feedback/LoadFailure";
+import { getFulfillmentPreferences, listSavedLocations, myWishlist } from "../../../lib/account";
 import { ApiError } from "../../../lib/api";
 import { resolveApiAsset } from "../../../lib/assets";
 import { useAuth } from "../../../lib/auth";
-import { useCart } from "../../../lib/CartContext";
 import { useMessenger } from "@/lib/MessengerContext";
 import {
+  fulfillmentFeesForBookingMethods,
   FULFILLMENT_WINDOW_LABELS,
   normalizeSavedLocationId,
+  resolveDeliveryBookingMethods,
   type FulfillmentPreferences,
   type SavedLocation
 } from "../../../lib/fulfillment";
@@ -128,7 +128,6 @@ export default function CostumeDetailPage() {
   const id = Number(params.id);
 
   const { user, isLoading: isAuthLoading } = useAuth();
-  const { openCart, triggerRefresh } = useCart();
   const { openThread } = useMessenger();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -136,6 +135,8 @@ export default function CostumeDetailPage() {
 
   const [data, setData] = useState<CostumeDetailResponse | null>(null);
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviewsError, setReviewsError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [relatedItems, setRelatedItems] = useState<Costume[]>([]);
   const [savedIds, setSavedIds] = useState<Set<number>>(() => new Set());
   const [savedLocations, setSavedLocations] = useState<SavedLocation[]>([]);
@@ -163,25 +164,36 @@ export default function CostumeDetailPage() {
     setIsLoading(true);
     setError(null);
 
-    Promise.all([getCostume(id), listCostumeReviews(id)])
-      .then(([detail, nextReviews]) => {
+    getCostume(id)
+      .then((detail) => {
         if (cancelled) return;
         setData(detail);
-        setReviews(nextReviews);
       })
       .catch((nextError: unknown) => {
         if (cancelled) return;
+        setData(null);
         setError(nextError instanceof ApiError ? nextError.message : "Failed to load costume");
       })
       .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    listCostumeReviews(id)
+      .then((nextReviews) => {
         if (cancelled) return;
-        setIsLoading(false);
+        setReviews(nextReviews);
+        setReviewsError(null);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setReviews([]);
+        setReviewsError("Reviews did not load. The look is still here.");
       });
 
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, reloadKey]);
 
   useEffect(() => {
     if (!user || user.role === "ADMIN") {
@@ -369,7 +381,7 @@ export default function CostumeDetailPage() {
 
   function openWizard(intent: ReservationWizardIntent) {
     if (isOwnCostume) return;
-    if (intent === "reserve" && !hasRentalDates()) return;
+    if (!hasRentalDates()) return;
     if (!user) {
       const next = `/costumes/${id}`;
       toast.message(intent === "reserve" ? "Reserve this look" : "Add to cart", {
@@ -385,35 +397,16 @@ export default function CostumeDetailPage() {
     setWizardOpen(true);
   }
 
-  async function handleAddToCart() {
-    if (isOwnCostume || isAddingToCart) return;
-    if (!user) {
-      const next = `/costumes/${id}`;
-      toast.message("Add to cart", {
-        description: "Log in to save costumes to your cart.",
-        action: {
-          label: "Log in",
-          onClick: () => window.location.assign(`/login?next=${encodeURIComponent(next)}`)
-        }
-      });
-      return;
-    }
-
-    setIsAddingToCart(true);
-    try {
-      const result = await addCostumeToCart(id);
-      triggerRefresh();
-      toast.success(result.alreadyInCart ? "Already in your cart." : "Added to cart.");
-      openCart();
-    } catch (nextError: unknown) {
-      toast.error(nextError instanceof Error ? nextError.message : "Failed to add to cart");
-    } finally {
-      setIsAddingToCart(false);
-    }
+  function handleAddToCart() {
+    openWizard("cart");
   }
 
   if (user?.role === "ADMIN") {
-    return null;
+    return (
+      <p role="status" className="px-6 py-16 font-display text-2xl text-foreground">
+        Opening Housekeeping
+      </p>
+    );
   }
 
   if (isLoading) {
@@ -433,11 +426,14 @@ export default function CostumeDetailPage() {
               </li>
             </ol>
           </nav>
-          <Alert variant="destructive" className="rounded-xl">
-            <AlertCircle className="h-4 w-4" />
-            <AlertTitle>Error</AlertTitle>
-            <AlertDescription>{error ?? "Not found"}</AlertDescription>
-          </Alert>
+          <LoadFailure
+            title={error ? "This look did not load" : "This look is not on the floor"}
+            message={error ?? "It may be unpublished or the link is out of date."}
+            onRetry={error ? () => {
+              setIsLoading(true);
+              setReloadKey((key) => key + 1);
+            } : undefined}
+          />
         </div>
       </div>
     );
@@ -463,10 +459,22 @@ export default function CostumeDetailPage() {
     ? `/?category=${encodeURIComponent(browseCategory)}`
     : "/";
 
+  const fulfillmentFee = data.effective_fulfillment
+    ? fulfillmentFeesForBookingMethods(
+        data.effective_fulfillment,
+        resolveDeliveryBookingMethods(data.effective_fulfillment)
+      )
+    : 0;
   const pricingNote =
     data.costume.pricing_mode === "PACKAGE"
-      ? `Includes ${data.costume.package_included_days} day${data.costume.package_included_days === 1 ? "" : "s"}. ${packagePricingNote}`
-      : "Delivery and return included. Choose dates to see your quote.";
+      ? `Look price covers ${data.costume.package_included_days} day${data.costume.package_included_days === 1 ? "" : "s"}. ${packagePricingNote}. ${
+          fulfillmentFee > 0
+            ? `Delivery and return add ${fmtMoney(fulfillmentFee)}.`
+            : "Delivery and return are included."
+        }`
+      : fulfillmentFee > 0
+        ? `The quote is the look only. Delivery and return add ${fmtMoney(fulfillmentFee)}.`
+        : "Delivery and return are included. Choose dates to see the look price.";
 
   const purchasePanelProps = {
     name: data.costume.name,
@@ -561,6 +569,11 @@ export default function CostumeDetailPage() {
               }
               headingId="costume-reviews"
             >
+              {reviewsError ? (
+                <p role="status" className="mb-4 max-w-[62ch] text-sm leading-relaxed text-muted-foreground">
+                  {reviewsError}
+                </p>
+              ) : null}
               <CostumeReviewsSection
                 reviews={reviews}
                 avgRating={data.avgRating}
