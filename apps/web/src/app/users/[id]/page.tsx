@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { ExclamationTriangleIcon } from "@radix-ui/react-icons";
 
 import { initialsFromName } from "@/components/chat/MessageAvatar";
+import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button";
@@ -54,7 +55,7 @@ function ProfileNotFound() {
 
 function ProfileSkeleton() {
   return (
-    <div className="marketplace-shell flex flex-1 flex-col" aria-hidden="true">
+    <div className="marketplace-shell flex flex-1 flex-col" role="status" aria-label="Loading profile">
       <div className="marketplace-content py-10">
         <div className="mx-auto flex max-w-lg flex-col items-center gap-4 text-center">
           <Skeleton className="size-20 rounded-full" />
@@ -73,7 +74,8 @@ export default function RenterPublicProfilePage() {
   const router = useRouter();
   const { user, isLoading: isAuthLoading } = useAuth();
   const [profile, setProfile] = useState<RenterPublicProfile | null>(null);
-  const [status, setStatus] = useState<"loading" | "ready" | "notfound" | "error">("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "notfound" | "error" | "signedout">("loading");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (isAuthLoading) return;
@@ -84,7 +86,7 @@ export default function RenterPublicProfilePage() {
     }
 
     if (!user) {
-      router.replace(loginNextHref(id));
+      setStatus("signedout");
       return;
     }
 
@@ -99,7 +101,7 @@ export default function RenterPublicProfilePage() {
       .catch((error: unknown) => {
         if (cancelled) return;
         if (error instanceof ApiError && error.status === 401) {
-          router.replace(loginNextHref(id));
+          setStatus("signedout");
           return;
         }
         if (error instanceof ApiError && error.status === 404) {
@@ -112,20 +114,39 @@ export default function RenterPublicProfilePage() {
     return () => {
       cancelled = true;
     };
-  }, [id, isAuthLoading, router, user]);
+  }, [id, isAuthLoading, reloadKey, router, user]);
 
   if (isAuthLoading || status === "loading") return <ProfileSkeleton />;
+
+  if (status === "signedout") {
+    return (
+      <div className="marketplace-shell flex flex-1 flex-col">
+        <div className="marketplace-content flex flex-col items-start gap-4 py-16">
+          <h1 className="font-display text-3xl font-semibold text-foreground">Sign in to view this profile</h1>
+          <p className="max-w-[52ch] text-sm leading-relaxed text-muted-foreground">
+            Renter profiles are visible after you log in.
+          </p>
+          <Link href={loginNextHref(id)} className={cn(buttonVariants(), "h-10")}>
+            Log in
+          </Link>
+        </div>
+      </div>
+    );
+  }
   if (status === "notfound") return <ProfileNotFound />;
 
   if (status === "error" || !profile) {
     return (
       <div className="marketplace-shell flex flex-1 flex-col">
         <div className="marketplace-content">
-          <Alert variant="destructive" className="rounded-xl">
-            <ExclamationTriangleIcon className="h-4 w-4" />
-            <AlertTitle>Could not load profile</AlertTitle>
-            <AlertDescription>Please try again in a moment.</AlertDescription>
-          </Alert>
+          <LoadFailure
+            title="This profile did not load"
+            message="Retry, or go back to the catalog."
+            onRetry={() => setReloadKey((key) => key + 1)}
+          />
+          <Link href="/" className={cn(buttonVariants({ variant: "outline" }), "mt-4")}>
+            Back to marketplace
+          </Link>
         </div>
       </div>
     );
@@ -138,7 +159,12 @@ export default function RenterPublicProfilePage() {
   return (
     <div className="marketplace-shell flex flex-1 flex-col">
       <div className="marketplace-content py-10">
-        <div className="mx-auto flex max-w-lg flex-col items-center gap-5 text-center">
+        <nav aria-label="Breadcrumb" className="mb-8">
+          <Link href="/messages" className="text-sm text-muted-foreground hover:text-primary">
+            Messages
+          </Link>
+        </nav>
+        <div className="mx-auto flex max-w-lg flex-col items-start gap-5">
           <span className="relative inline-flex shrink-0">
             <Avatar className="size-20 border border-primary/20 bg-primary/10 md:size-24">
               {avatarSrc ? <AvatarImage src={avatarSrc} alt="" className="object-cover" /> : null}
@@ -154,13 +180,26 @@ export default function RenterPublicProfilePage() {
             ) : null}
           </span>
           <div className="space-y-2">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">Public profile</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
+              {user?.id === id ? "Your public face" : "Public profile"}
+            </p>
             <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground">{displayName}</h1>
             {showActivity ? <p className="text-sm text-muted-foreground">{formatActivityStatus(profile)}</p> : null}
           </div>
-          <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-            This is a minimal public profile. Reservation history, payments, and account settings stay private.
+          <p className="max-w-[52ch] text-pretty text-sm leading-relaxed text-muted-foreground">
+            {user?.id === id
+              ? "This is what other people see. Reservation history and payments stay on your account."
+              : "Reservation history, payments, and account settings stay private."}
           </p>
+          {user?.id === id ? (
+            <Link href="/account/settings" className={cn(buttonVariants(), "h-10")}>
+              Account settings
+            </Link>
+          ) : (
+            <Link href="/messages" className={cn(buttonVariants({ variant: "outline" }), "h-10")}>
+              Back to messages
+            </Link>
+          )}
         </div>
       </div>
     </div>
