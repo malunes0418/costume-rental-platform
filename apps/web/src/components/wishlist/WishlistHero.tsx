@@ -43,8 +43,7 @@ export function WishlistHero({ savedCount, categoryCount }: WishlistHeroProps) {
             Wishlist
           </h1>
           <p className="animate-fade-up-delay-2 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
-            Looks you&apos;ve hearted live here — compare styles, revisit favorites, and reserve when the character
-            clicks.
+            Looks you hearted. Open one to check the house, the dates, and the price before you reserve.
           </p>
         </div>
 

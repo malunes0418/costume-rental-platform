@@ -4,12 +4,11 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { HeartIcon as Heart } from "@radix-ui/react-icons";
-import { toast } from "sonner";
-
 import { CostumeCard, CostumeCardSkeleton } from "@/components/CostumeCard";
 import { ResultsToolbar, type ViewMode } from "@/components/marketplace/ResultsToolbar";
 import { WishlistHero } from "@/components/wishlist/WishlistHero";
 import { WishlistSidebar } from "@/components/wishlist/WishlistSidebar";
+import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "../../lib/api";
@@ -63,6 +62,8 @@ export default function WishlistPage() {
   const router = useRouter();
   const [items, setItems] = useState<WishlistItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [view, setView] = useState<ViewMode>("grid");
 
   const costumes = useMemo(
@@ -90,12 +91,16 @@ export default function WishlistPage() {
     }
     let cancelled = false;
     setIsLoading(true);
+    setLoadError(null);
     myWishlist()
       .then((res) => {
         if (!cancelled) setItems(res);
       })
       .catch((e: unknown) => {
-        if (!cancelled) toast.error(e instanceof ApiError ? e.message : "Failed to load wishlist");
+        if (!cancelled) {
+          setItems([]);
+          setLoadError(e instanceof ApiError ? e.message : "Failed to load wishlist");
+        }
       })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
@@ -103,12 +108,22 @@ export default function WishlistPage() {
     return () => {
       cancelled = true;
     };
-  }, [user, isAuthLoading, router]);
+  }, [user, isAuthLoading, reloadKey, router]);
 
   function handleWishlistChange(costumeId: number, saved: boolean) {
     if (!saved) {
       setItems((current) => current.filter((item) => item.costume_id !== costumeId));
     }
+  }
+
+  if (isAuthLoading) {
+    return (
+      <div className="min-h-screen account-page-shell" role="status" aria-label="Loading wishlist">
+        <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-10">
+          <Skeleton className="h-10 w-56" />
+        </div>
+      </div>
+    );
   }
 
   if (!user) {
@@ -201,16 +216,18 @@ export default function WishlistPage() {
                   />
                 ))}
               </div>
+            ) : loadError ? (
+              <LoadFailure
+                title="The rack did not load"
+                message={loadError}
+                onRetry={() => setReloadKey((key) => key + 1)}
+              />
             ) : (
-              <div className="panel-card flex flex-col items-center gap-6 px-8 py-20 text-center animate-fade-up">
-                <div className="rounded-full border border-border bg-brand-coral-soft/50 p-5 text-primary/40">
-                  <Heart className="size-10" />
-                </div>
-                <div className="max-w-sm space-y-2">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">Empty rack</p>
+              <div className="flex flex-col items-start gap-4 rounded-2xl border border-border px-6 py-12 animate-fade-up">
+                <div className="max-w-[52ch] space-y-2">
                   <p className="font-display text-2xl font-semibold text-foreground">Nothing saved yet</p>
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    Tap the heart on any costume in the marketplace to add it here.
+                  <p className="text-pretty text-sm leading-relaxed text-muted-foreground">
+                    Use the heart on a look in the catalog. It lands on this rack.
                   </p>
                 </div>
                 <Link
