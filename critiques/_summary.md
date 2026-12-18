@@ -1,6 +1,6 @@
 # Phase 3 — before / after
 
-Source audit of the pages the page pass actually changed. Critique files were not re-scored. `npx impeccable detect` ran on those files on 19 Dec 2026, 7:20am Asia/Manila. Exit 0: no primary findings. Twenty advisories, all in `apps/web/src/app/globals.css`, all `design-system-radius` or `design-system-color`. No browser, no URL scan.
+Source audit of the pages the page pass actually changed. Critique files were not re-scored. `npx impeccable detect` ran on those files on 18 Dec 2026, 11:21pm Asia/Manila. Exit 0: no primary findings. Twenty advisories, all in `apps/web/src/app/globals.css`, all `design-system-radius` or `design-system-color`. No browser, no URL scan.
 
 `DESIGN.md` only records `0.75rem` radii and five named colors. Pill chrome (`border-radius: 9999px`) is the house control shape, so those radius advisories are catalog gaps, not new slop. The `#000` at `globals.css` line 590 is a category-rail mask stop, not a fill.
 
