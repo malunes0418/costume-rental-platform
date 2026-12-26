@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError } from "./api";
 import { useAuth } from "./auth";
+import { mergeIncomingMessage, mergeLoadedMessages } from "./conversationMessages";
 import {
   MESSAGE_MAX_LENGTH,
   conversationEvents,
@@ -53,14 +54,7 @@ export function useConversationThread(
       try {
         const next = await listConversationMessages(conversationId);
         if (generation !== generationRef.current) return;
-        setMessages((current) => {
-          const serverIds = new Set(next.map((message) => Number(message.id)));
-          const locals = current.filter((message) => {
-            const id = Number(message.id);
-            return id < 0 || !serverIds.has(id);
-          });
-          return [...next, ...locals];
-        });
+        setMessages((current) => mergeLoadedMessages(current, next));
         setLoadError(null);
       } catch (error: unknown) {
         if (generation !== generationRef.current) return;
@@ -107,19 +101,7 @@ export function useConversationThread(
       const incomingId = Number(incoming.id);
       if (!Number.isFinite(incomingId)) return;
 
-      setMessages((current) => {
-        if (current.some((message) => Number(message.id) === incomingId)) return current;
-        const next = [
-          ...current.filter((message) => Number(message.id) >= 0),
-          { ...incoming, id: incomingId }
-        ];
-        const serverIds = new Set(next.map((message) => Number(message.id)));
-        const locals = current.filter((message) => {
-          const id = Number(message.id);
-          return id < 0 || !serverIds.has(id);
-        });
-        return [...next, ...locals];
-      });
+      setMessages((current) => mergeIncomingMessage(current, { ...incoming, id: incomingId }));
     };
 
     conversationEvents.addEventListener("message", onMessage);
