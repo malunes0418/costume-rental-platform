@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
+import { AccountShell } from "@/components/account/AccountShell";
 import { ConversationInbox } from "@/components/chat/ConversationInbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth";
@@ -34,5 +35,9 @@ export default function MessagesPage() {
   if (isLoading) return <MessagesPageFallback />;
   if (!user) return null;
 
-  return <ConversationInbox basePath="/messages" />;
+  return (
+    <AccountShell title="Messages" description="Conversations with shops and renters.">
+      <ConversationInbox basePath="/messages" />
+    </AccountShell>
+  );
 }

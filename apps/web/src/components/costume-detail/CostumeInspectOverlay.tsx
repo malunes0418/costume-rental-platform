@@ -198,7 +198,7 @@ export function CostumeInspectOverlay({
         <DialogPrimitive.Content className="costume-inspect-shell fixed inset-0 z-[110] flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col border-0 p-0 shadow-none outline-none">
           <DialogTitle className="sr-only">Inspect costume photos</DialogTitle>
           <DialogDescription className="sr-only">
-            Scroll or pinch to zoom, drag to pan. Use arrow keys to change looks. Escape closes.
+            Scroll or pinch to zoom, drag to pan. Use arrow keys to change photos. Escape closes.
           </DialogDescription>
 
           <div className="flex items-center justify-between gap-4 px-4 py-3 sm:px-6">
@@ -224,7 +224,7 @@ export function CostumeInspectOverlay({
                 type="button"
                 onClick={() => stepLook(-1)}
                 className="absolute left-2 top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full text-[oklch(0.94_0.012_60)] transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold sm:left-4"
-                aria-label="Previous look"
+                aria-label="Previous photo"
               >
                 <ChevronLeftIcon className="size-6" />
               </button>
@@ -259,7 +259,7 @@ export function CostumeInspectOverlay({
                 type="button"
                 onClick={() => stepLook(1)}
                 className="absolute right-2 top-1/2 z-10 flex size-10 -translate-y-1/2 items-center justify-center rounded-full text-[oklch(0.94_0.012_60)] transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold sm:right-4"
-                aria-label="Next look"
+                aria-label="Next photo"
               >
                 <ChevronRightIcon className="size-6" />
               </button>
@@ -292,7 +292,7 @@ export function CostumeInspectOverlay({
                       ? "border-primary opacity-100"
                       : "border-transparent opacity-55 hover:opacity-90"
                   )}
-                  aria-label={`Inspect look ${index + 1}`}
+                  aria-label={`Inspect photo ${index + 1}`}
                 >
                   <img src={image.src} alt="" className="h-full w-full object-cover" />
                   {index === selectedIndex ? (

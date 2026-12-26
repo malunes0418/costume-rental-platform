@@ -9,13 +9,12 @@ import {
   RocketIcon,
 } from "@radix-ui/react-icons";
 
-import { Sparkle } from "@/components/brand/Sparkle";
-import { CostumeCard } from "@/components/CostumeCard";
 import { VendorApplicationPreviewDialog } from "@/components/VendorApplicationPreview";
 import { Skeleton } from "@/components/ui/skeleton";
 import { resolveApiAsset } from "@/lib/assets";
 import { useAuth } from "@/lib/auth";
 import { useMessenger } from "@/lib/MessengerContext";
+import { getCostumePricingSummary } from "@/lib/pricing";
 import { getReservationStatusMeta, type ReservationStatus } from "@/lib/reservationStatus";
 import { cn } from "@/lib/utils";
 import {
@@ -29,19 +28,19 @@ import {
 
 const HOUSE_CUES = [
   {
-    step: "01",
-    title: "Audition",
-    copy: "Share your boutique details and a real identity document for manual review.",
+    step: "1",
+    title: "Apply",
+    copy: "Share your shop details and an identity document for review.",
   },
   {
-    step: "02",
-    title: "Rehearse drafts",
+    step: "2",
+    title: "Prepare listings",
     copy: "Build listings in private while your application is under review.",
   },
   {
-    step: "03",
-    title: "Open night",
-    copy: "Once approved, move your best pieces live and start receiving requests.",
+    step: "3",
+    title: "Go live",
+    copy: "Once approved, publish listings and start receiving requests.",
   },
 ] as const;
 
@@ -197,7 +196,7 @@ export default function VendorOverviewPage() {
   }
 
   const vendorStatus = profile?.vendorStatus ?? "NONE";
-  const storeName = profile?.profile?.business_name || user?.name || "Your atelier";
+  const storeName = profile?.profile?.business_name || user?.name || "Your shop";
   const needsPayment = profile?.blockingReasons.includes("PAYMENT_DETAILS_REQUIRED") ?? false;
 
   if (vendorStatus === "NONE") {
@@ -239,65 +238,46 @@ export default function VendorOverviewPage() {
 function ProspectOverview() {
   return (
     <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
-      <header className="relative mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
-        <div className="vendor-hero-glow pointer-events-none absolute inset-0" aria-hidden="true" />
-        <Sparkle
-          size="md"
-          className="pointer-events-none absolute right-[11%] top-[16%] opacity-80 max-sm:hidden"
-        />
-        <Sparkle
-          size="sm"
-          animated={false}
-          className="pointer-events-none absolute bottom-[22%] left-[7%] opacity-55 max-sm:hidden"
-        />
-
-        <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-xl space-y-4">
-            <p className="animate-fade-up flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              <Sparkle size="sm" animated={false} />
-              Vendor House · Opening
-            </p>
-            <h1 className="animate-fade-up-delay-1 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-6xl">
-              Turn your wardrobe into a curated{" "}
-              <span className="italic text-primary">house</span>.
+      <header className="mb-8 rounded-lg border border-border bg-card px-6 py-6">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-xl space-y-3">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              Open your shop
             </h1>
-            <p className="animate-fade-up-delay-2 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
-              Audition once, rehearse private drafts, and publish your strongest pieces the moment the house is approved.
+            <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
+              Apply once, prepare private drafts, and publish listings after approval.
             </p>
             <div className="animate-fade-up-delay-3 flex flex-wrap gap-3 pt-2">
               <Link
                 href="/vendor/apply"
-                className="hover-snap inline-flex h-11 items-center justify-center rounded-md bg-primary px-6 text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-coral transition-colors hover:bg-primary/90"
+                className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
               >
                 Start application
               </Link>
               <Link
                 href="/vendor/subscription"
-                className="inline-flex h-11 items-center justify-center rounded-xl border border-border px-6 text-xs font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-muted"
+                className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
               >
                 View plans
               </Link>
             </div>
           </div>
 
-          <div className="animate-fade-up-delay-3 flex flex-wrap gap-3" role="list" aria-label="House path">
-            <StatChip label="Gate" value="Apply" tone="coral" />
-            <StatChip label="While you wait" value="Drafts" tone="gold" />
-            <StatChip label="After approval" value="Live" />
+          <div className="flex flex-wrap gap-3" role="list" aria-label="Application steps">
+            <StatChip label="Apply" value="1" />
+            <StatChip label="Drafts" value="2" />
+            <StatChip label="Live" value="3" />
           </div>
         </div>
       </header>
 
       <div className="grid gap-8 lg:grid-cols-[0.95fr_1.05fr]">
-        <div className="animate-fade-up space-y-4 rounded-2xl border border-border bg-muted/30 p-6">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Call sheet
+        <div className="space-y-3 rounded-lg border border-border bg-card p-6">
+          <p className="text-lg font-semibold text-foreground">
+            How approval works
           </p>
-          <p className="font-display text-3xl font-semibold text-foreground">
-            Three cues to opening night.
-          </p>
-          <p className="max-w-prose text-sm leading-7 text-muted-foreground">
-            Clear gates. Real review. Momentum even before you go live.
+          <p className="max-w-prose text-sm leading-6 text-muted-foreground">
+            Apply, prepare drafts while you wait, then publish after approval.
           </p>
         </div>
 
@@ -334,37 +314,26 @@ function PendingOverview({
 }) {
   return (
     <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
-      <header className="relative mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
-        <div className="vendor-hero-glow pointer-events-none absolute inset-0" aria-hidden="true" />
-        <Sparkle
-          size="md"
-          className="pointer-events-none absolute right-[12%] top-[18%] opacity-80 max-sm:hidden"
-        />
-
-        <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-xl space-y-4">
-            <p className="animate-fade-up flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              <Sparkle size="sm" animated={false} />
-              Vendor House · In the wings
-            </p>
-            <h1 className="animate-fade-up-delay-1 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-6xl">
-              {storeName} is under{" "}
-              <span className="italic text-primary">review</span>.
+      <header className="mb-8 rounded-lg border border-border bg-card px-6 py-6">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-xl space-y-3">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              {storeName} is under review
             </h1>
-            <p className="animate-fade-up-delay-2 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
-              Your audition is in. Rehearse private drafts so the collection is ready the moment approval lands.
+            <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
+              Your application is in. Prepare private drafts so listings are ready when approval lands.
             </p>
             <div className="animate-fade-up-delay-3 flex flex-wrap gap-3 pt-2">
               <Link
                 href="/vendor/inventory"
-                className="hover-snap inline-flex h-11 items-center justify-center rounded-md bg-primary px-6 text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-coral transition-colors hover:bg-primary/90"
+                className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
               >
                 Prepare drafts
               </Link>
               <button
                 type="button"
                 onClick={onViewSubmission}
-                className="inline-flex h-11 items-center justify-center rounded-xl border border-border px-6 text-xs font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-muted"
+                className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
               >
                 View submission
               </button>
@@ -381,27 +350,26 @@ function PendingOverview({
 
       <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="animate-fade-up rounded-2xl border border-border bg-card p-6 sm:p-8">
-          <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-widest text-amber-700 dark:text-amber-400">
+          <p className="flex items-center gap-2 text-sm font-medium text-amber-700 dark:text-amber-400">
             <RocketIcon className="size-3.5" />
             While you wait
           </p>
-          <p className="mt-4 font-display text-3xl font-semibold text-foreground">
-            Shape the wardrobe in private.
+          <p className="mt-3 text-lg font-semibold text-foreground">
+            Prepare listings in private
           </p>
-          <p className="mt-4 max-w-prose text-sm leading-7 text-muted-foreground">
-            Drafts stay backstage. Customers only see published active listings after your house is approved.
+          <p className="mt-2 max-w-prose text-sm leading-6 text-muted-foreground">
+            Drafts stay private. Customers only see published listings after your shop is approved.
           </p>
         </div>
 
         <aside className="animate-fade-up-delay-1 space-y-4 rounded-2xl border border-border bg-muted/30 p-6">
-          <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-widest text-primary">
-            <Sparkle size="sm" animated={false} />
-            Next cue
+          <p className="text-sm font-medium text-muted-foreground">
+            Next step
           </p>
-          <p className="font-display text-3xl font-semibold text-foreground">
+          <p className="text-lg font-semibold text-foreground">
             {counts.drafts > 0
-              ? "Polish the front-runner draft."
-              : "Create the first look renters will remember."}
+              ? "Finish your strongest draft."
+              : "Create your first listing."}
           </p>
           <Link
             href="/vendor/inventory"
@@ -424,14 +392,13 @@ function RejectedOverview({ reviewNote }: { reviewNote?: string | null }) {
         <div className="relative max-w-2xl space-y-4">
           <p className="animate-fade-up flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-destructive">
             <ExclamationTriangleIcon className="size-3.5" />
-            Vendor House · Second take
+            Application update
           </p>
           <h1 className="animate-fade-up-delay-1 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-6xl">
-            Your application needs another{" "}
-            <span className="italic text-primary">pass</span>.
+            Your application needs an update.
           </h1>
           <p className="animate-fade-up-delay-2 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
-            Read the note, refresh your identity document if needed, and resubmit when the story is ready for the stage.
+            Read the note, refresh your identity document if needed, and resubmit.
           </p>
           <div className="animate-fade-up-delay-3 pt-2">
             <Link
@@ -473,187 +440,166 @@ function ApprovedOverview({
     OPEN_REQUEST_STATUSES.has(reservation.status)
   ).length;
   const pendingPaymentReviews = reservations.filter(hasPendingPaymentProof);
-  const board = reservations.filter((reservation) => reservation.status !== "CART").slice(0, 3);
-  const showcase = costumes.slice(0, 3);
+  const board = reservations.filter((reservation) => reservation.status !== "CART").slice(0, 8);
+  const showcase = costumes.slice(0, 8);
   const costumesById = useMemo(
     () => new Map(costumes.map((costume) => [costume.id, costume])),
     [costumes]
   );
 
-  const nextStep = needsPayment
-    ? {
-        title: "Add payment details",
-        copy: "Add at least one active payment method before you can publish listings or accept reservations.",
-        href: "/vendor/settings",
-        cta: "Add payment details",
-      }
-    : pendingPaymentReviews.length > 0
-      ? {
-          title: `Review ${pendingPaymentReviews.length} payment proof${pendingPaymentReviews.length === 1 ? "" : "s"}`,
-          copy: "Renter payments are waiting for your review.",
-          href: "/vendor/reservations",
-          cta: "Review payment proofs",
-        }
-      : {
-          title: "Keep your best pieces live.",
-          copy: "Your house is discoverable. Keep looks updated so renters can find them.",
-          href: "/vendor/inventory",
-          cta: "Open inventory",
-        };
+  const todos = [
+    openRequests > 0
+      ? { href: "/vendor/reservations", label: `${openRequests} open request${openRequests === 1 ? "" : "s"}` }
+      : null,
+    unreadMessages > 0
+      ? { href: "/vendor/messages", label: `${unreadMessages} unread message${unreadMessages === 1 ? "" : "s"}` }
+      : null,
+    pendingPaymentReviews.length > 0
+      ? { href: "/vendor/reservations", label: `${pendingPaymentReviews.length} payment proof${pendingPaymentReviews.length === 1 ? "" : "s"} to review` }
+      : null,
+    needsPayment
+      ? { href: "/vendor/settings", label: "Add payment details" }
+      : null,
+    counts.drafts > 0
+      ? { href: "/vendor/inventory", label: `${counts.drafts} draft${counts.drafts === 1 ? "" : "s"}` }
+      : null,
+  ].filter((item): item is { href: string; label: string } => Boolean(item));
 
   return (
-    <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
-      <header className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-        <div className="max-w-xl space-y-3">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">House</p>
-          <h1 className="font-display text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
-            Front of house
-          </h1>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            Your boutique is live. {counts.active} looks on the floor, {openRequests} requests waiting.
+    <div className="mx-auto max-w-[1100px] px-4 pb-16 pt-6 md:px-6">
+      <header className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Home</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {counts.active} live listing{counts.active === 1 ? "" : "s"}
           </p>
         </div>
         <Link
           href="/vendor/inventory"
-          className="hover-snap inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-6 text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-coral transition-colors hover:bg-primary/90"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
         >
           <PlusIcon className="size-3.5" />
-          Add a look
+          Add listing
         </Link>
       </header>
 
-      <div
-        className="mb-10 flex flex-wrap gap-3"
-        role="list"
-        aria-label="House pulse"
-      >
-        <StatChip label="Live looks" value={counts.active} tone="coral" />
-        <StatChip label="Drafts" value={counts.drafts} tone="gold" />
-        <StatChip label="Open requests" value={openRequests} />
-        {unreadMessages > 0 ? (
-          <Link
-            href="/vendor/messages"
-            className="inline-flex items-center rounded-full border border-primary/30 bg-brand-coral-soft px-4 py-2 text-sm font-semibold text-foreground"
-          >
-            {unreadMessages} unread message{unreadMessages === 1 ? "" : "s"}
+      <section className="mb-4 overflow-hidden rounded-lg border border-border bg-card">
+        <div className="border-b border-border px-4 py-3">
+          <h2 className="text-sm font-semibold text-foreground">To do</h2>
+        </div>
+        {todos.length === 0 ? (
+          <p className="px-4 py-4 text-sm text-muted-foreground">Nothing needs attention right now.</p>
+        ) : (
+          <ul>
+            {todos.map((item) => (
+              <li key={item.label} className="border-b border-border last:border-0">
+                <Link href={item.href} className="flex items-center justify-between px-4 py-3 text-sm text-foreground hover:bg-muted/60">
+                  {item.label}
+                  <span className="text-muted-foreground">View</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="mb-4 overflow-hidden rounded-lg border border-border bg-card">
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <h2 className="text-sm font-semibold text-foreground">Recent orders</h2>
+          <Link href="/vendor/reservations" className="text-sm text-primary hover:underline">
+            View all
           </Link>
-        ) : null}
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-        <section className="rounded-2xl border border-border bg-card p-6 sm:p-8">
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-            <h2 className="font-display text-2xl font-semibold text-foreground">Tonight&apos;s board</h2>
-            <Link
-              href="/vendor/reservations"
-              className="text-[10px] font-semibold uppercase tracking-widest text-primary"
-            >
-              View all reservations →
-            </Link>
-          </div>
-
-          {board.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No reservations on the board tonight.</p>
-          ) : (
-            <ul className="space-y-3">
+        </div>
+        {board.length === 0 ? (
+          <p className="px-4 py-4 text-sm text-muted-foreground">No orders yet.</p>
+        ) : (
+          <table className="w-full text-left text-sm">
+            <thead className="bg-muted/50 text-xs text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2 font-medium">Order</th>
+                <th className="px-4 py-2 font-medium">Customer</th>
+                <th className="px-4 py-2 font-medium">Dates</th>
+                <th className="px-4 py-2 font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody>
               {board.map((reservation) => {
                 const firstItem = reservation.items?.[0];
                 const costume =
                   costumesById.get(firstItem?.costume_id ?? firstItem?.Costume?.id ?? -1) ??
                   undefined;
-                const thumb = costumeImageUrl(costume);
                 const status = boardStatusMeta(reservation);
                 const costumeName =
-                  firstItem?.Costume?.name || costume?.name || `Reservation #${reservation.id}`;
-                const renterName = reservation.User?.name?.trim() || "Renter";
+                  firstItem?.Costume?.name || costume?.name || `Order #${reservation.id}`;
+                const renterName = reservation.User?.name?.trim() || "Customer";
 
                 return (
-                  <li
-                    key={reservation.id}
-                    className="flex items-center gap-4 rounded-xl border border-border bg-card p-3"
-                  >
-                    <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-muted">
-                      {thumb ? (
-                        <img
-                          src={resolveApiAsset(thumb)}
-                          alt=""
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-muted-foreground/30">
-                          <ImageIcon className="size-5" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-display text-base font-semibold text-foreground">
-                        {costumeName}
-                      </p>
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                        Renter: {renterName}
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {formatBoardDate(reservation.start_date)} – {formatBoardDate(reservation.end_date)}
-                      </p>
-                    </div>
-                    <span
-                      className={cn(
-                        "inline-flex shrink-0 rounded-xl border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-widest",
-                        status.className
-                      )}
-                    >
-                      {status.label}
-                    </span>
-                  </li>
+                  <tr key={reservation.id} className="border-t border-border">
+                    <td className="px-4 py-3 font-medium text-foreground">{costumeName}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{renterName}</td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {formatBoardDate(reservation.start_date)} – {formatBoardDate(reservation.end_date)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={cn("inline-flex rounded-md border px-2 py-0.5 text-xs", status.className)}>
+                        {status.label}
+                      </span>
+                    </td>
+                  </tr>
                 );
               })}
-            </ul>
-          )}
-        </section>
+            </tbody>
+          </table>
+        )}
+      </section>
 
-        <aside className="rounded-2xl border border-border bg-card p-6 sm:p-8">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-primary">Next step</p>
-          <p className="mt-4 font-display text-2xl font-semibold text-foreground">{nextStep.title}</p>
-          <p className="mt-3 text-sm leading-7 text-muted-foreground">{nextStep.copy}</p>
-          {needsPayment || pendingPaymentReviews.length > 0 ? (
-            <p className="mt-3 text-sm leading-7 text-muted-foreground">Keep your best pieces live.</p>
-          ) : null}
-          <Link
-            href={nextStep.href}
-            className="hover-snap mt-6 inline-flex h-11 items-center justify-center rounded-md bg-primary px-6 text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-coral transition-colors hover:bg-primary/90"
-          >
-            {nextStep.cta}
-          </Link>
-        </aside>
-      </div>
-
-      <section className="mt-10">
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-          <h2 className="font-display text-2xl font-semibold text-foreground">From your inventory</h2>
-          <Link
-            href="/vendor/inventory"
-            className="text-[10px] font-semibold uppercase tracking-widest text-primary"
-          >
-            View inventory →
+      <section className="overflow-hidden rounded-lg border border-border bg-card">
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <h2 className="text-sm font-semibold text-foreground">Products</h2>
+          <Link href="/vendor/inventory" className="text-sm text-primary hover:underline">
+            View inventory
           </Link>
         </div>
         {showcase.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No looks in inventory yet.</p>
+          <p className="px-4 py-4 text-sm text-muted-foreground">No listings yet.</p>
         ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {showcase.map((costume) => {
-              const status = costumeStatusMeta(costume.status);
-              return (
-                <CostumeCard
-                  key={costume.id}
-                  costume={costume}
-                  statusLabel={status.label}
-                  statusTone={status.tone}
-                  showOwnBadge={false}
-                />
-              );
-            })}
-          </div>
+          <table className="w-full text-left text-sm">
+            <thead className="bg-muted/50 text-xs text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2 font-medium">Product</th>
+                <th className="px-4 py-2 font-medium">Status</th>
+                <th className="px-4 py-2 font-medium">Price</th>
+              </tr>
+            </thead>
+            <tbody>
+              {showcase.map((costume) => {
+                const status = costumeStatusMeta(costume.status);
+                const thumb = costumeImageUrl(costume);
+                return (
+                  <tr key={costume.id} className="border-t border-border">
+                    <td className="px-4 py-3">
+                      <Link href={`/costumes/${costume.id}`} className="flex items-center gap-3">
+                        <span className="relative size-10 shrink-0 overflow-hidden rounded-md bg-muted">
+                          {thumb ? (
+                            <img src={resolveApiAsset(thumb)} alt="" className="h-full w-full object-cover" />
+                          ) : (
+                            <span className="flex h-full w-full items-center justify-center text-muted-foreground/40">
+                              <ImageIcon className="size-4" />
+                            </span>
+                          )}
+                        </span>
+                        <span className="font-medium text-foreground">{costume.name}</span>
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">{status.label}</td>
+                    <td className="px-4 py-3 text-foreground">
+                      ₱{getCostumePricingSummary(costume).amount.toLocaleString()}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         )}
       </section>
     </div>

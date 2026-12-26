@@ -37,7 +37,7 @@ const CATEGORIES: Array<{
   {
     prefix: "reservations",
     label: "Reservations",
-    description: "Confirmations, status changes, and handoff reminders.",
+    description: "Confirmations, status changes, and delivery reminders.",
     Icon: CalendarDays,
     accent: "coral",
   },
@@ -249,7 +249,7 @@ export function NotificationsPanel() {
             <div className="flex items-center gap-2">
               <Sparkle size="sm" animated={false} className="opacity-75" />
               <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-                Backstage alerts
+                Notifications
               </p>
             </div>
             <h2 className="section-heading mt-3">Notifications</h2>
@@ -275,7 +275,7 @@ export function NotificationsPanel() {
           <div className="flex items-center gap-2">
             <Sparkle size="sm" animated />
             <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              Backstage alerts
+              Notifications
             </p>
           </div>
           <h2 className="section-heading mt-3">Notifications</h2>

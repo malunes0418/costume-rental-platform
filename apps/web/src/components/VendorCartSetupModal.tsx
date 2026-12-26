@@ -510,7 +510,7 @@ export function VendorCartSetupModal({
                         <span className="inline-flex items-center gap-1 rounded-sm border border-orange-400/40 bg-orange-50/60 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-widest text-orange-800 dark:bg-orange-950/20 dark:text-orange-300">
                           Lalamove
                         </span>{" "}
-                        at booking time. Fallback fees start at PHP{" "}
+                        at booking time. Fallback fees start at ₱
                         {(
                           Number(fulfillmentTemplate.effective_fulfillment.outbound_delivery_fee) +
                           Number(fulfillmentTemplate.effective_fulfillment.return_delivery_fee)
@@ -519,7 +519,7 @@ export function VendorCartSetupModal({
                       </>
                     ) : (
                       <>
-                        Delivery fees for this vendor start at PHP{" "}
+                        Delivery fees for this vendor start at ₱
                         {(
                           Number(fulfillmentTemplate.effective_fulfillment.outbound_delivery_fee) +
                           Number(fulfillmentTemplate.effective_fulfillment.return_delivery_fee)

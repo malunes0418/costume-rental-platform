@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { GearIcon } from "@radix-ui/react-icons";
 
+import { AccountShell } from "@/components/account/AccountShell";
 import { Sparkle } from "@/components/brand/Sparkle";
 import { AddressesPanel } from "@/components/account/AddressesPanel";
 import { DeliveryPreferencesPanel } from "@/components/account/DeliveryPreferencesPanel";
@@ -37,7 +38,7 @@ function SettingsSidebarSkeleton() {
   return (
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-border bg-card" aria-hidden="true">
       <div className="border-b border-border px-6 py-6">
-        <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Account</p>
+        <p className="text-sm text-muted-foreground">Account</p>
         <h1 className="mt-1 font-display text-2xl font-semibold text-foreground">Settings</h1>
       </div>
       <nav className="flex flex-1 flex-col gap-1 px-3 py-4">
@@ -71,8 +72,7 @@ function PersonalInfoPanelSkeleton() {
         </div>
         <h2 className="section-heading mt-3">Personal info</h2>
         <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground">
-          The face you show renters and vendors. Keep your name current so handoffs and messages land
-          with the right person.
+          Keep your name and photo current so messages and deliveries reach the right person.
         </p>
       </header>
 
@@ -147,7 +147,7 @@ function SettingsSidebar({ activeTab, onSelectTab, onNavigate }: SettingsSidebar
   return (
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-border bg-card">
       <div className="border-b border-border px-6 py-6">
-        <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Account</p>
+        <p className="text-sm text-muted-foreground">Account</p>
         <h1 className="mt-1 font-display text-2xl font-semibold text-foreground">Settings</h1>
       </div>
 
@@ -163,10 +163,10 @@ function SettingsSidebar({ activeTab, onSelectTab, onNavigate }: SettingsSidebar
                 onNavigate?.();
               }}
               className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-widest transition-colors",
+                "flex items-center gap-3 rounded-md px-3 py-2 text-left text-sm font-medium transition-colors",
                 isActive
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
               )}
             >
               <Icon className="size-3.5 shrink-0" />
@@ -186,7 +186,6 @@ function AccountSettingsPageContent() {
   const nextUrl = searchParams.get("next");
 
   const [activeTab, setActiveTab] = useState<SettingsTab>(nextUrl ? "delivery" : "personal");
-  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     if (isAuthLoading) return;
@@ -217,52 +216,34 @@ function AccountSettingsPageContent() {
   }
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-5xl">
-      <div className="hidden md:flex">
-        <SettingsSidebar activeTab={activeTab} onSelectTab={setActiveTab} />
-      </div>
-
-      {sidebarOpen ? (
-        <div className="fixed inset-0 z-50 flex md:hidden">
-          <div
-            className="absolute inset-0 bg-brand-ink/20 backdrop-blur-sm"
-            onClick={() => setSidebarOpen(false)}
-          />
-          <div className="relative z-10 flex h-full">
-            <SettingsSidebar
-              activeTab={activeTab}
-              onSelectTab={setActiveTab}
-              onNavigate={() => setSidebarOpen(false)}
-            />
-          </div>
-        </div>
-      ) : null}
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center justify-between border-b border-border px-4 py-4 md:hidden">
+    <AccountShell title="Settings" description="Profile, addresses, security, and delivery.">
+      <div className="mb-5 flex gap-1 overflow-x-auto border-b border-border" role="tablist" aria-label="Settings sections">
+        {TABS.map(({ id, label }) => (
           <button
+            key={id}
             type="button"
-            aria-label="Open settings menu"
-            onClick={() => setSidebarOpen(true)}
-            className="flex size-9 items-center justify-center rounded-xl border border-border text-foreground"
+            role="tab"
+            aria-selected={activeTab === id}
+            onClick={() => setActiveTab(id)}
+            className={cn(
+              "shrink-0 border-b-2 px-3 py-2 text-sm font-medium",
+              activeTab === id
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            )}
           >
-            <Menu className="size-4" />
+            {label}
           </button>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
-            {TABS.find((tab) => tab.id === activeTab)?.label ?? "Settings"}
-          </p>
-          <div className="size-9" />
-        </div>
-
-        <div className="flex-1 px-6 py-8 md:px-10">
-          <div className={activeTab === "personal" ? undefined : "hidden"}><PersonalInfoPanel /></div>
-          <div className={activeTab === "addresses" ? undefined : "hidden"}><AddressesPanel /></div>
-          <div className={activeTab === "security" ? undefined : "hidden"}><SecurityPanel /></div>
-          <div className={activeTab === "delivery" ? undefined : "hidden"}><DeliveryPreferencesPanel nextUrl={nextUrl} /></div>
-          <div className={activeTab === "notifications" ? undefined : "hidden"}><NotificationsPanel /></div>
-        </div>
+        ))}
       </div>
-    </div>
+      <div>
+        <div className={activeTab === "personal" ? undefined : "hidden"}><PersonalInfoPanel /></div>
+        <div className={activeTab === "addresses" ? undefined : "hidden"}><AddressesPanel /></div>
+        <div className={activeTab === "security" ? undefined : "hidden"}><SecurityPanel /></div>
+        <div className={activeTab === "delivery" ? undefined : "hidden"}><DeliveryPreferencesPanel nextUrl={nextUrl} /></div>
+        <div className={activeTab === "notifications" ? undefined : "hidden"}><NotificationsPanel /></div>
+      </div>
+    </AccountShell>
   );
 }
 

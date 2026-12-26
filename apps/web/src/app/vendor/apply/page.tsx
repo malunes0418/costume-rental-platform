@@ -25,7 +25,7 @@ const AUDITION_CUES = [
   {
     step: "01",
     title: "Human review",
-    copy: "A real person reads your boutique story and identity document before any storefront goes live.",
+    copy: "A real person reads your shop description and identity document before any storefront goes live.",
   },
   {
     step: "02",
@@ -34,7 +34,7 @@ const AUDITION_CUES = [
   },
   {
     step: "03",
-    title: "Curated house",
+    title: "Reviewed shops",
     copy: "We optimize for trust and a well-shaped marketplace — not volume at any cost.",
   },
 ] as const;
@@ -90,9 +90,9 @@ export default function VendorApply() {
     return `${(documentFile.size / 1024 / 1024).toFixed(2)} MB`;
   }, [documentFile]);
 
-  const previewName = businessName.trim() || "Your house";
+  const previewName = businessName.trim() || "Your shop";
   const previewInitials = houseInitials(businessName);
-  const previewBio = bio.trim() || "Your boutique story will appear here.";
+  const previewBio = bio.trim() || "Your shop description will appear here.";
   const isRejected = profile?.vendorStatus === "REJECTED";
 
   if (profileLoading) {
@@ -177,13 +177,13 @@ export default function VendorApply() {
           <header className="max-w-xl space-y-4 pr-8">
             <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
               <Sparkle size="sm" animated={false} />
-              Audition
+              Application
             </p>
             <h1 className="font-display text-4xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-5xl">
-              Open a house
+              Open a shop
             </h1>
             <p className="max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
-              Share your boutique and a real identity document. Listings stay private until we approve you.
+              Share your shop details and a real identity document. Listings stay private until we approve you.
             </p>
           </header>
 
@@ -217,7 +217,7 @@ export default function VendorApply() {
                 value={bio}
                 onChange={(event) => setBio(event.target.value)}
                 rows={5}
-                placeholder="We curate elegant Filipiniana and theatrical rentals for stage, screen, and special productions."
+                placeholder="We rent Filipiniana, Halloween, and themed costumes for events and photoshoots."
                 className="w-full resize-y rounded-xl border border-border bg-card/60 px-4 py-3 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-primary/40"
               />
             </div>
@@ -314,7 +314,7 @@ export default function VendorApply() {
 
           <div className="space-y-4 border-t border-border pt-8">
             <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-foreground">
-              How your house will appear
+              How your shop will appear
             </p>
             <div className="rounded-xl border border-border bg-card p-5">
               <div className="flex items-start gap-4">
@@ -363,21 +363,21 @@ function ReadOnlyApplication({
         className="mb-6 inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground"
       >
         <ArrowLeftIcon className="size-3" />
-        Back to vendor house
+        Back to vendor dashboard
       </Link>
 
       <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr]">
         <aside className="animate-fade-up space-y-4 rounded-2xl border border-border bg-muted/30 p-6 lg:sticky lg:top-6 lg:self-start">
           <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
             <Sparkle size="sm" animated={false} />
-            Audition
+            Application
           </p>
           <h1 className="font-display text-4xl font-semibold tracking-tight text-foreground">
-            {isApproved ? "You're in the cast." : "Under review."}
+            {isApproved ? "Your shop is approved." : "Under review."}
           </h1>
           <p className="text-sm leading-7 text-muted-foreground">
             {isApproved
-              ? "This page is read-only — your vendor house is approved. Publish your strongest pieces from inventory."
+              ? "This page is read-only because your shop is approved. Publish costumes from inventory."
               : "This page is read-only while the team reviews the submission on file. Keep shaping private drafts."}
           </p>
           <div className="flex flex-wrap gap-3 pt-2">

@@ -1,29 +1,6 @@
 "use client";
 
-import { cn } from "@/lib/utils";
 import { categoryLabel } from "./constants";
-
-interface StatChipProps {
-  label: string;
-  value: number;
-  tone?: "default" | "coral" | "gold";
-}
-
-function StatChip({ label, value, tone = "default" }: StatChipProps) {
-  return (
-    <div
-      className={cn(
-        "flex min-w-[6.5rem] flex-col gap-0.5 rounded-xl border px-4 py-3",
-        tone === "coral" && "border-primary/25 bg-brand-coral-soft",
-        tone === "gold" && "border-accent/30 bg-brand-gold-soft",
-        tone === "default" && "border-border bg-card"
-      )}
-    >
-      <span className="font-display text-2xl font-semibold tabular-nums text-foreground">{value}</span>
-      <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{label}</span>
-    </div>
-  );
-}
 
 interface MarketplaceHeroProps {
   variant: "section" | "browse";
@@ -42,63 +19,31 @@ export function MarketplaceHero({ variant, total, filteredCount, query, category
     ? `Results for “${query}”`
     : category
       ? categoryLabel(category)
-      : "Snap Into Character";
+      : "Costumes";
+
+  const countLabel = showMatching
+    ? `${matchingCount} of ${total} costumes`
+    : total > 0
+      ? `${total} costumes`
+      : null;
 
   if (variant === "section") {
     return (
-      <header className="relative mb-8 overflow-hidden rounded-2xl border border-border bg-card px-6 py-7 sm:px-8 sm:py-8">
-        <div className="pointer-events-none absolute inset-0 marketplace-hero-glow" aria-hidden="true" />
-        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-          <div className="max-w-lg space-y-2">
-            <p className="animate-fade-up text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              The catalog · Front of house
-            </p>
-            <h2 className="animate-fade-up-delay-1 font-display text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
-              Marketplace
-            </h2>
-            <p className="animate-fade-up-delay-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-              Filter by character, size, and budget — then snap into the look that fits the scene.
-            </p>
-          </div>
-          {total > 0 && (
-            <div className="animate-fade-up-delay-3 flex flex-wrap gap-3" role="list" aria-label="Catalog summary">
-              <StatChip label="Available" value={total} tone="coral" />
-              {showMatching ? (
-                <StatChip label="Matching" value={matchingCount} tone="gold" />
-              ) : null}
-            </div>
-          )}
-        </div>
+      <header className="mb-6">
+        <h2 className="text-xl font-semibold tracking-tight text-foreground">Marketplace</h2>
+        {countLabel ? <p className="mt-1 text-sm text-muted-foreground">{countLabel}</p> : null}
       </header>
     );
   }
 
   return (
-    <header className="relative overflow-hidden border-b border-border bg-card">
-      <div className="pointer-events-none absolute inset-0 marketplace-hero-glow" aria-hidden="true" />
-      <div className="marketplace-content relative py-6 sm:py-8">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl space-y-2">
-            <p className="animate-fade-up text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              THE CATALOG · FRONT OF HOUSE
-            </p>
-            <h1
-              className={cn(
-                "animate-fade-up-delay-1 text-balance font-display font-semibold tracking-tight text-foreground",
-                hasFilters ? "text-2xl md:text-3xl lg:text-4xl" : "text-3xl md:text-4xl lg:text-5xl"
-              )}
-            >
-              {browseTitle}
-            </h1>
-            <p className="animate-fade-up-delay-2 max-w-[62ch] text-pretty text-sm leading-relaxed text-muted-foreground md:text-base">
-              {hasFilters
-                ? "Size, gender, theme, and budget narrow this floor. The count under the hero is the number of matching looks."
-                : "Filter by size, gender, theme, and budget — then snap into the look that fits the scene."}
-            </p>
-          </div>
-        </div>
+    <header className="border-b border-border bg-card">
+      <div className="marketplace-content py-5">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{browseTitle}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {countLabel ?? "Browse costumes by size, theme, and budget."}
+        </p>
       </div>
-      <div className="navbar-stage-line" aria-hidden="true" />
     </header>
   );
 }

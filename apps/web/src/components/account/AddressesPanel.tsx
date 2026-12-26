@@ -207,7 +207,7 @@ export function AddressesPanel() {
           <div className="flex items-center gap-2">
             <Sparkle size="sm" animated />
             <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              Handoff points
+              Addresses
             </p>
           </div>
           <h2 className="section-heading mt-3">Saved addresses</h2>
@@ -358,7 +358,7 @@ export function AddressesPanel() {
               </DialogTitle>
               <DialogDescription>
                 {isEditing
-                  ? "Update the details vendors see at handoff."
+                  ? "Update the details vendors see for delivery."
                   : "Save a spot for costume delivery and return."}
               </DialogDescription>
             </DialogHeader>

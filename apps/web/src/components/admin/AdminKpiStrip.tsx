@@ -47,10 +47,10 @@ export function AdminKpiStrip({ items, className }: AdminKpiStripProps) {
         return (
           <div
             key={item.key}
-            className={cn("flex flex-col gap-5 rounded-xl border p-6", TONE_CARD[tone])}
+            className={cn("flex flex-col gap-3 rounded-lg border bg-card p-4", TONE_CARD[tone])}
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="text-[10px] font-semibold uppercase tracking-widest leading-tight text-muted-foreground">
+              <p className="text-sm leading-tight text-muted-foreground">
                 {item.label}
               </p>
               {Icon ? (
@@ -66,7 +66,7 @@ export function AdminKpiStrip({ items, className }: AdminKpiStripProps) {
             </div>
             <p
               className={cn(
-                "font-display text-4xl font-semibold leading-none tracking-tight tabular-nums",
+                "text-2xl font-semibold leading-none tracking-tight tabular-nums",
                 TONE_VALUE[tone]
               )}
             >

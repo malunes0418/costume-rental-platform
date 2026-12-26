@@ -149,26 +149,14 @@ export function SecurityPanel() {
         </div>
         <h2 className="section-heading mt-3">Security</h2>
         <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground">
-          Guard your reservations and payment history. A strong password keeps your backstage pass
-          yours alone.
+          Guard your reservations and payment history. Use a strong password only you know.
         </p>
       </header>
 
       <div className="panel-card overflow-hidden">
         <div className="relative border-b border-border px-6 py-6 md:px-8">
-          <div
-            className="pointer-events-none absolute inset-0"
-            aria-hidden="true"
-            style={{
-              background: `
-                radial-gradient(ellipse 70% 100% at 10% 50%, oklch(0.80 0.12 80 / 0.1), transparent 55%),
-                radial-gradient(ellipse 50% 80% at 90% 40%, oklch(0.68 0.16 28 / 0.06), transparent 50%)
-              `,
-            }}
-          />
-
           <div className="relative detail-chip border-border/60 bg-card/80 py-4">
-            <div className="detail-chip-icon detail-chip-icon--gold">
+            <div className="detail-chip-icon detail-chip-icon--coral">
               <Shield className="size-4" aria-hidden="true" />
             </div>
             <div className="min-w-0 flex-1">

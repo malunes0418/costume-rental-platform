@@ -19,7 +19,6 @@ import {
 import { ThemeToggle } from "@/components/theme-toggle";
 import { MessageCenterButton } from "@/components/chat/MessageCenterButton";
 import { BrandLogo } from "@/components/brand/BrandLogo";
-import { Sparkle } from "@/components/brand/Sparkle";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth";
 import { useMessenger } from "@/lib/MessengerContext";
@@ -33,7 +32,7 @@ type NavItem = {
 };
 
 const BASE_NAV: NavItem[] = [
-  { href: "/vendor", label: "Overview", icon: StackIcon },
+  { href: "/vendor", label: "Home", icon: StackIcon },
   { href: "/vendor/inventory", label: "Inventory", icon: ArchiveIcon },
   { href: "/vendor/subscription", label: "Subscription", icon: StarIcon },
   { href: "/vendor/settings", label: "Settings", icon: GearIcon },
@@ -201,7 +200,7 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
   }
 
   const vendorStatus = profile?.vendorStatus ?? "NONE";
-  const storeName = profile?.profile?.business_name || user.name || "Your atelier";
+  const storeName = profile?.profile?.business_name || user.name || "Your shop";
   const isApprovedVendor = vendorStatus === "APPROVED";
   const initials = (user.name || storeName)
     .split(" ")
@@ -222,18 +221,18 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
   }
 
   const Sidebar = () => (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-border bg-card">
-      <div className="space-y-3 border-b border-border px-4 py-5">
-        <BrandLogo size="md" />
+    <aside className="console-sidebar flex h-full w-60 shrink-0 flex-col">
+      <div className="space-y-3 border-b border-white/10 px-4 py-4">
+        <BrandLogo size="md" inverted />
         <div
-          className="flex items-center gap-2.5 rounded-xl border border-border bg-muted/40 px-2.5 py-2"
-          aria-label={`House: ${storeName}`}
+          className="flex items-center gap-2.5 rounded-sm border border-white/10 px-2.5 py-2"
+          aria-label={`Shop: ${storeName}`}
         >
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-ink text-[10px] font-bold uppercase text-primary-foreground">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-sm bg-white/10 text-[10px] font-bold uppercase text-[var(--console-foreground)]">
             {houseInitials}
           </span>
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{storeName}</span>
-          <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--console-foreground)]">{storeName}</span>
+          <ChevronDownIcon className="size-3.5 shrink-0 text-[var(--console-muted)]" aria-hidden="true" />
         </div>
       </div>
 
@@ -246,12 +245,8 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
               key={href}
               href={href}
               onClick={() => setSidebarOpen(false)}
-              className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold uppercase tracking-widest transition-colors",
-                isActive
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              )}
+              data-active={isActive ? "true" : "false"}
+              className="console-nav-link flex items-center gap-3 rounded-sm px-3 py-2 text-sm font-medium transition-colors"
             >
               <Icon className="size-3.5 shrink-0" />
               {label}
@@ -272,16 +267,15 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
         })}
       </nav>
 
-      <div className="space-y-3 border-t border-border px-4 py-4">
+      <div className="space-y-3 border-t border-white/10 px-4 py-4">
         {vendorStatus === "APPROVED" ? (
-          <span className="inline-flex w-full items-center gap-2 rounded-full border border-accent/30 bg-brand-gold-soft px-3 py-2 text-xs font-semibold text-brand-ink">
-            <Sparkle size="sm" animated={false} />
-            House plan · Active
+          <span className="inline-flex w-full items-center gap-2 rounded-sm border border-white/10 px-3 py-2 text-xs font-medium text-[var(--console-foreground)]">
+            Plan active
           </span>
         ) : (
           <span
             className={cn(
-              "inline-flex w-full items-center justify-center rounded-full border px-2.5 py-2 text-[9px] font-semibold uppercase tracking-widest",
+              "inline-flex w-full items-center justify-center rounded-sm border px-2.5 py-2 text-xs font-medium",
               statusMeta(vendorStatus)
             )}
           >
@@ -289,27 +283,27 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
           </span>
         )}
         <div className="flex items-center gap-3">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-[10px] font-bold uppercase text-foreground">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-sm border border-white/10 text-[10px] font-bold uppercase text-[var(--console-foreground)]">
             {initials}
           </span>
-          <p className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">{user.name || storeName}</p>
+          <p className="min-w-0 flex-1 truncate text-xs font-semibold text-[var(--console-foreground)]">{user.name || storeName}</p>
           <div className="flex shrink-0 items-center gap-0.5">
             {user.role !== "ADMIN" && <MessageCenterButton />}
             <ThemeToggle />
           </div>
         </div>
-        <p className="text-[10px] leading-snug text-muted-foreground">{user.email}</p>
+        <p className="text-[10px] leading-snug text-[var(--console-muted)]">{user.email}</p>
         <div className="grid grid-cols-2 gap-2">
           <Link
             href="/"
-            className="flex h-9 items-center justify-center rounded-xl border border-border px-3 text-[10px] font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-muted"
+            className="flex h-9 items-center justify-center rounded-sm border border-white/10 px-3 text-xs font-medium text-[var(--console-foreground)] transition-colors hover:bg-[var(--console-hover)]"
           >
             Storefront
           </Link>
           <button
             type="button"
             onClick={() => void handleLogout()}
-            className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-destructive/30 px-3 text-[10px] font-semibold uppercase tracking-widest text-destructive transition-colors hover:bg-destructive/10"
+            className="flex h-9 items-center justify-center gap-1.5 rounded-sm border border-white/10 px-3 text-xs font-medium text-[oklch(0.82_0.08_25)] transition-colors hover:bg-white/5"
           >
             <ExitIcon className="size-3" />
             Log out
@@ -328,14 +322,14 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
               <Link href="/" aria-label="SnapCos home">
                 <BrandLogo size="md" />
               </Link>
-              <p className="mt-1 text-[9px] font-semibold uppercase tracking-widest text-muted-foreground">
-                Vendor House
+              <p className="mt-1 text-xs text-muted-foreground">
+                Vendor
               </p>
             </div>
             <div className="flex items-center gap-3">
               <span
                 className={cn(
-                  "inline-flex rounded-full border px-2.5 py-1 text-[9px] font-semibold uppercase tracking-widest",
+                  "inline-flex rounded-md border px-2.5 py-1 text-xs font-medium",
                   statusMeta(vendorStatus)
                 )}
               >
@@ -375,14 +369,14 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
             type="button"
             aria-label="Open menu"
             onClick={() => setSidebarOpen(true)}
-            className="flex size-9 items-center justify-center rounded-xl border border-border text-foreground"
+            className="flex size-9 items-center justify-center rounded-md border border-border text-foreground"
           >
             <HamburgerMenuIcon className="size-4" />
           </button>
           <div className="text-center">
             <p className="font-display text-sm font-semibold text-foreground">{storeName}</p>
-            <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-widest text-muted-foreground">
-              {vendorStatus === "APPROVED" ? "House plan · Active" : vendorStatus}
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {vendorStatus === "APPROVED" ? "Plan active" : vendorStatus}
             </p>
           </div>
           <div className="flex items-center gap-1">

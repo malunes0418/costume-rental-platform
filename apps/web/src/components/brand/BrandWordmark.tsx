@@ -30,7 +30,7 @@ function SnapA({ className }: { className?: string }) {
       </svg>
       <Sparkle
         animated={false}
-        className="absolute -bottom-[0.42em] left-1/2 size-[0.42em] -translate-x-1/2"
+        className="absolute -bottom-[0.42em] left-1/2 size-[0.42em] -translate-x-1/2 text-brand-gold"
         size="sm"
       />
     </span>
@@ -40,10 +40,13 @@ function SnapA({ className }: { className?: string }) {
 type BrandWordmarkProps = {
   className?: string;
   size?: BrandWordmarkSize;
+  inverted?: boolean;
 };
 
 /** Text lockup — uses site sans so it stays in sync with typography changes. */
-export function BrandWordmark({ className, size = "md" }: BrandWordmarkProps) {
+export function BrandWordmark({ className, size = "md", inverted = false }: BrandWordmarkProps) {
+  const ink = inverted ? "text-[var(--console-foreground)]" : "text-foreground";
+  const accent = inverted ? "text-[oklch(0.82_0.08_155)]" : "text-primary";
   return (
     <span
       className={cn(
@@ -53,10 +56,10 @@ export function BrandWordmark({ className, size = "md" }: BrandWordmarkProps) {
       )}
       style={{ fontFamily: "var(--font-sans), system-ui, sans-serif" }}
     >
-      <span className="text-foreground">Sn</span>
-      <SnapA className="text-foreground" />
-      <span className="text-foreground">p</span>
-      <span className="text-primary">Cos</span>
+      <span className={ink}>Sn</span>
+      <SnapA className={ink} />
+      <span className={ink}>p</span>
+      <span className={accent}>Cos</span>
     </span>
   );
 }

@@ -25,7 +25,7 @@ import {
   LockClosedIcon as Shield,
   GearIcon as Settings,
 } from "@radix-ui/react-icons";
-import { CreditCard, ShoppingBag } from "lucide-react";
+import { CreditCard, ShoppingBag, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./theme-toggle";
 import { NotificationBell } from "./NotificationBell";
@@ -33,9 +33,7 @@ import { MessageCenterButton } from "@/components/chat/MessageCenterButton";
 import { useCart } from "../lib/CartContext";
 import { CartDrawer } from "./CartDrawer";
 import { BrandLogo } from "@/components/brand/BrandLogo";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { categoryFilters } from "@/components/marketplace/constants";
-import { resolveApiAsset } from "@/lib/assets";
 import { CostumeSearch } from "@/components/search/CostumeSearch";
 
 function CategoryNav() {
@@ -43,39 +41,31 @@ function CategoryNav() {
   const searchParams = useSearchParams();
   const activeCategory = pathname === "/" ? searchParams.get("category") || "" : "";
 
-  if (pathname !== "/") return null;
-
   return (
-    <nav
-      className="navbar-category-rail overflow-x-auto border-t border-border/60"
-      aria-label="Browse categories"
-    >
-      <div className="mx-auto flex w-max min-w-full max-w-[1400px] items-center gap-1.5 px-4 py-2.5 md:px-6">
-        {categoryFilters.map(({ value, label }) => {
-          const params = new URLSearchParams(searchParams.toString());
-          if (value) {
-            params.set("category", value);
-          } else {
-            params.delete("category");
-          }
-          params.delete("page");
-          const href = params.toString() ? `/?${params.toString()}` : "/";
-          const isActive = activeCategory === value;
-
-          return (
-            <Link
-              key={value || "all"}
-              href={href}
-              className={cn(
-                "navbar-category-pill text-muted-foreground",
-                isActive && "navbar-category-pill--active"
-              )}
-            >
-              {label}
-            </Link>
-          );
-        })}
-      </div>
+    <nav className="hidden items-center gap-5 lg:flex" aria-label="Shop">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" className="inline-flex items-center gap-1 text-sm text-foreground">
+            Categories
+            <ChevronDown className="size-3.5 text-muted-foreground" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-48 rounded-md p-1">
+          {categoryFilters.map(({ value, label }) => {
+            const href = value ? `/?category=${encodeURIComponent(value)}` : "/";
+            return (
+              <DropdownMenuItem key={value || "all"} asChild className="cursor-pointer rounded-sm px-3 py-2 text-sm">
+                <Link href={href} className={cn(activeCategory === value && "font-medium")}>
+                  {label}
+                </Link>
+              </DropdownMenuItem>
+            );
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Link href="/" className="text-sm text-foreground hover:text-primary">
+        All costumes
+      </Link>
     </nav>
   );
 }
@@ -86,18 +76,11 @@ function NavbarInner() {
   const { openCart, cartCount } = useCart();
   const router = useRouter();
   const pathname = usePathname();
-  const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
-  }, []);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   useEffect(() => {
@@ -111,270 +94,217 @@ function NavbarInner() {
     };
   }, [menuOpen]);
 
-  const initials = user?.name
-    ? user.name
-        .split(" ")
-        .map((n: string) => n[0])
-        .join("")
-        .slice(0, 2)
-        .toUpperCase()
-    : "U";
-
   const handleLogout = useCallback(async () => {
     await logout();
     setMenuOpen(false);
     router.replace("/login");
   }, [logout, router]);
 
-  const userAvatar = user ? (
-    <Avatar className="size-7 shrink-0 border border-primary/25 ring-2 ring-transparent transition-[box-shadow] group-hover:ring-primary/15">
-      {user.avatar_url ? (
-        <AvatarImage
-          src={resolveApiAsset(user.avatar_url)}
-          alt={user.name ?? "Profile"}
-          className="object-cover"
-        />
-      ) : null}
-      <AvatarFallback className="bg-primary/10 text-[10px] font-bold uppercase tracking-wider text-primary">
-        {initials}
-      </AvatarFallback>
-    </Avatar>
-  ) : null;
-
   return (
     <>
-      <header
-        className={cn(
-          "navbar-shell border-b border-border/80 backdrop-blur-md",
-          scrolled ? "navbar-shell--scrolled bg-background/95" : "bg-background/90"
-        )}
-      >
-        <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-4 px-4 md:h-16 md:gap-6 md:px-6">
-          <Link
-            href="/"
-            aria-label="SnapCos home"
-            className="shrink-0 transition-transform duration-300 hover:scale-[0.98] active:scale-[0.96]"
-          >
+      <header className="shop-header sticky top-0 z-50 border-b border-border bg-card">
+        <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-5 px-4 md:px-6">
+          <Link href="/" aria-label="SnapCos home" className="shrink-0">
             <BrandLogo priority size="md" />
           </Link>
 
-          <Suspense fallback={<div className="hidden flex-1 md:block" />}>
-            <CostumeSearch variant="desktop" />
+          <Suspense fallback={<div className="hidden lg:block" />}>
+            <CategoryNav />
           </Suspense>
 
-          <div className="ml-auto flex items-center gap-1.5 md:gap-2">
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
+            <Suspense fallback={<div className="hidden h-10 w-40 sm:block" />}>
+              <CostumeSearch variant="desktop" />
+            </Suspense>
+
             {user && user.role !== "ADMIN" && <MessageCenterButton />}
             {user && <NotificationBell />}
-            {user && user.role !== "ADMIN" && (
-              <button
-                onClick={() => openCart()}
-                aria-label={cartCount > 0 ? `Open cart, ${cartCount} items` : "Open cart"}
-                className="navbar-utility-btn"
-              >
-                <span className="relative">
-                  <ShoppingBag className="size-4" />
-                  {cartCount > 0 ? (
-                    <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">
-                      {cartCount > 9 ? "9+" : cartCount}
-                    </span>
-                  ) : null}
-                </span>
-              </button>
-            )}
-            <ThemeToggle />
+            {menuOpen ? null : <ThemeToggle />}
 
             {!user ? (
-              <div className="hidden items-center gap-2 sm:flex">
-                <Link
-                  href="/login"
-                  className="rounded-full px-3 py-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
-                >
-                  Log in
-                </Link>
-                <Link
-                  href="/register"
-                  className="inline-flex h-9 items-center rounded-full bg-primary px-5 text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-[0_2px_12px_oklch(0.68_0.16_28/0.28)] transition-[transform,background,box-shadow] hover:bg-primary/92 hover:shadow-[0_4px_16px_oklch(0.68_0.16_28/0.34)] hover-snap"
-                >
-                  Sign up
-                </Link>
-              </div>
+              <Link
+                href="/login"
+                className="hidden items-center gap-1.5 text-sm text-foreground hover:text-primary sm:inline-flex"
+              >
+                <UserRound className="size-4" />
+                Account
+              </Link>
             ) : (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className="group hidden items-center gap-2 rounded-full border border-transparent px-2 py-1 transition-colors hover:border-border/60 hover:bg-muted/60 focus:outline-none sm:flex"
+                    className="hidden items-center gap-1.5 text-sm text-foreground hover:text-primary sm:inline-flex"
                   >
-                    {userAvatar}
-                    <span className="max-w-[7rem] truncate text-xs font-semibold uppercase tracking-widest text-foreground">
-                      {user?.name?.split(" ")[0] || "Account"}
-                    </span>
-                    <ChevronDown className="size-3 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+                    <UserRound className="size-4" />
+                    Account
                   </button>
                 </DropdownMenuTrigger>
 
                 <DropdownMenuContent
                   align="end"
                   sideOffset={8}
-                  className="w-64 overflow-hidden rounded-xl border border-border bg-card p-0 shadow-coral"
+                  className="w-56 rounded-sm border border-border bg-card p-1 shadow-sm"
                 >
-                  <div className="border-b border-border bg-brand-coral-soft/40 px-5 py-4">
-                    <p className="font-display text-base font-semibold leading-tight text-foreground">
-                      {user?.name || "Account"}
-                    </p>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">{user?.email}</p>
+                  <div className="px-3 py-2">
+                    <p className="text-sm font-medium text-foreground">{user?.name || "Account"}</p>
+                    <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
                   </div>
+                  <DropdownMenuSeparator />
 
                   {user?.role !== "ADMIN" && (
                     <>
-                      <div className="py-1.5">
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
-                          <Link href="/account/settings">
-                            <Settings className="size-3.5 shrink-0 text-primary/80" />
-                            Settings
-                          </Link>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
-                          <Link href="/reservations">
-                            <CalendarDays className="size-3.5 shrink-0 text-primary/80" />
-                            Pay by house
-                          </Link>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
-                          <Link href="/messages">
-                            <ChatBubbleIcon className="size-3.5 shrink-0 text-primary/80" />
-                            Messages
-                            {totalUnread > 0 ? (
-                              <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold tabular-nums text-primary-foreground">
-                                {totalUnread > 9 ? "9+" : totalUnread}
-                              </span>
-                            ) : null}
-                          </Link>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
-                          <Link href="/wishlist">
-                            <Heart className="size-3.5 shrink-0 text-primary/80" />
-                            Wishlist
-                          </Link>
-                        </DropdownMenuItem>
-                      </div>
+                      <DropdownMenuItem asChild className="cursor-pointer gap-2 rounded-sm px-3 py-2 text-sm">
+                        <Link href="/account/settings">
+                          <Settings className="size-3.5 text-muted-foreground" />
+                          Settings
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild className="cursor-pointer gap-2 rounded-sm px-3 py-2 text-sm">
+                        <Link href="/reservations">
+                          <CalendarDays className="size-3.5 text-muted-foreground" />
+                          Orders
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild className="cursor-pointer gap-2 rounded-sm px-3 py-2 text-sm">
+                        <Link href="/messages">
+                          <ChatBubbleIcon className="size-3.5 text-muted-foreground" />
+                          Messages
+                          {totalUnread > 0 ? (
+                            <span className="ml-auto text-xs tabular-nums text-muted-foreground">{totalUnread}</span>
+                          ) : null}
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild className="cursor-pointer gap-2 rounded-sm px-3 py-2 text-sm">
+                        <Link href="/wishlist">
+                          <Heart className="size-3.5 text-muted-foreground" />
+                          Wishlist
+                        </Link>
+                      </DropdownMenuItem>
                       <DropdownMenuSeparator />
                     </>
                   )}
 
                   {user?.role === "ADMIN" && (
                     <>
-                      <div className="py-1.5">
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
-                          <Link href="/admin">
-                            <Shield className="size-3.5 shrink-0 text-primary/80" />
-                            Housekeeping
-                          </Link>
-                        </DropdownMenuItem>
-                      </div>
+                      <DropdownMenuItem asChild className="cursor-pointer gap-2 rounded-sm px-3 py-2 text-sm">
+                        <Link href="/admin">
+                          <Shield className="size-3.5 text-muted-foreground" />
+                          Admin
+                        </Link>
+                      </DropdownMenuItem>
                       <DropdownMenuSeparator />
                     </>
                   )}
 
                   {user?.role !== "ADMIN" && (
                     <>
-                      <div className="py-1.5">
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
-                          <Link href="/vendor">
-                            <Store className="size-3.5 shrink-0 text-primary/80" />
-                            Front of house
-                          </Link>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
-                          <Link href="/vendor/subscription">
-                            <CreditCard className="size-3.5 shrink-0 text-primary/80" />
-                            Subscription
-                          </Link>
-                        </DropdownMenuItem>
-                      </div>
+                      <DropdownMenuItem asChild className="cursor-pointer gap-2 rounded-sm px-3 py-2 text-sm">
+                        <Link href="/vendor">
+                          <Store className="size-3.5 text-muted-foreground" />
+                          Vendor dashboard
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild className="cursor-pointer gap-2 rounded-sm px-3 py-2 text-sm">
+                        <Link href="/vendor/subscription">
+                          <CreditCard className="size-3.5 text-muted-foreground" />
+                          Subscription
+                        </Link>
+                      </DropdownMenuItem>
                       <DropdownMenuSeparator />
                     </>
                   )}
 
-                  <div className="py-1.5">
-                    <DropdownMenuItem
-                      onClick={() => void handleLogout()}
-                      className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest text-destructive focus:text-destructive"
-                    >
-                      <LogOut className="size-3.5 shrink-0" />
-                      Log out
-                    </DropdownMenuItem>
-                  </div>
+                  <DropdownMenuItem
+                    onClick={() => void handleLogout()}
+                    className="cursor-pointer gap-2 rounded-sm px-3 py-2 text-sm text-destructive focus:text-destructive"
+                  >
+                    <LogOut className="size-3.5" />
+                    Log out
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
+
+            {user?.role !== "ADMIN" ? (
+              <button
+                onClick={() => {
+                  if (!user) {
+                    router.push("/login");
+                    return;
+                  }
+                  openCart();
+                }}
+                aria-label={cartCount > 0 ? `Open cart, ${cartCount} items` : "Open cart"}
+                className="relative hidden items-center gap-1.5 text-sm text-foreground hover:text-primary sm:inline-flex"
+              >
+                <ShoppingBag className="size-4" />
+                Cart
+                {cartCount > 0 ? (
+                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">
+                    {cartCount > 9 ? "9+" : cartCount}
+                  </span>
+                ) : null}
+              </button>
+            ) : null}
 
             <button
               type="button"
               aria-label={menuOpen ? "Close menu" : "Open menu"}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((o) => !o)}
-              className="navbar-mobile-menu-btn border border-border"
+              className="inline-flex size-9 items-center justify-center rounded-sm text-foreground hover:bg-muted lg:hidden"
             >
               {menuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
             </button>
           </div>
         </div>
-
-        <Suspense fallback={null}>
-          <CategoryNav />
-        </Suspense>
-
-        <div className="navbar-stage-line" aria-hidden="true" />
+        <div className="border-t border-border px-4 py-2 sm:hidden">
+          <Suspense fallback={null}>
+            <CostumeSearch variant="mobile" />
+          </Suspense>
+        </div>
       </header>
 
       {menuOpen &&
         mounted &&
         createPortal(
-          <div className="navbar-mobile-drawer fixed inset-0 top-14 z-50 bg-background">
-            <div className="flex h-full flex-col overflow-y-auto px-6 pb-12 pt-6">
-              <Suspense fallback={null}>
-                <CostumeSearch variant="mobile" onNavigate={() => setMenuOpen(false)} />
-              </Suspense>
-
+          <div className="fixed inset-0 top-[7.25rem] z-50 bg-background lg:hidden">
+            <div className="flex h-full flex-col overflow-y-auto px-4 pb-12 pt-4">
               {pathname === "/" && (
                 <Suspense fallback={null}>
                   <MobileCategoryNav onNavigate={() => setMenuOpen(false)} />
                 </Suspense>
               )}
 
-              {user && (
-                <div className="mb-6 mt-6 flex items-center gap-4 border-b border-border pb-6">
-                  <Avatar className="size-12 shrink-0 border border-primary/25">
-                    {user.avatar_url ? (
-                      <AvatarImage
-                        src={resolveApiAsset(user.avatar_url)}
-                        alt={user.name ?? "Profile"}
-                        className="object-cover"
-                      />
+              <nav className="mt-4 flex flex-col" aria-label="Mobile navigation">
+                {user?.role !== "ADMIN" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      if (!user) {
+                        router.push("/login");
+                        return;
+                      }
+                      openCart();
+                    }}
+                    className="flex items-center border-b border-border py-3 text-left text-sm text-foreground"
+                  >
+                    Cart
+                    {cartCount > 0 ? (
+                      <span className="ml-auto text-xs tabular-nums text-muted-foreground">{cartCount}</span>
                     ) : null}
-                    <AvatarFallback className="bg-primary/10 text-sm font-bold uppercase tracking-wider text-primary">
-                      {initials}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0">
-                    <p className="font-display text-2xl font-semibold text-foreground">
-                      {user.name || "Account"}
-                    </p>
-                    <p className="mt-1 truncate text-sm text-muted-foreground">{user.email}</p>
-                  </div>
-                </div>
-              )}
-
-              <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
+                  </button>
+                ) : null}
                 {(
                   [
-                    { href: "/", label: "Browse" },
+                    { href: "/", label: "All costumes" },
                     ...(user
                       ? [
                           ...(user?.role !== "ADMIN"
                             ? [
-                                { href: "/reservations", label: "Pay by house" },
+                                { href: "/reservations", label: "Orders" },
                                 {
                                   href: "/messages",
                                   label: "Messages",
@@ -385,9 +315,9 @@ function NavbarInner() {
                               ]
                             : []),
                           ...(user?.role === "ADMIN"
-                            ? [{ href: "/admin", label: "Housekeeping" }]
+                            ? [{ href: "/admin", label: "Admin" }]
                             : [
-                                { href: "/vendor", label: "Front of house" },
+                                { href: "/vendor", label: "Vendor dashboard" },
                                 { href: "/vendor/subscription", label: "Subscription" },
                               ]),
                         ]
@@ -398,39 +328,30 @@ function NavbarInner() {
                     key={href}
                     href={href}
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center border-b border-border/50 py-4 text-sm font-semibold uppercase tracking-widest text-muted-foreground transition-colors last:border-0 hover:text-primary"
+                    className="flex items-center border-b border-border py-3 text-sm text-foreground"
                   >
                     <span>{label}</span>
                     {badge != null && badge > 0 ? (
-                      <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold tabular-nums text-primary-foreground">
-                        {badge > 9 ? "9+" : badge}
-                      </span>
+                      <span className="ml-auto text-xs tabular-nums text-muted-foreground">{badge}</span>
                     ) : null}
                   </Link>
                 ))}
               </nav>
 
               <div className="mt-auto flex flex-col gap-3 pt-8">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                    Theme
-                  </span>
-                  <ThemeToggle />
-                </div>
-
                 {!user ? (
                   <>
                     <Link
                       href="/login"
                       onClick={() => setMenuOpen(false)}
-                      className="flex h-12 w-full items-center justify-center rounded-xl border border-border text-xs font-semibold uppercase tracking-widest"
+                      className="flex h-10 w-full items-center justify-center rounded-sm border border-border text-sm"
                     >
                       Log in
                     </Link>
                     <Link
                       href="/register"
                       onClick={() => setMenuOpen(false)}
-                      className="flex h-12 w-full items-center justify-center rounded-xl bg-primary text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-[0_2px_12px_oklch(0.68_0.16_28/0.28)]"
+                      className="flex h-10 w-full items-center justify-center rounded-sm bg-primary text-sm font-medium text-primary-foreground"
                     >
                       Sign up
                     </Link>
@@ -439,9 +360,8 @@ function NavbarInner() {
                   <button
                     type="button"
                     onClick={() => void handleLogout()}
-                    className="flex h-12 w-full items-center justify-center rounded-xl border border-border text-xs font-semibold uppercase tracking-widest text-destructive"
+                    className="flex h-10 w-full items-center justify-center rounded-sm border border-border text-sm text-destructive"
                   >
-                    <LogOut className="mr-2.5 size-3.5" />
                     Log out
                   </button>
                 )}
@@ -462,10 +382,8 @@ function MobileCategoryNav({ onNavigate }: { onNavigate: () => void }) {
 
   return (
     <div className="mt-4">
-      <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-        Categories
-      </p>
-      <div className="flex flex-wrap gap-2">
+      <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Categories</p>
+      <div className="flex flex-col">
         {categoryFilters.map(({ value, label }) => {
           const params = new URLSearchParams(searchParams.toString());
           if (value) params.set("category", value);
@@ -480,8 +398,8 @@ function MobileCategoryNav({ onNavigate }: { onNavigate: () => void }) {
               href={href}
               onClick={onNavigate}
               className={cn(
-                "navbar-category-pill text-muted-foreground",
-                isActive && "navbar-category-pill--active"
+                "border-b border-border py-2.5 text-sm text-muted-foreground",
+                isActive && "font-medium text-foreground"
               )}
             >
               {label}

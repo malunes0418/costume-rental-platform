@@ -259,7 +259,7 @@ export function DeliveryPreferencesPanel({ nextUrl }: DeliveryPreferencesPanelPr
           <div className="flex items-center gap-2">
             <Sparkle size="sm" animated={false} className="opacity-75" />
             <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              Handoff rhythm
+              Delivery
             </p>
           </div>
           <h2 className="section-heading mt-3">Delivery preferences</h2>
@@ -279,7 +279,7 @@ export function DeliveryPreferencesPanel({ nextUrl }: DeliveryPreferencesPanelPr
         <div className="flex items-center gap-2">
           <Sparkle size="sm" animated />
           <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-            Handoff rhythm
+            Delivery
           </p>
         </div>
         <h2 className="section-heading mt-3">Delivery preferences</h2>

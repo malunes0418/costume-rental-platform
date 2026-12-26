@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ImageIcon, MagnifyingGlassIcon } from "@radix-ui/react-icons";
 
-import { Sparkle } from "@/components/brand/Sparkle";
 import { WishlistButton } from "@/components/WishlistButton";
 import { cn } from "@/lib/utils";
 
@@ -56,7 +55,7 @@ export function CostumeStageGallery({
   return (
     <div className="space-y-3">
       <div className="relative min-w-0">
-        <div className="costume-stage costume-stage-frame relative h-[min(52vh,26rem)] w-full sm:h-[min(58vh,32rem)] xl:h-[min(68vh,40rem)]">
+        <div className="relative h-[min(52vh,26rem)] w-full overflow-hidden rounded-sm bg-muted sm:h-[min(58vh,32rem)] xl:h-[min(68vh,40rem)]">
           {selectedImage ? (
             <button
               type="button"
@@ -111,25 +110,19 @@ export function CostumeStageGallery({
             </div>
           )}
 
-          <div className="costume-stage-spotlight absolute inset-0" aria-hidden="true" />
-          <div className="costume-stage-curtain costume-stage-curtain--left absolute inset-y-0 left-0 w-16 sm:w-24" />
-          <div className="costume-stage-curtain costume-stage-curtain--right absolute inset-y-0 right-0 w-16 sm:w-24" />
-          <div className="costume-stage-line" aria-hidden="true" />
-
           {!isOwnCostume ? (
-            <div className="absolute right-3 top-3 z-10">
+            <div className="absolute right-3 top-3 z-10 rounded-sm bg-card px-2 py-1">
               <WishlistButton
                 costumeId={costumeId}
                 ownerId={ownerId ?? 0}
                 initialSaved={isWishlisted}
-                size="md"
-                variant="sparkle"
+                variant="text"
               />
             </div>
           ) : null}
 
           {selectedImage ? (
-            <span className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-full bg-[color-mix(in_oklch,var(--brand-ink)_72%,transparent)] px-2.5 py-1 text-[11px] font-medium text-[oklch(0.94_0.012_60)]">
+            <span className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-sm bg-card px-2 py-1 text-xs text-foreground">
               {lookCaption(selectedIndex, images.length, selectedImage.isPrimary)}
             </span>
           ) : null}
@@ -138,10 +131,10 @@ export function CostumeStageGallery({
             <button
               type="button"
               onClick={openInspect}
-              className="absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-[color-mix(in_oklch,var(--brand-ink)_72%,transparent)] px-2.5 py-1 text-[11px] font-medium text-[oklch(0.94_0.012_60)] transition-colors hover:bg-[color-mix(in_oklch,var(--brand-ink)_55%,white)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
+              className="absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-sm bg-card px-2 py-1 text-xs text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <MagnifyingGlassIcon className="size-3.5" aria-hidden="true" />
-              Inspect fabric
+              View photo
             </button>
           ) : null}
         </div>
@@ -171,19 +164,16 @@ export function CostumeStageGallery({
               onClick={() => onSelect(index)}
               data-selected={index === selectedIndex}
               className={cn(
-                "relative shrink-0 overflow-hidden rounded-md border-2 bg-muted/70 transition-opacity",
+                "relative shrink-0 overflow-hidden rounded-sm border bg-muted transition-opacity",
                 "aspect-[3/4] w-16 sm:w-[4.5rem]",
                 index === selectedIndex
-                  ? "border-primary ring-2 ring-primary opacity-100"
+                  ? "border-foreground opacity-100"
                   : "border-transparent opacity-70 hover:opacity-100"
               )}
               aria-label={`View ${lookCaption(index, images.length, image.isPrimary)}`}
               aria-selected={index === selectedIndex}
             >
               <img src={image.src} alt="" className="h-full w-full object-cover" />
-              {index === selectedIndex ? (
-                <Sparkle size="sm" animated={false} className="absolute right-1 top-1" />
-              ) : null}
             </button>
           ))}
         </div>

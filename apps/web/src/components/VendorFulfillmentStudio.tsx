@@ -252,10 +252,10 @@ export function VendorFulfillmentStudio({
             Fulfillment direction
           </p>
           <h2 className="max-w-xl font-display text-4xl font-semibold leading-tight text-foreground">
-            Set the handoff rhythm before each piece enters circulation.
+            Set delivery and return options for your shop.
           </h2>
           <p className="max-w-[58ch] text-sm leading-8 text-muted-foreground">
-            Define how reservations leave your atelier, how they return, which neighborhoods you reliably serve, and which fixed fees should already be snapped onto every booking.
+            Choose how reservations leave your shop, how they return, which areas you serve, and which fees apply to every booking.
           </p>
           {serviceAreaPreview.length > 0 ? (
             <div className="flex flex-wrap gap-2 pt-2">
@@ -279,7 +279,7 @@ export function VendorFulfillmentStudio({
             <Input
               value={form.label}
               onChange={(event) => updateField("label", event.target.value)}
-              placeholder="Main atelier"
+              placeholder="Main shop"
               className="h-11 rounded-sm"
             />
           </div>
@@ -288,7 +288,7 @@ export function VendorFulfillmentStudio({
             <div className="space-y-3 md:col-span-2">
               <AddressAutocompleteInput
                 label="Search primary location"
-                placeholder="Search your atelier, studio, or dispatch point…"
+                placeholder="Search your shop, studio, or dispatch point…"
                 defaultQuery={searchDefaultQuery}
                 onResolved={handleResolved}
               />
@@ -425,7 +425,7 @@ export function VendorFulfillmentStudio({
           </div>
         ) : (
           <div className="rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm leading-7 text-muted-foreground">
-            This house runs on delivery for outbound and return. Set your atelier location and delivery fees below.
+            This shop uses delivery for outbound and return. Set your shop location and delivery fees below.
           </div>
         )}
 
@@ -551,7 +551,7 @@ export function VendorFulfillmentStudio({
 
         <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-5">
           <p className="max-w-[42ch] text-xs leading-6 text-muted-foreground">
-            Delivery configurations should always include a usable atelier location so couriers and renters share a clear dispatch point.
+            Delivery configurations should always include a usable shop location so couriers and renters share a clear dispatch point.
           </p>
           <Button
             type="button"

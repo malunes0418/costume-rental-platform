@@ -19,6 +19,7 @@ interface ResultsToolbarProps {
   sort: string;
   view: ViewMode;
   showSort?: boolean;
+  showView?: boolean;
   onSortChange: (sort: string) => void;
   onViewChange: (view: ViewMode) => void;
   className?: string;
@@ -30,6 +31,7 @@ export function ResultsToolbar({
   sort,
   view,
   showSort = true,
+  showView = true,
   onSortChange,
   onViewChange,
   className,
@@ -38,18 +40,19 @@ export function ResultsToolbar({
   return (
     <div
       className={cn(
-        "marketplace-results-bar flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border px-4 py-3",
+        "flex flex-wrap items-center justify-end gap-3",
         className
       )}
     >
       <p className="text-sm text-muted-foreground">
-        <span className="font-display text-lg font-semibold tabular-nums text-foreground">{displayCount}</span>
         {total !== displayCount ? (
-          <span className="text-muted-foreground"> of {total}</span>
-        ) : null}{" "}
-        <span className="text-xs font-semibold uppercase tracking-widest">
-          look{displayCount === 1 ? "" : "s"}
-        </span>
+          <>
+            <span className="font-medium tabular-nums text-foreground">{displayCount}</span>
+            <span> of {total} costumes</span>
+          </>
+        ) : (
+          <span className="sr-only">{displayCount} costumes</span>
+        )}
       </p>
 
       <div className="flex items-center gap-3">
@@ -57,7 +60,7 @@ export function ResultsToolbar({
           <Select value={sort || "_newest"} onValueChange={onSortChange}>
           <SelectTrigger
             aria-label="Sort results"
-            className="h-9 w-[180px] rounded-lg border-border bg-background text-sm"
+            className="h-9 w-[180px] rounded-sm border-border bg-background text-sm"
           >
             <SelectValue />
           </SelectTrigger>
@@ -71,7 +74,8 @@ export function ResultsToolbar({
         </Select>
         )}
 
-        <div className="flex rounded-lg border border-border p-0.5" role="group" aria-label="View mode">
+        {showView ? (
+        <div className="flex rounded-sm border border-border p-0.5" role="group" aria-label="View mode">
           <button
             type="button"
             onClick={() => onViewChange("grid")}
@@ -101,6 +105,7 @@ export function ResultsToolbar({
             <ViewHorizontalIcon className="size-4" />
           </button>
         </div>
+        ) : null}
       </div>
     </div>
   );

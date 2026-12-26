@@ -52,7 +52,7 @@ export function FulfillmentOverrideFields({
           Fulfillment availability
         </p>
         <p className="max-w-[60ch] text-sm leading-7 text-muted-foreground">
-          Each costume can inherit the house defaults or narrow them to a more selective handoff. Overrides can never widen beyond what your atelier offers overall.
+          Each costume can inherit the shop defaults or use a narrower delivery option. Overrides cannot add options the shop does not offer.
         </p>
       </div>
 
@@ -98,7 +98,7 @@ export function FulfillmentOverrideFields({
 
       {!vendorSettings ? (
         <p className="text-xs leading-6 text-muted-foreground">
-          Vendor-wide fulfillment defaults have not been saved yet. These overrides will inherit the platform fallback until you set your atelier defaults.
+          Vendor-wide fulfillment defaults have not been saved yet. These overrides will inherit the platform fallback until you set your shop defaults.
         </p>
       ) : null}
     </section>

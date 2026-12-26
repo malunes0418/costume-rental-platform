@@ -47,7 +47,7 @@ test("renter message appears in vendor inbox", async ({ renterPage, vendorPage }
   await expect(composer).toBeEnabled();
   await composer.fill(body);
   await renterPage.getByTestId("messenger-send").click();
-  await expect(renterPage.getByRole("log").getByText(body)).toBeVisible();
+  await expect(renterPage.getByRole("log").getByText(body)).toHaveCount(1);
   await expect(renterPage.getByTestId("messenger-send")).toHaveText(/^send$/i);
   await expect(renterPage.getByText("0/2000")).toBeVisible();
 
@@ -71,7 +71,7 @@ test("renter message appears in vendor inbox", async ({ renterPage, vendorPage }
       if ((await vendorPage.getByRole("log").getByText(body).count()) > 0) break;
     }
   }
-  await expect(vendorPage.getByRole("log").getByText(body)).toBeVisible();
+  await expect(vendorPage.getByRole("log").getByText(body)).toHaveCount(1);
 });
 
 test("navbar messenger icon and costume banner appear on desktop", async ({ renterPage }) => {

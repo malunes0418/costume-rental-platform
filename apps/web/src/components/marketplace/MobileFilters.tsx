@@ -44,14 +44,14 @@ export function MobileFilters({
       <Button
         type="button"
         onClick={() => setOpen(true)}
-        className="h-9 gap-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 lg:hidden"
+        className="h-9 gap-2 rounded-sm border border-border bg-card text-foreground hover:bg-muted lg:hidden"
         aria-haspopup="dialog"
         aria-expanded={open}
       >
         <MixerHorizontalIcon className="size-4" />
         Filters
         {activeCount > 0 ? (
-          <span className="flex size-5 items-center justify-center rounded-full bg-primary-foreground text-[10px] font-bold text-primary">
+          <span className="flex size-5 items-center justify-center rounded-sm bg-foreground text-[10px] font-bold text-background">
             {activeCount}
           </span>
         ) : null}
@@ -62,9 +62,9 @@ export function MobileFilters({
           className="fixed inset-x-0 bottom-0 top-auto left-0 right-0 z-[110] flex max-h-[85vh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-2xl border-border bg-card p-0 data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom sm:rounded-t-2xl"
         >
           <DialogHeader className="shrink-0 border-b border-border px-5 py-4 text-left">
-            <DialogTitle className="font-display text-2xl font-semibold">Refine the floor</DialogTitle>
+            <DialogTitle className="font-display text-2xl font-semibold">Filters</DialogTitle>
             <DialogDescription>
-              Refine by size, gender, theme, and budget. Categories stay in the top nav.
+              Filter by size, gender, theme, and budget. Categories stay in the top menu.
             </DialogDescription>
           </DialogHeader>
 

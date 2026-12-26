@@ -3,9 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { MagnifyingGlassIcon as Search } from "@radix-ui/react-icons";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 import { listCostumes, type Costume } from "@/lib/costumes";
 import { SearchSuggestions } from "./SearchSuggestions";
 
@@ -162,37 +160,17 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
     }
   }
 
-  const searchButton = (
-    <Button
-      type="submit"
-      size="sm"
-      className={
-        variant === "desktop"
-          ? "h-8 rounded-full px-4 text-xs font-semibold hover-snap"
-          : "h-10 rounded-full px-4 hover-snap"
-      }
-    >
-      {variant === "desktop" ? "Search" : "Go"}
-    </Button>
-  );
-
   return (
     <form
       onSubmit={handleSubmit}
       className={
         variant === "desktop"
-          ? "hidden flex-1 sm:flex sm:max-w-xl lg:max-w-2xl"
-          : "flex gap-2"
+          ? "hidden w-full max-w-[15rem] sm:block lg:max-w-[17rem]"
+          : "flex w-full"
       }
     >
-      <div
-        ref={wrapRef}
-        className={cn(
-          "navbar-search-rail relative flex items-center gap-2 rounded-full pl-4 pr-1.5",
-          variant === "desktop" ? "w-full" : "flex-1 pl-3 pr-1"
-        )}
-      >
-        <Search className="size-4 shrink-0 text-primary/70" />
+      <div ref={wrapRef} className="shop-search relative w-full">
+        <Search className="pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input
           ref={inputRef}
           value={q}
@@ -213,20 +191,16 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
           onBlur={() => {
             window.setTimeout(() => setOpen(false), 150);
           }}
-          placeholder={
-            variant === "desktop" ? "Search costumes, themes, characters…" : "Search costumes…"
-          }
+          placeholder="Search costumes"
           aria-label="Search costumes"
           role={isMarketplace ? "searchbox" : "combobox"}
           aria-expanded={isMarketplace ? undefined : open}
           aria-controls={isMarketplace ? undefined : listboxId}
           aria-autocomplete={isMarketplace ? undefined : "list"}
           autoComplete="off"
-          className="h-10 flex-1 border-0 bg-transparent px-2 shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-0"
+          className="h-10 rounded-full border-transparent bg-[oklch(0.96_0.006_155)] pl-4 pr-9 shadow-none"
         />
-        {variant === "desktop" ? searchButton : null}
       </div>
-      {variant === "mobile" ? searchButton : null}
       {!isMarketplace ? (
         <SearchSuggestions
           open={open}

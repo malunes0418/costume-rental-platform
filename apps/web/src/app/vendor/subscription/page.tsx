@@ -7,7 +7,6 @@ import { CheckIcon } from "@radix-ui/react-icons";
 import { CreditCard } from "lucide-react";
 import { toast } from "sonner";
 
-import { Sparkle } from "@/components/brand/Sparkle";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getPlatformFeeRate } from "@/lib/admin";
 import { useAuth } from "@/lib/auth";
@@ -40,15 +39,15 @@ function planCues(feeLabel: string) {
     {
       step: "01",
       title: `${feeLabel}% platform fee`,
-      copy: "Completed rentals pay this rate. The house keeps the rest. The number matches admin settings and the earnings ledger."
+      copy: "Completed rentals pay this rate. Your shop keeps the rest. The number matches admin settings and the earnings ledger."
     },
-    { step: "02", title: "Unlimited listings", copy: "Build the full wardrobe. No caps on how many looks go live." },
+    { step: "02", title: "Unlimited listings", copy: "List as many costumes as you want. There is no cap." },
     {
       step: "03",
       title: "Storefront placement",
-      copy: "Approved looks appear in search with every other house. Membership does not jump the line."
+      copy: "Approved costumes appear in search with every other shop. Membership does not change ranking."
     },
-    { step: "04", title: "Direct messaging", copy: "Talk to renters without leaving the house." },
+    { step: "04", title: "Direct messaging", copy: "Message renters from your dashboard." },
     {
       step: "05",
       title: "Earnings ledger",
@@ -144,47 +143,17 @@ export default function SubscriptionPage() {
 
   return (
     <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
-      <header className="relative mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
-        <div className="subscription-hero-glow pointer-events-none absolute inset-0" aria-hidden="true" />
-        <Sparkle
-          size="md"
-          className="pointer-events-none absolute right-[12%] top-[18%] opacity-80 max-sm:hidden"
-        />
-        <Sparkle
-          size="sm"
-          animated={false}
-          className="pointer-events-none absolute bottom-[22%] left-[8%] opacity-60 max-sm:hidden"
-        />
-
-        <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+      <header className="mb-8 rounded-lg border border-border bg-card px-6 py-6">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-xl space-y-4">
-            <p className="animate-fade-up flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              <Sparkle size="sm" animated={false} />
-              {isApplicant ? "Vendor House · Plans" : "Vendor House · Membership"}
-            </p>
-            <h1 className="animate-fade-up-delay-1 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-6xl">
-              {active ? (
-                <>
-                  You&apos;re in the{" "}
-                  <span className="italic text-primary">cast</span>.
-                </>
-              ) : isApplicant ? (
-                <>
-                  Snap into the{" "}
-                  <span className="italic text-primary">house</span>.
-                </>
-              ) : (
-                <>
-                  Run the{" "}
-                  <span className="italic text-primary">house</span>.
-                </>
-              )}
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              {active ? "Subscription" : isApplicant ? "Plans" : "Subscription"}
             </h1>
             <p className="animate-fade-up-delay-2 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
               {active
                 ? `Your Pro Vendor membership is live. List freely and accept reservations. Completed rentals pay a ${feeLabel}% platform fee.`
                 : isApplicant
-                  ? `Pro Vendor is the membership for boutique owners, whether you are applying or already under review. Completed rentals pay a ${feeLabel}% platform fee.`
+                  ? `Pro Vendor is the membership for shop owners, whether you are applying or already under review. Completed rentals pay a ${feeLabel}% platform fee.`
                   : `Pro Vendor unlocks unlimited listings. Completed rentals pay a ${feeLabel}% platform fee.`}
             </p>
           </div>
@@ -295,14 +264,11 @@ function PlanUpsell({
     <div className="grid gap-8 lg:grid-cols-[0.95fr_1.05fr]">
       <div className="animate-fade-up space-y-4">
         <div className="rounded-xl border border-border bg-muted/30 p-6">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Call sheet
+          <p className="text-lg font-semibold text-foreground">
+            What the plan includes
           </p>
-          <p className="mt-3 font-display text-3xl font-semibold text-foreground">
-            Six cues. One membership.
-          </p>
-          <p className="mt-3 max-w-prose text-sm leading-7 text-muted-foreground">
-            Built for boutique houses that want a clear storefront. Completed rentals pay a {feeLabel}% platform fee.
+          <p className="mt-2 max-w-prose text-sm leading-6 text-muted-foreground">
+            List costumes and accept reservations. Completed rentals pay a {feeLabel}% platform fee.
           </p>
         </div>
 
@@ -323,13 +289,12 @@ function PlanUpsell({
         </ul>
       </div>
 
-      <aside className="animate-fade-up-delay-1 subscription-price-stage relative overflow-hidden rounded-2xl p-6 sm:p-8 lg:sticky lg:top-6 lg:self-start">
-        <Sparkle size="sm" className="absolute right-6 top-6 opacity-90" />
-        <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
+      <aside className="subscription-price-stage relative overflow-hidden rounded-lg border border-border bg-card p-6 lg:sticky lg:top-6 lg:self-start">
+        <p className="text-sm font-medium text-muted-foreground">
           Pro Vendor
         </p>
-        <div className="mt-5 flex items-baseline gap-2">
-          <span className="font-display text-7xl font-semibold tracking-tight text-foreground md:text-8xl">
+        <div className="mt-3 flex items-baseline gap-2">
+          <span className="text-4xl font-semibold tracking-tight text-foreground">
             ₱29
           </span>
           <span className="text-sm font-medium text-muted-foreground">/ month</span>
@@ -367,7 +332,7 @@ function PlanUpsell({
           </Link>
           <p className="text-center text-xs leading-6 text-muted-foreground">
             {isApplicant
-              ? "Membership and application are separate — subscribe anytime, then finish your boutique review."
+              ? "Membership and application are separate. Subscribe anytime, then finish shop review."
               : "₱29 on PayMongo covers 30 days. Pay again before it ends to add another month."}
           </p>
         </div>
@@ -485,18 +450,17 @@ function ActiveMembership({
       </div>
 
       <aside className="animate-fade-up-delay-1 space-y-4 rounded-2xl border border-border bg-muted/30 p-6 lg:sticky lg:top-6 lg:self-start">
-        <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-widest text-primary">
-          <Sparkle size="sm" animated={false} />
-          Next cue
+        <p className="text-sm font-medium text-muted-foreground">
+          Next step
         </p>
-        <p className="font-display text-3xl font-semibold text-foreground">
+        <p className="text-lg font-semibold text-foreground">
           {isApplicant
-            ? "Membership is set. Finish the house."
-            : "You're all set. Keep the collection sharp."}
+            ? "Membership is set. Finish shop setup."
+            : "You're all set. Keep listings up to date."}
         </p>
         <p className="text-sm leading-7 text-muted-foreground">
           {isApplicant
-            ? "Your plan is active. Complete boutique review so renters can discover your looks."
+            ? "Your plan is active. Complete shop review so renters can find your costumes."
             : `List unlimited costumes and accept reservations. Completed rentals pay a ${feeLabel}% platform fee.`}
         </p>
         <div className="flex flex-wrap gap-3 pt-2">

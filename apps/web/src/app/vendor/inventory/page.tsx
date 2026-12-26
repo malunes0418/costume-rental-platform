@@ -11,10 +11,9 @@ import {
 import { toast } from "sonner";
 
 import { AddCostumeModal } from "@/components/AddCostumeModal";
-import { CostumeCard, CostumeCardSkeleton } from "@/components/CostumeCard";
+import { CostumeCardSkeleton } from "@/components/CostumeCard";
 import { EditCostumeModal } from "@/components/EditCostumeModal";
 import { VendorFulfillmentStudio } from "@/components/VendorFulfillmentStudio";
-import { ResultsToolbar, type ViewMode } from "@/components/marketplace/ResultsToolbar";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -139,9 +138,8 @@ function ListingActions({
   );
 }
 
-function InventoryLook({
+function InventoryRow({
   costume,
-  view,
   canPublish,
   onEdit,
   onDelete,
@@ -149,7 +147,6 @@ function InventoryLook({
   onUnpublish,
 }: {
   costume: VendorCostume;
-  view: ViewMode;
   canPublish: boolean;
   onEdit: (costume: VendorCostume) => void;
   onDelete: (costumeId: number) => void;
@@ -157,33 +154,41 @@ function InventoryLook({
   onUnpublish: (costumeId: number) => void;
 }) {
   const status = costumeStatusMeta(costume.status);
-  const moderated = costume.status === "FLAGGED" || costume.status === "HIDDEN";
+  const pricing = getCostumePricingSummary(costume);
+  const image = resolveImage(costume);
 
   return (
-    <div className={cn("flex flex-col gap-2.5", view === "list" && "rounded-xl border border-border bg-card p-3 sm:p-4")}>
-      <CostumeCard
-        costume={costume}
-        variant={view}
-        statusLabel={status.label}
-        statusTone={status.tone}
-        showOwnBadge={false}
-      />
-
-      {moderated ? (
-        <p className="text-xs leading-5 text-amber-700 dark:text-amber-400">
-          Under moderation — refine freely; only admin can restore publishability.
-        </p>
-      ) : null}
-
-      <ListingActions
-        costume={costume}
-        canPublish={canPublish}
-        onEdit={onEdit}
-        onDelete={onDelete}
-        onPublish={onPublish}
-        onUnpublish={onUnpublish}
-      />
-    </div>
+    <tr className="border-t border-border align-middle">
+      <td className="px-4 py-3">
+        <Link href={`/costumes/${costume.id}`} className="flex items-center gap-3">
+          <span className="relative size-10 shrink-0 overflow-hidden rounded-md bg-muted">
+            {image ? (
+              <img src={image} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <span className="flex h-full w-full items-center justify-center text-muted-foreground/40">
+                <ImageIcon className="size-4" />
+              </span>
+            )}
+          </span>
+          <span className="font-medium text-foreground">{costume.name}</span>
+        </Link>
+      </td>
+      <td className="px-4 py-3 text-sm text-muted-foreground">{status.label}</td>
+      <td className="px-4 py-3 text-sm text-foreground">
+        ₱{pricing.amount.toLocaleString()}
+        <span className="ml-1 text-xs text-muted-foreground">{pricing.label}</span>
+      </td>
+      <td className="px-4 py-3">
+        <ListingActions
+          costume={costume}
+          canPublish={canPublish}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onPublish={onPublish}
+          onUnpublish={onUnpublish}
+        />
+      </td>
+    </tr>
   );
 }
 
@@ -196,7 +201,6 @@ export default function VendorInventoryPage() {
   const [costumePendingDelete, setCostumePendingDelete] = useState<VendorCostume | null>(null);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [view, setView] = useState<ViewMode>("grid");
   const [sort, setSort] = useState("_newest");
   const [fulfillmentOpen, setFulfillmentOpen] = useState(false);
 
@@ -348,7 +352,7 @@ export default function VendorInventoryPage() {
             Inventory opens after you apply
           </h1>
           <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-            Submit a vendor application first. Once your boutique is in review, you can build private drafts here.
+            Submit a vendor application first. Once your shop is in review, you can build private drafts here.
           </p>
           <Link
             href="/vendor/apply"
@@ -394,14 +398,11 @@ export default function VendorInventoryPage() {
     <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
       <header className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-xl space-y-3">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-            Collection
-          </p>
-          <h1 className="font-display text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
-            Looks on the floor
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Listings
           </h1>
           <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-            Drafts stay private. Live looks appear in the marketplace.
+            Drafts stay private. Live listings appear in the catalog.
           </p>
         </div>
 
@@ -409,12 +410,12 @@ export default function VendorInventoryPage() {
           <button
             type="button"
             onClick={() => setFulfillmentOpen(true)}
-            className="inline-flex h-11 items-center justify-center rounded-xl border border-border px-6 text-xs font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-muted"
+            className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
           >
             Fulfillment settings
           </button>
           <AddCostumeModal
-            triggerLabel="Add a look"
+            triggerLabel="Add listing"
             onSuccess={refresh}
             disabled={!profile.canManageDrafts}
             vendorSettings={fulfillmentSettings}
@@ -445,7 +446,7 @@ export default function VendorInventoryPage() {
             Draft mode
           </div>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Your boutique is still under review. Shape drafts now — only approved houses can publish and receive reservations.
+            Your shop is still under review. You can save drafts now. Only approved shops can publish and receive reservations.
           </p>
         </div>
       ) : null}
@@ -453,7 +454,7 @@ export default function VendorInventoryPage() {
       <div className="mt-8 space-y-4">
         {costumes.length > 0 ? (
           <>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Status filter">
+            <div className="flex flex-wrap gap-4 border-b border-border" role="group" aria-label="Status filter">
               {statusChips.map(({ value, label, count, idle }) => {
                 const selected = statusFilter === value;
                 return (
@@ -463,10 +464,10 @@ export default function VendorInventoryPage() {
                     onClick={() => setStatusFilter(value)}
                     aria-pressed={selected}
                     className={cn(
-                      "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest transition-colors",
+                      "inline-flex items-center gap-2 border-b-2 pb-2 text-sm transition-colors",
                       selected
-                        ? "border-primary bg-brand-coral-soft text-primary shadow-coral ring-2 ring-primary/30"
-                        : idle
+                        ? "border-foreground font-medium text-foreground"
+                        : "border-transparent text-muted-foreground hover:text-foreground"
                     )}
                   >
                     {label}
@@ -478,21 +479,30 @@ export default function VendorInventoryPage() {
               })}
             </div>
 
-            <ResultsToolbar
-              count={visibleCount}
-              total={costumes.length}
-              sort={sort}
-              view={view}
-              onSortChange={setSort}
-              onViewChange={setView}
-            />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-muted-foreground">
+                {visibleCount} of {costumes.length} listing{costumes.length === 1 ? "" : "s"}
+              </p>
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                Sort
+                <select
+                  value={sort}
+                  onChange={(event) => setSort(event.target.value)}
+                  className="h-9 rounded-md border border-border bg-card px-2 text-sm text-foreground"
+                >
+                  <option value="_newest">Newest</option>
+                  <option value="price_asc">Price: low to high</option>
+                  <option value="price_desc">Price: high to low</option>
+                </select>
+              </label>
+            </div>
           </>
         ) : null}
 
         {costumes.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border bg-card px-8 py-14 text-center">
             <p className="font-display text-2xl font-semibold text-foreground md:text-3xl">
-              No looks on the floor yet
+              No listings yet
             </p>
             <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">
               Start with a private draft. Add photography and details, then publish when it feels ready.
@@ -500,31 +510,36 @@ export default function VendorInventoryPage() {
           </div>
         ) : visibleCostumes.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border bg-card px-8 py-14 text-center">
-            <p className="font-display text-2xl font-semibold text-foreground">No looks in this filter</p>
+            <p className="text-lg font-semibold text-foreground">No listings in this filter</p>
             <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">
-              Try another status chip — drafts stay private, live looks stay on the floor.
+              Try another status chip — drafts stay private. Live listings appear in the catalog.
             </p>
           </div>
         ) : (
-          <div
-            className={cn(
-              view === "list"
-                ? "flex flex-col gap-3"
-                : "marketplace-card-grid grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5"
-            )}
-          >
-            {visibleCostumes.map((costume) => (
-              <InventoryLook
-                key={costume.id}
-                costume={costume}
-                view={view}
-                canPublish={profile.canPublish}
-                onEdit={setSelectedCostume}
-                onDelete={handleDeleteRequest}
-                onPublish={handlePublish}
-                onUnpublish={handleUnpublish}
-              />
-            ))}
+          <div className="overflow-x-auto rounded-lg border border-border bg-card">
+            <table className="w-full min-w-[40rem] text-left text-sm">
+              <thead className="bg-muted/50 text-xs text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-2 font-medium">Product</th>
+                  <th className="px-4 py-2 font-medium">Status</th>
+                  <th className="px-4 py-2 font-medium">Price</th>
+                  <th className="px-4 py-2 font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleCostumes.map((costume) => (
+                  <InventoryRow
+                    key={costume.id}
+                    costume={costume}
+                    canPublish={profile.canPublish}
+                    onEdit={setSelectedCostume}
+                    onDelete={handleDeleteRequest}
+                    onPublish={handlePublish}
+                    onUnpublish={handleUnpublish}
+                  />
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </div>
@@ -536,7 +551,7 @@ export default function VendorInventoryPage() {
               Fulfillment settings
             </DialogTitle>
             <DialogDescription className="max-w-[58ch] text-sm leading-6 text-muted-foreground">
-              Set delivery defaults, service areas, and fees that apply to bookings from this atelier.
+              Set delivery defaults, service areas, and fees that apply to bookings from this shop.
             </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 sm:px-8 sm:py-8">

@@ -63,28 +63,21 @@ function RadioOption({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <label
-      htmlFor={id}
+    <button
+      id={id}
+      type="button"
+      name={name}
+      aria-pressed={checked}
+      onClick={() => onChange(!checked)}
       className={cn(
-        "flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors",
+        "flex min-h-9 w-full items-center rounded-sm px-2 py-1.5 text-left text-sm transition-colors",
         checked
-          ? "bg-brand-coral-soft/60 text-foreground"
+          ? "bg-muted font-medium text-foreground"
           : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
       )}
     >
-      <input
-        id={id}
-        name={name}
-        type="radio"
-        checked={checked}
-        onClick={() => {
-          if (checked) onChange(false);
-        }}
-        onChange={() => onChange(true)}
-        className="size-4 shrink-0 border-border accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      />
-      <span className={cn(checked && "font-medium text-foreground")}>{label}</span>
-    </label>
+      {label}
+    </button>
   );
 }
 
@@ -219,7 +212,7 @@ export function MarketplaceFilterFields({
               />
             </div>
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              ₱{priceMin.toLocaleString()} – ₱{priceMax.toLocaleString()}. Per day, or the package price when the look is sold as a set.
+              ₱{priceMin.toLocaleString()} – ₱{priceMax.toLocaleString()}. Per day, or the package price when the costume is sold as a set.
             </p>
           </FilterSection>
         );
@@ -255,13 +248,13 @@ export function FilterSidebar({
   return (
     <aside
       className={cn(
-        "marketplace-filter-panel sticky top-[calc(var(--navbar-height,7.5rem)+1rem)] w-56 shrink-0 self-start rounded-2xl border border-border p-5 lg:w-60",
+        "marketplace-filter-panel sticky top-[calc(var(--navbar-height,7.5rem)+1rem)] w-52 shrink-0 self-start lg:w-56",
         className
       )}
       aria-label="Filters"
     >
       <div className="mb-5 flex items-center justify-between gap-2">
-        <h2 className="font-display text-lg font-semibold text-foreground">Filters</h2>
+        <h2 className="text-sm font-semibold text-foreground">Filters</h2>
         {hasApplied ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-brand-coral-soft px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest text-primary">
             <CheckIcon className="size-3" aria-hidden="true" />
@@ -269,10 +262,6 @@ export function FilterSidebar({
           </span>
         ) : null}
       </div>
-      <p className="mb-5 max-w-[28ch] text-xs leading-relaxed text-muted-foreground">
-        Category stays in the top rail. Size, gender, and theme each keep one value.
-      </p>
-
       <MarketplaceFilterFields
         filters={filters}
         facets={facets}

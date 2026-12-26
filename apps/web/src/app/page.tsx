@@ -14,12 +14,15 @@ import {
   ChevronRightIcon as ChevronRight,
 } from "@radix-ui/react-icons";
 import { cn } from "@/lib/utils";
-import { FilterSidebar, type MarketplaceFilters } from "@/components/marketplace/FilterSidebar";
+import { type MarketplaceFilters } from "@/components/marketplace/FilterSidebar";
+import { CollectionFilterBar } from "@/components/marketplace/CollectionFilterBar";
 import { MobileFilters } from "@/components/marketplace/MobileFilters";
 import { FilterChips } from "@/components/marketplace/FilterChips";
 import { ResultsToolbar, type ViewMode } from "@/components/marketplace/ResultsToolbar";
-import { MarketplaceHero } from "@/components/marketplace/MarketplaceHero";
+import { categoryLabel } from "@/components/marketplace/constants";
 import { MarketplaceLoadingStage } from "@/components/marketplace/MarketplaceLoadingStage";
+import { StorefrontHero } from "@/components/marketplace/StorefrontHero";
+import { CategoryCards } from "@/components/marketplace/CategoryCards";
 
 const PAGE_SIZE = 12;
 
@@ -40,7 +43,7 @@ function MarketplacePageInner() {
   const gender = searchParams.get("gender") || undefined;
   const theme = searchParams.get("theme") || undefined;
   const sort = searchParams.get("sort") || undefined;
-  const view = (searchParams.get("view") as ViewMode) || "grid";
+  const view: ViewMode = "grid";
   const page = Math.max(1, parseNumber(searchParams.get("page")) ?? 1);
   const priceMin = parseNumber(searchParams.get("priceMin"));
   const priceMax = parseNumber(searchParams.get("priceMax"));
@@ -133,7 +136,7 @@ function MarketplacePageInner() {
         setWishlistNote(null);
       })
       .catch(() => {
-        setWishlistNote("Saved looks could not be loaded. Hearts on these cards may be out of date.");
+        setWishlistNote("Saved costumes could not be loaded. Hearts on these cards may be out of date.");
       });
   }, [user]);
 
@@ -228,7 +231,7 @@ function MarketplacePageInner() {
   if (user?.role === "ADMIN") {
     return (
       <p role="status" className="px-6 py-16 font-display text-2xl text-foreground">
-        Opening Housekeeping
+        Opening admin
       </p>
     );
   }
@@ -244,53 +247,49 @@ function MarketplacePageInner() {
 
   return (
     <div className="marketplace-shell flex flex-1 flex-col">
-      <MarketplaceHero
-        variant="browse"
-        total={total}
-        query={q}
-        category={category}
-        filtered={hasActiveFilters}
-      />
-
+      {!hasActiveFilters ? (
+        <>
+          <StorefrontHero />
+          <CategoryCards />
+        </>
+      ) : null}
       <div
-        id="marketplace"
+        id="catalog"
         className="marketplace-content scroll-mt-[calc(var(--navbar-height)+1rem)]"
       >
-        {isApprovedVendor && user && (
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
-            <div className="marketplace-segment" role="group" aria-label="Catalog scope">
-              {(["all", "mine"] as const).map((scope) => (
-                <button
-                  key={scope}
-                  type="button"
-                  onClick={() => updateParams({ owner: scope === "mine" ? "mine" : null })}
-                  className={cn(
-                    "marketplace-segment-btn text-muted-foreground",
-                    ownerScope === scope && "marketplace-segment-btn--active"
-                  )}
-                >
-                  {scope === "all" ? "Full catalog" : "My house"}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {ownerScope === "mine" ? "Looks on your floor" : "Every house on the floor"}
+        <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              {q ? `Results for “${q}”` : category ? categoryLabel(category) : "All costumes"}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {total > 0 ? `${total} costume${total === 1 ? "" : "s"}` : "Browse by size, theme, and budget."}
             </p>
+          </div>
+        </header>
+        {isApprovedVendor && user && (
+          <div className="mb-5 flex gap-4 border-b border-border" role="group" aria-label="Catalog scope">
+            {(["all", "mine"] as const).map((scope) => (
+              <button
+                key={scope}
+                type="button"
+                onClick={() => updateParams({ owner: scope === "mine" ? "mine" : null })}
+                className={cn(
+                  "border-b-2 pb-2 text-sm",
+                  ownerScope === scope
+                    ? "border-foreground font-medium text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {scope === "all" ? "All costumes" : "My listings"}
+              </button>
+            ))}
           </div>
         )}
 
-        <div className="flex gap-6 lg:gap-8">
-          <FilterSidebar
-            filters={filters}
-            facets={facets}
-            priceBounds={priceBounds}
-            onChange={handleFilterChange}
-            loading={metaLoading}
-            className="hidden lg:block"
-          />
-
-          <div className="min-w-0 flex-1 space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+        <div className="space-y-4">
+          <div className="flex flex-col gap-3 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
               <MobileFilters
                 filters={filters}
                 facets={facets}
@@ -299,17 +298,25 @@ function MarketplacePageInner() {
                 onClearFacets={handleClearFacets}
                 loading={metaLoading}
               />
-              <ResultsToolbar
-                total={total}
-                sort={sort || "_newest"}
-                view={view}
-                onSortChange={(val) =>
-                  updateParams({ sort: val === "_newest" ? null : val })
-                }
-                onViewChange={(v) => updateParams({ view: v === "grid" ? null : v })}
-                className="min-w-0 flex-1"
+              <CollectionFilterBar
+                filters={filters}
+                facets={facets}
+                priceBounds={priceBounds}
+                onChange={handleFilterChange}
+                loading={metaLoading}
               />
             </div>
+            <ResultsToolbar
+              total={total}
+              sort={sort || "_newest"}
+              view={view}
+              showView={false}
+              onSortChange={(val) =>
+                updateParams({ sort: val === "_newest" ? null : val })
+              }
+              onViewChange={(v) => updateParams({ view: v === "grid" ? null : v })}
+            />
+          </div>
 
             <FilterChips
               filters={filters}
@@ -333,7 +340,7 @@ function MarketplacePageInner() {
               />
             ) : view === "grid" ? (
               <div
-                className="marketplace-card-grid grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5"
+                className="marketplace-card-grid grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4"
                 aria-busy={isLoading}
               >
                 {isLoading ? (
@@ -415,7 +422,6 @@ function MarketplacePageInner() {
                 </Button>
               </div>
             )}
-          </div>
         </div>
       </div>
     </div>
@@ -432,18 +438,18 @@ function EmptyState({
   onClear: () => void;
 }) {
   const title = scope === "mine"
-    ? "Nothing from your house matches"
+    ? "No listings match"
     : hasFilters
-      ? "No looks match this search"
-      : "The floor is empty";
+      ? "No costumes match this search"
+      : "No costumes yet";
   const body = scope === "mine"
-    ? "Widen the search, or clear the filters to see every look you have on the floor."
+    ? "Clear the filters to see every listing you have."
     : hasFilters
       ? "Clear the filters to see the full catalog."
-      : "Published looks show up here. Check back when a house opens a collection.";
+      : "Published costumes show up here.";
   return (
-    <div className="marketplace-empty-stage col-span-full flex flex-col items-start gap-3 rounded-2xl border border-border px-6 py-12">
-      <p className="font-display text-2xl text-foreground text-balance md:text-3xl">{title}</p>
+    <div className="marketplace-empty-stage col-span-full flex flex-col items-start gap-3 rounded-lg border border-border bg-card px-6 py-10">
+      <p className="text-lg font-semibold text-foreground">{title}</p>
       <p className="max-w-[52ch] text-pretty text-sm leading-relaxed text-muted-foreground">{body}</p>
       {hasFilters ? (
         <Button type="button" onClick={onClear} className="mt-2">

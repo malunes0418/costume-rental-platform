@@ -78,7 +78,7 @@ function SavedCartPanelSkeleton() {
           <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">Saved cart</p>
           <h2 className="section-heading">Finish your bookings</h2>
           <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            Costumes saved from the marketplace live here until payment. Choose dates for each look, set delivery
+            Costumes saved from the marketplace live here until payment. Choose dates for each costume, set delivery
             once per vendor, then pay in your cart.
           </p>
         </div>
@@ -137,7 +137,7 @@ function ActiveReservationsSkeleton({ eyebrow }: { eyebrow: string }) {
         <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">{eyebrow}</p>
         <h2 className="section-heading">Active reservations</h2>
         <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Track payment, vendor review, delivery, and returns — each booking reads like a call sheet.
+          Track payment, vendor review, delivery, and returns.
         </p>
       </div>
 
@@ -159,7 +159,7 @@ function EmptySidebarSkeleton() {
   return (
     <div className="panel-card sticky top-24 overflow-hidden" aria-hidden="true">
       <div className="border-b border-border bg-brand-coral-soft/50 px-6 py-5 sm:px-7">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">Backstage · Payment</p>
+        <p className="text-sm text-muted-foreground">Payment</p>
         <Skeleton className="mt-2 h-6 w-32 rounded-md" />
         <Skeleton className="mt-3 h-4 w-full rounded-md" />
         <Skeleton className="mt-2 h-4 w-3/4 rounded-md" />
@@ -176,7 +176,7 @@ function EmptySidebarSkeleton() {
 
         <section className="space-y-4 border-t border-border pt-6">
           <div className="space-y-2">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-accent">Delivery book</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-accent">Delivery</p>
             <h3 className="font-display text-lg font-semibold text-foreground">Delivery settings</h3>
             <p className="text-sm leading-relaxed text-muted-foreground">
               Manage saved addresses and default delivery windows in account settings.
@@ -193,7 +193,7 @@ function PopulatedSidebarSkeleton() {
   return (
     <div className="panel-card sticky top-24 overflow-hidden" aria-hidden="true">
       <div className="border-b border-border bg-brand-coral-soft/50 px-6 py-5 sm:px-7">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">Backstage · Payment</p>
+        <p className="text-sm text-muted-foreground">Payment</p>
         <Skeleton className="mt-2 h-6 w-40 rounded-md" />
         <Skeleton className="mt-3 h-4 w-full rounded-md" />
         <Skeleton className="mt-2 h-4 w-4/5 rounded-md" />
@@ -207,7 +207,7 @@ function PopulatedSidebarSkeleton() {
 
         <section className="space-y-4 border-t border-border pt-6">
           <div className="space-y-2">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-accent">Delivery book</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-accent">Delivery</p>
             <h3 className="font-display text-lg font-semibold text-foreground">Delivery settings</h3>
             <p className="text-sm leading-relaxed text-muted-foreground">
               Manage saved addresses and default delivery windows in account settings.
@@ -230,14 +230,13 @@ function ReservationsHeroSkeleton({ variant }: { variant: ReservationsSkeletonVa
       <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-xl space-y-3">
           <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-            Your account · Backstage
+            Orders
           </p>
           <h1 className="font-display text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
             Reservations
           </h1>
           <p className="max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
-            Finish saved looks in your cart, then follow each booking from payment through delivery and return — like
-            cues on a call sheet.
+            Finish saved costumes in your cart, then follow each booking from payment through delivery and return.
           </p>
         </div>
 

@@ -7,9 +7,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const CURATION_STEPS = [
-  { step: 1, label: "Spot a look", detail: "Browse the marketplace" },
-  { step: 2, label: "Heart it", detail: "Save to your dressing room" },
-  { step: 3, label: "Snap in", detail: "Reserve when you're ready" }
+  { step: 1, label: "Browse", detail: "Find a costume in the catalog" },
+  { step: 2, label: "Save", detail: "Heart it to keep it here" },
+  { step: 3, label: "Reserve", detail: "Pick dates when you are ready" }
 ] as const;
 
 const actionLabelClass = "text-[10px] font-semibold uppercase tracking-widest";
@@ -21,17 +21,14 @@ interface WishlistSidebarProps {
 export function WishlistSidebar({ savedCount }: WishlistSidebarProps) {
   return (
     <div className="panel-card sticky top-24 overflow-hidden shadow-coral-hover">
-      <div className="border-b border-border bg-brand-gold-soft/60 px-6 py-5 sm:px-7">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-accent-foreground">
-          Dressing room · Notes
-        </p>
-        <h2 className="mt-2 font-display text-xl font-semibold text-foreground">
+      <div className="border-b border-border px-6 py-5 sm:px-7">
+        <h2 className="text-lg font-semibold text-foreground">
           {savedCount > 0 ? "Ready when you are" : "Build your shortlist"}
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           {savedCount > 0
-            ? "Tap any saved look to check dates and availability, then add it to your cart."
-            : "Heart costumes as you browse — they'll wait here until you're ready to commit."}
+            ? "Open a saved costume to check dates, then add it to your cart."
+            : "Heart costumes as you browse. They stay here until you reserve."}
         </p>
       </div>
 
@@ -66,13 +63,13 @@ export function WishlistSidebar({ savedCount }: WishlistSidebarProps) {
             </div>
             <p className="text-sm text-muted-foreground">
               Found the one? Open a costume, pick your dates, and finish checkout from{" "}
-              <span className="font-medium text-foreground">Reservations</span>.
+              <span className="font-medium text-foreground">Orders</span>.
             </p>
             <Link
               href="/reservations"
               className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-10 w-full px-5", actionLabelClass)}
             >
-              Go to reservations
+              Go to orders
             </Link>
           </div>
         ) : (

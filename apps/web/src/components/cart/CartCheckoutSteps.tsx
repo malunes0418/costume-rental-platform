@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 const STEPS = [
   { id: "CART", label: "Dates" },
   { id: "UPLOAD", label: "Delivery" },
-  { id: "SUCCESS", label: "Pay house" },
+  { id: "SUCCESS", label: "Pay" },
 ] as const;
 
 type CartStep = (typeof STEPS)[number]["id"];

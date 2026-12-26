@@ -13,6 +13,7 @@ type BrandLogoProps = {
   priority?: boolean;
   size?: BrandLogoSize;
   variant?: BrandLogoVariant;
+  inverted?: boolean;
 };
 
 const MARK_IMAGE = {
@@ -110,18 +111,34 @@ function BrandMark({ priority = false, size = "md" }: Pick<BrandLogoProps, "prio
   );
 }
 
-function BrandLockup({ priority = false, size = "md" }: Pick<BrandLogoProps, "priority" | "size">) {
+function BrandLockup({
+  priority = false,
+  size = "md",
+  inverted = false,
+}: Pick<BrandLogoProps, "priority" | "size" | "inverted">) {
   return (
     <span
       aria-label="SnapCos"
       className={cn("inline-flex items-center select-none", LOCKUP_CLASSES[size])}
     >
-      <BrandMarkGraphic
-        className={LOCKUP_MARK_CLASSES[size]}
-        onDarkBackground
-        priority={priority}
-      />
-      <BrandWordmark size={size} />
+      {inverted ? (
+        <Image
+          alt=""
+          aria-hidden
+          className={cn("shrink-0 object-contain", LOCKUP_MARK_CLASSES[size])}
+          height={MARK_IMAGE.height}
+          priority={priority}
+          src={MARK_IMAGE.dark}
+          width={MARK_IMAGE.width}
+        />
+      ) : (
+        <BrandMarkGraphic
+          className={LOCKUP_MARK_CLASSES[size]}
+          onDarkBackground
+          priority={priority}
+        />
+      )}
+      <BrandWordmark size={size} inverted={inverted} />
     </span>
   );
 }
@@ -132,12 +149,13 @@ export function BrandLogo({
   priority = false,
   size = "md",
   variant = "full",
+  inverted = false,
 }: BrandLogoProps) {
   const mark =
     variant === "mark" ? (
       <BrandMark priority={priority} size={size} />
     ) : (
-      <BrandLockup priority={priority} size={size} />
+      <BrandLockup priority={priority} size={size} inverted={inverted} />
     );
   if (!href) {
     return <span className={cn("inline-flex items-center", className)}>{mark}</span>;

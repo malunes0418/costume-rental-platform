@@ -79,9 +79,9 @@ export function VendorApplicationPreview({
       </div>
 
       <div className="rounded-xl border border-border bg-card p-5">
-        <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Boutique story</p>
+        <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Shop description</p>
         <p className="mt-3 text-sm leading-7 text-muted-foreground">
-          {profile.bio || "No boutique story was included in this submission."}
+          {profile.bio || "No shop description was included in this submission."}
         </p>
       </div>
 
