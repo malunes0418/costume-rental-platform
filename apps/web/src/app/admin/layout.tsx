@@ -58,7 +58,7 @@ type AdminSidebarProps = {
 function NavBadge({ count }: { count?: number }) {
   if (!count || count <= 0) return null;
   return (
-    <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-lg bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-bold tabular-nums text-amber-300">
+    <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
       {count > 99 ? "99+" : count}
     </span>
   );
@@ -73,18 +73,15 @@ function AdminSidebar({
   badges,
 }: AdminSidebarProps) {
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-[oklch(0.30_0.015_30)] bg-[oklch(0.17_0.02_30)] text-[oklch(0.94_0.012_60)]">
-      <div className="flex h-20 items-center justify-between gap-3 border-b border-[oklch(0.30_0.015_30)] px-6">
-        <div className="space-y-2">
-          <BrandLogo
-            size="md"
-            className="[&_.text-foreground]:text-[oklch(0.94_0.012_60)]"
-          />
-          <p className="pl-1 text-[9px] font-semibold uppercase tracking-[0.28em] text-primary">
-            Ops console
+    <aside className="flex h-full w-60 shrink-0 flex-col border-r border-border bg-card text-foreground">
+      <div className="flex h-14 items-center justify-between gap-3 border-b border-border px-4">
+        <div className="space-y-0.5">
+          <BrandLogo size="md" />
+          <p className="pl-1 text-xs text-muted-foreground">
+            Admin
           </p>
         </div>
-        <div className="flex size-8 items-center justify-center rounded-xl border border-[oklch(0.30_0.015_30)] bg-[oklch(0.22_0.02_30)] text-[oklch(0.94_0.012_60)]">
+        <div className="flex size-8 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground">
           <LockClosedIcon className="size-3.5" />
         </div>
       </div>
@@ -104,10 +101,10 @@ function AdminSidebar({
               href={href}
               onClick={onNavigate}
               className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold uppercase tracking-widest transition-colors",
+                "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
                 isActive
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-[oklch(0.78_0.02_60)] hover:bg-white/5 hover:text-[oklch(0.94_0.012_60)]"
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
               )}
             >
               <Icon className="size-3.5 shrink-0" />
@@ -118,16 +115,16 @@ function AdminSidebar({
         })}
       </nav>
 
-      <div className="space-y-3 border-t border-[oklch(0.30_0.015_30)] px-4 py-4">
+      <div className="space-y-3 border-t border-border px-4 py-4">
         <div className="flex items-center gap-3">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-[oklch(0.30_0.015_30)] bg-[oklch(0.22_0.02_30)] text-[10px] font-bold uppercase text-[oklch(0.94_0.012_60)]">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-[10px] font-bold uppercase text-foreground">
             {initials}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-semibold leading-none text-[oklch(0.94_0.012_60)]">
+            <p className="truncate text-sm font-medium leading-none text-foreground">
               {name || "Admin"}
             </p>
-            <p className="mt-0.5 truncate text-[10px] text-[oklch(0.72_0.02_60)]">Super admin</p>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">Super admin</p>
           </div>
           <ThemeToggle />
         </div>
@@ -135,7 +132,7 @@ function AdminSidebar({
           <button
             type="button"
             onClick={onLogout}
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-destructive/40 px-3 py-2 text-[10px] font-semibold uppercase tracking-widest text-red-300 transition-colors hover:bg-destructive/15"
+            className="flex w-full items-center justify-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
           >
             <ExitIcon className="size-3" /> Log out
           </button>
@@ -227,13 +224,13 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             type="button"
             aria-label="Open menu"
             onClick={() => setSidebarOpen(true)}
-            className="flex size-9 items-center justify-center rounded-xl border border-border text-foreground"
+            className="flex size-9 items-center justify-center rounded-md border border-border text-foreground"
           >
             <HamburgerMenuIcon className="size-4" />
           </button>
           <div className="flex items-center gap-2">
             <BrandLogo size="sm" variant="mark" />
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
+            <p className="text-sm font-medium text-muted-foreground">
               Admin
             </p>
           </div>

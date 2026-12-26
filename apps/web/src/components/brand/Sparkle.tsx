@@ -21,7 +21,7 @@ export function Sparkle({ className, size = "md", animated = true }: SparkleProp
       aria-hidden="true"
       className={cn(
         sizeMap[size],
-        "text-brand-gold shrink-0",
+        "shrink-0",
         animated && "animate-sparkle",
         className
       )}

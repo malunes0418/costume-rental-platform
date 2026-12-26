@@ -60,7 +60,7 @@ export function CostumeCard({
   const statusOverlay = statusLabel ? (
     <span
       className={cn(
-        "pointer-events-none absolute left-3 top-3 inline-flex rounded-xl border px-2 py-1 text-[9px] font-semibold uppercase tracking-widest",
+        "pointer-events-none absolute left-2 top-2 inline-flex rounded-md border bg-card px-2 py-0.5 text-xs font-medium",
         STATUS_TONE_CLASSES[statusTone]
       )}
     >
@@ -101,15 +101,15 @@ export function CostumeCard({
                 </Badge>
               </div>
             )}
-            <p className="font-display text-xl font-semibold text-primary">
-              {formatPeso(pricingSummary.amount)}
-              <span className="ml-1 text-xs font-normal text-muted-foreground">{pricingSummary.label}</span>
-            </p>
             <Link href={`/costumes/${costume.id}`} className="block rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-              <h3 className="mt-1 line-clamp-2 text-balance font-display text-lg font-semibold text-foreground transition-colors group-hover:text-primary">
+              <h3 className="line-clamp-2 text-sm font-medium text-foreground transition-colors group-hover:text-primary">
                 {costume.name}
               </h3>
             </Link>
+            <p className="mt-1 text-sm font-semibold text-foreground">
+              {formatPeso(pricingSummary.amount)}
+              <span className="ml-1 text-xs font-normal text-muted-foreground">{pricingSummary.label}</span>
+            </p>
             {meta.length > 0 && (
               <p className="mt-1 truncate text-xs text-muted-foreground">{meta.join(" · ")}</p>
             )}
@@ -129,7 +129,7 @@ export function CostumeCard({
               href={`/costumes/${costume.id}`}
               tabIndex={-1}
               aria-hidden="true"
-              className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground"
+              className="flex size-9 items-center justify-center rounded-md border border-border text-foreground"
             >
               <ArrowRightIcon className="size-4" />
             </Link>
@@ -192,31 +192,23 @@ export function CostumeCard({
           </div>
         )}
 
-        {!compact ? (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-3 right-3 flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md"
-          >
-            <ArrowRightIcon className="size-4" />
-          </span>
-        ) : null}
       </div>
 
-      <div className={compact ? "mt-2 space-y-0.5" : "mt-3 space-y-1"}>
-        <p className={cn("costume-card-price font-display text-primary", compact ? "text-sm" : "text-lg")}>
-          {formatPeso(pricingSummary.amount)}
-          <span className="ml-1 text-[10px] font-normal text-muted-foreground">{pricingSummary.label}</span>
-        </p>
+      <div className={compact ? "mt-2 space-y-0.5" : "mt-2 space-y-1"}>
         <Link href={`/costumes/${costume.id}`} className="block rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           <p
             className={cn(
-              "line-clamp-2 text-balance font-display leading-snug text-foreground transition-colors group-hover:text-primary",
-              compact ? "text-sm" : "text-base"
+              "line-clamp-2 leading-snug text-foreground transition-colors group-hover:text-primary",
+              compact ? "text-sm" : "text-sm font-medium"
             )}
           >
             {costume.name}
           </p>
         </Link>
+        <p className={cn("costume-card-price font-semibold text-foreground", compact ? "text-sm" : "text-sm")}>
+          {formatPeso(pricingSummary.amount)}
+          <span className="ml-1 text-xs font-normal text-muted-foreground">{pricingSummary.label}</span>
+        </p>
         {meta.length > 0 && (
           <p className="truncate text-[11px] text-muted-foreground">{meta.join(" · ")}</p>
         )}
@@ -253,15 +245,14 @@ export function CostumeCardSkeleton({ variant = "grid" }: { variant?: "grid" | "
       <div className="costume-card-frame relative aspect-[3/4] w-full overflow-hidden bg-muted">
         <div className="costume-loading-shimmer absolute inset-0" />
         <Skeleton className="absolute right-3 top-3 size-9 rounded-sm bg-secondary" />
-        <Skeleton className="absolute bottom-3 right-3 size-9 rounded-full bg-primary/80" />
       </div>
-      <div className="mt-3 space-y-1">
+      <div className="mt-2 space-y-1">
+        <Skeleton className="h-4 w-[90%]" />
         <div className="costume-card-price flex items-baseline gap-1">
-          <Skeleton className="h-[1.375rem] w-14" />
-          <Skeleton className="h-2.5 w-14" />
+          <Skeleton className="h-4 w-14" />
+          <Skeleton className="h-3 w-14" />
         </div>
-        <Skeleton className="h-5 w-[90%]" />
-        <Skeleton className="h-[11px] w-[70%]" />
+        <Skeleton className="h-3 w-[70%]" />
       </div>
     </article>
   );

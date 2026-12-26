@@ -30,7 +30,7 @@ function SnapA({ className }: { className?: string }) {
       </svg>
       <Sparkle
         animated={false}
-        className="absolute -bottom-[0.42em] left-1/2 size-[0.42em] -translate-x-1/2"
+        className="absolute -bottom-[0.42em] left-1/2 size-[0.42em] -translate-x-1/2 text-brand-gold"
         size="sm"
       />
     </span>

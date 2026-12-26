@@ -303,7 +303,7 @@ export default function AdminInventoryPage() {
           <ConfirmButton
             disabled={actioning || selected.size === 0}
             title="Apply this status?"
-            description={`Mark ${selected.size} selected look${selected.size === 1 ? "" : "s"} as ${bulkStatus.toLowerCase()}.`}
+            description={`Mark ${selected.size} selected costume${selected.size === 1 ? "" : "s"} as ${bulkStatus.toLowerCase()}.`}
             confirmLabel="Apply status"
             destructive={bulkStatus === "HIDDEN" || bulkStatus === "FLAGGED"}
             onConfirm={() => void applyBulk()}

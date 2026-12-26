@@ -160,8 +160,7 @@ function NotificationsPageContent() {
               <Bell className="size-10" />
             </div>
             <div className="space-y-2">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">Call board pass required</p>
-              <h1 className="font-display text-3xl font-semibold text-foreground">Notifications</h1>
+              <h1 className="text-2xl font-semibold text-foreground">Notifications</h1>
               <p className="text-sm leading-relaxed text-muted-foreground">
                 Sign in to see updates about reservations, payments, and vendor activity.
               </p>
@@ -215,7 +214,7 @@ function NotificationsPageContent() {
           </div>
         ) : loadError ? (
           <LoadFailure
-            title="The call board did not load"
+            title="Notifications did not load"
             message={loadError}
             onRetry={() => setReloadKey((key) => key + 1)}
           />
@@ -225,10 +224,9 @@ function NotificationsPageContent() {
               <Bell className="size-10" />
             </div>
             <div className="max-w-sm space-y-2">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">Quiet house</p>
-              <p className="font-display text-2xl font-semibold text-foreground">All clear</p>
+              <p className="text-lg font-semibold text-foreground">No notifications</p>
               <p className="text-sm leading-relaxed text-muted-foreground">
-                New reservation and payment updates will show up on your call board.
+                Reservation and payment updates will show up here.
               </p>
             </div>
             <Link href="/" className={cn(buttonVariants({ size: "lg" }), "h-10 px-6 hover-snap", actionLabelClass)}>

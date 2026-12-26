@@ -133,7 +133,7 @@ function MarketplacePageInner() {
         setWishlistNote(null);
       })
       .catch(() => {
-        setWishlistNote("Saved looks could not be loaded. Hearts on these cards may be out of date.");
+        setWishlistNote("Saved costumes could not be loaded. Hearts on these cards may be out of date.");
       });
   }, [user]);
 
@@ -228,7 +228,7 @@ function MarketplacePageInner() {
   if (user?.role === "ADMIN") {
     return (
       <p role="status" className="px-6 py-16 font-display text-2xl text-foreground">
-        Opening Housekeeping
+        Opening admin
       </p>
     );
   }
@@ -269,12 +269,12 @@ function MarketplacePageInner() {
                     ownerScope === scope && "marketplace-segment-btn--active"
                   )}
                 >
-                  {scope === "all" ? "Full catalog" : "My house"}
+                  {scope === "all" ? "All costumes" : "My listings"}
                 </button>
               ))}
             </div>
             <p className="text-xs text-muted-foreground">
-              {ownerScope === "mine" ? "Looks on your floor" : "Every house on the floor"}
+              {ownerScope === "mine" ? "Your listings" : "Every shop"}
             </p>
           </div>
         )}
@@ -432,18 +432,18 @@ function EmptyState({
   onClear: () => void;
 }) {
   const title = scope === "mine"
-    ? "Nothing from your house matches"
+    ? "No listings match"
     : hasFilters
-      ? "No looks match this search"
-      : "The floor is empty";
+      ? "No costumes match this search"
+      : "No costumes yet";
   const body = scope === "mine"
-    ? "Widen the search, or clear the filters to see every look you have on the floor."
+    ? "Clear the filters to see every listing you have."
     : hasFilters
       ? "Clear the filters to see the full catalog."
-      : "Published looks show up here. Check back when a house opens a collection.";
+      : "Published costumes show up here.";
   return (
-    <div className="marketplace-empty-stage col-span-full flex flex-col items-start gap-3 rounded-2xl border border-border px-6 py-12">
-      <p className="font-display text-2xl text-foreground text-balance md:text-3xl">{title}</p>
+    <div className="marketplace-empty-stage col-span-full flex flex-col items-start gap-3 rounded-lg border border-border bg-card px-6 py-10">
+      <p className="text-lg font-semibold text-foreground">{title}</p>
       <p className="max-w-[52ch] text-pretty text-sm leading-relaxed text-muted-foreground">{body}</p>
       {hasFilters ? (
         <Button type="button" onClick={onClear} className="mt-2">

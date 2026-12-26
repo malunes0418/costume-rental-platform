@@ -187,7 +187,7 @@ export default function CostumeDetailPage() {
       .catch(() => {
         if (cancelled) return;
         setReviews([]);
-        setReviewsError("Reviews did not load. The look is still here.");
+        setReviewsError("Reviews did not load. The costume is still here.");
       });
 
     return () => {
@@ -374,7 +374,7 @@ export default function CostumeDetailPage() {
   function hasRentalDates() {
     if (startDate && endDate) return true;
     toast.message("Choose rental dates", {
-      description: "Pick a start and end date before reserving this look."
+      description: "Pick a start and end date before reserving this costume."
     });
     return false;
   }
@@ -384,7 +384,7 @@ export default function CostumeDetailPage() {
     if (!hasRentalDates()) return;
     if (!user) {
       const next = `/costumes/${id}`;
-      toast.message(intent === "reserve" ? "Reserve this look" : "Add to cart", {
+      toast.message(intent === "reserve" ? "Reserve this costume" : "Add to cart", {
         description: "Log in to reserve costumes and manage your cart.",
         action: {
           label: "Log in",
@@ -404,7 +404,7 @@ export default function CostumeDetailPage() {
   if (user?.role === "ADMIN") {
     return (
       <p role="status" className="px-6 py-16 font-display text-2xl text-foreground">
-        Opening Housekeeping
+        Opening admin
       </p>
     );
   }
@@ -427,7 +427,7 @@ export default function CostumeDetailPage() {
             </ol>
           </nav>
           <LoadFailure
-            title={error ? "This look did not load" : "This look is not on the floor"}
+            title={error ? "This costume did not load" : "This costume is not available"}
             message={error ?? "It may be unpublished or the link is out of date."}
             onRetry={error ? () => {
               setIsLoading(true);
@@ -454,7 +454,10 @@ export default function CostumeDetailPage() {
     { label: "Audience", value: data.costume.gender || "Flexible fit" }
   ];
 
-  const metaLine = [shownCategory, data.costume.size, data.costume.theme].filter(Boolean).join(" · ");
+  const metaLine = [shownCategory, data.costume.size, data.costume.theme]
+    .filter(Boolean)
+    .filter((value, index, values) => values.findIndex((item) => item?.toLowerCase() === value?.toLowerCase()) === index)
+    .join(" · ");
   const categoryHref = browseCategory
     ? `/?category=${encodeURIComponent(browseCategory)}`
     : "/";
@@ -467,14 +470,16 @@ export default function CostumeDetailPage() {
     : 0;
   const pricingNote =
     data.costume.pricing_mode === "PACKAGE"
-      ? `Look price covers ${data.costume.package_included_days} day${data.costume.package_included_days === 1 ? "" : "s"}. ${packagePricingNote}. ${
+      ? `Package price covers ${data.costume.package_included_days} day${data.costume.package_included_days === 1 ? "" : "s"}. ${packagePricingNote}. ${
           fulfillmentFee > 0
             ? `Delivery and return add ${fmtMoney(fulfillmentFee)}.`
             : "Delivery and return are included."
         }`
       : fulfillmentFee > 0
-        ? `The quote is the look only. Delivery and return add ${fmtMoney(fulfillmentFee)}.`
-        : "Delivery and return are included. Choose dates to see the look price.";
+        ? `The quote is the costume only. Delivery and return add ${fmtMoney(fulfillmentFee)}.`
+        : startDate && endDate
+          ? "Delivery and return are included."
+          : "Delivery and return are included. Choose dates to see the costume price.";
 
   const purchasePanelProps = {
     name: data.costume.name,
@@ -540,7 +545,7 @@ export default function CostumeDetailPage() {
 
             <CostumePurchasePanel className="xl:hidden" showActions={false} {...purchasePanelProps} />
 
-            <CostumeActSection title="What’s in the look" headingId="costume-description">
+            <CostumeActSection title="Description" headingId="costume-description">
               {data.costume.description ? (
                 <p className="max-w-prose whitespace-pre-line text-base leading-7 text-muted-foreground">
                   {data.costume.description}
@@ -554,7 +559,7 @@ export default function CostumeDetailPage() {
 
             <CostumeActSection
               title="Details"
-              subtitle="Fit and listing facts, once."
+              subtitle="Size, theme, and category."
               headingId="costume-details"
             >
               <CostumeCallSheet details={callSheetDetails} />

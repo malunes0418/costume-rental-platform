@@ -224,7 +224,7 @@ export function MessageCenterButton() {
         <div className="relative shrink-0 border-b border-border bg-brand-coral-soft/50 px-5 py-4">
           <div className="pointer-events-none absolute inset-0 notification-panel-glow" aria-hidden="true" />
           <div className="relative">
-            <p className="text-[9px] font-semibold uppercase tracking-[0.24em] text-primary">House calls</p>
+            <p className="text-[9px] font-semibold uppercase tracking-[0.24em] text-primary">Inbox</p>
             <p className="font-display text-base font-semibold text-foreground">Messages</p>
           </div>
         </div>
@@ -236,7 +236,7 @@ export function MessageCenterButton() {
                 <ChatBubbleIcon className="size-7" />
               </div>
               <div className="space-y-1">
-                <p className="font-display text-lg font-semibold text-foreground">Quiet house</p>
+                <p className="font-display text-lg font-semibold text-foreground">No messages</p>
                 <p className="text-xs text-muted-foreground">No conversations yet.</p>
               </div>
             </div>

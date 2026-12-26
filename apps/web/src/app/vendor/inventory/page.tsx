@@ -348,7 +348,7 @@ export default function VendorInventoryPage() {
             Inventory opens after you apply
           </h1>
           <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-            Submit a vendor application first. Once your boutique is in review, you can build private drafts here.
+            Submit a vendor application first. Once your shop is in review, you can build private drafts here.
           </p>
           <Link
             href="/vendor/apply"
@@ -394,14 +394,11 @@ export default function VendorInventoryPage() {
     <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
       <header className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-xl space-y-3">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-            Collection
-          </p>
-          <h1 className="font-display text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
-            Looks on the floor
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Listings
           </h1>
           <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-            Drafts stay private. Live looks appear in the marketplace.
+            Drafts stay private. Live listings appear in the catalog.
           </p>
         </div>
 
@@ -409,12 +406,12 @@ export default function VendorInventoryPage() {
           <button
             type="button"
             onClick={() => setFulfillmentOpen(true)}
-            className="inline-flex h-11 items-center justify-center rounded-xl border border-border px-6 text-xs font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-muted"
+            className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
           >
             Fulfillment settings
           </button>
           <AddCostumeModal
-            triggerLabel="Add a look"
+            triggerLabel="Add listing"
             onSuccess={refresh}
             disabled={!profile.canManageDrafts}
             vendorSettings={fulfillmentSettings}
@@ -445,7 +442,7 @@ export default function VendorInventoryPage() {
             Draft mode
           </div>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Your boutique is still under review. Shape drafts now — only approved houses can publish and receive reservations.
+            Your shop is still under review. You can save drafts now. Only approved shops can publish and receive reservations.
           </p>
         </div>
       ) : null}
@@ -492,7 +489,7 @@ export default function VendorInventoryPage() {
         {costumes.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border bg-card px-8 py-14 text-center">
             <p className="font-display text-2xl font-semibold text-foreground md:text-3xl">
-              No looks on the floor yet
+              No listings yet
             </p>
             <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">
               Start with a private draft. Add photography and details, then publish when it feels ready.
@@ -500,9 +497,9 @@ export default function VendorInventoryPage() {
           </div>
         ) : visibleCostumes.length === 0 ? (
           <div className="rounded-xl border border-dashed border-border bg-card px-8 py-14 text-center">
-            <p className="font-display text-2xl font-semibold text-foreground">No looks in this filter</p>
+            <p className="text-lg font-semibold text-foreground">No listings in this filter</p>
             <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">
-              Try another status chip — drafts stay private, live looks stay on the floor.
+              Try another status chip — drafts stay private. Live listings appear in the catalog.
             </p>
           </div>
         ) : (
@@ -536,7 +533,7 @@ export default function VendorInventoryPage() {
               Fulfillment settings
             </DialogTitle>
             <DialogDescription className="max-w-[58ch] text-sm leading-6 text-muted-foreground">
-              Set delivery defaults, service areas, and fees that apply to bookings from this atelier.
+              Set delivery defaults, service areas, and fees that apply to bookings from this shop.
             </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 sm:px-8 sm:py-8">

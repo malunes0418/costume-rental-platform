@@ -47,8 +47,8 @@ export function ResultsToolbar({
         {total !== displayCount ? (
           <span className="text-muted-foreground"> of {total}</span>
         ) : null}{" "}
-        <span className="text-xs font-semibold uppercase tracking-widest">
-          look{displayCount === 1 ? "" : "s"}
+        <span className="text-sm text-muted-foreground">
+          costume{displayCount === 1 ? "" : "s"}
         </span>
       </p>
 

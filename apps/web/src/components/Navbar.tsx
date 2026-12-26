@@ -145,15 +145,15 @@ function NavbarInner() {
     <>
       <header
         className={cn(
-          "navbar-shell border-b border-border/80 backdrop-blur-md",
-          scrolled ? "navbar-shell--scrolled bg-background/95" : "bg-background/90"
+          "navbar-shell border-b border-border bg-card",
+          scrolled && "navbar-shell--scrolled"
         )}
       >
         <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-4 px-4 md:h-16 md:gap-6 md:px-6">
           <Link
             href="/"
             aria-label="SnapCos home"
-            className="shrink-0 transition-transform duration-300 hover:scale-[0.98] active:scale-[0.96]"
+            className="shrink-0"
           >
             <BrandLogo priority size="md" />
           </Link>
@@ -181,19 +181,19 @@ function NavbarInner() {
                 </span>
               </button>
             )}
-            <ThemeToggle />
+            {menuOpen ? null : <ThemeToggle />}
 
             {!user ? (
               <div className="hidden items-center gap-2 sm:flex">
                 <Link
                   href="/login"
-                  className="rounded-full px-3 py-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
+                  className="rounded-md px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
                   Log in
                 </Link>
                 <Link
                   href="/register"
-                  className="inline-flex h-9 items-center rounded-full bg-primary px-5 text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-[0_2px_12px_oklch(0.68_0.16_28/0.28)] transition-[transform,background,box-shadow] hover:bg-primary/92 hover:shadow-[0_4px_16px_oklch(0.68_0.16_28/0.34)] hover-snap"
+                  className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
                 >
                   Sign up
                 </Link>
@@ -203,10 +203,10 @@ function NavbarInner() {
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className="group hidden items-center gap-2 rounded-full border border-transparent px-2 py-1 transition-colors hover:border-border/60 hover:bg-muted/60 focus:outline-none sm:flex"
+                    className="group hidden items-center gap-2 rounded-md border border-transparent px-2 py-1 transition-colors hover:border-border hover:bg-muted focus:outline-none sm:flex"
                   >
                     {userAvatar}
-                    <span className="max-w-[7rem] truncate text-xs font-semibold uppercase tracking-widest text-foreground">
+                    <span className="max-w-[7rem] truncate text-sm font-medium text-foreground">
                       {user?.name?.split(" ")[0] || "Account"}
                     </span>
                     <ChevronDown className="size-3 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
@@ -216,10 +216,10 @@ function NavbarInner() {
                 <DropdownMenuContent
                   align="end"
                   sideOffset={8}
-                  className="w-64 overflow-hidden rounded-xl border border-border bg-card p-0 shadow-coral"
+                  className="w-64 overflow-hidden rounded-lg border border-border bg-card p-0 shadow-sm"
                 >
-                  <div className="border-b border-border bg-brand-coral-soft/40 px-5 py-4">
-                    <p className="font-display text-base font-semibold leading-tight text-foreground">
+                  <div className="border-b border-border px-4 py-3">
+                    <p className="text-sm font-semibold leading-tight text-foreground">
                       {user?.name || "Account"}
                     </p>
                     <p className="mt-0.5 truncate text-xs text-muted-foreground">{user?.email}</p>
@@ -228,21 +228,21 @@ function NavbarInner() {
                   {user?.role !== "ADMIN" && (
                     <>
                       <div className="py-1.5">
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
+                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-md px-4 py-2.5 text-sm">
                           <Link href="/account/settings">
-                            <Settings className="size-3.5 shrink-0 text-primary/80" />
+                            <Settings className="size-3.5 shrink-0 text-muted-foreground" />
                             Settings
                           </Link>
                         </DropdownMenuItem>
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
+                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-md px-4 py-2.5 text-sm">
                           <Link href="/reservations">
-                            <CalendarDays className="size-3.5 shrink-0 text-primary/80" />
-                            Pay by house
+                            <CalendarDays className="size-3.5 shrink-0 text-muted-foreground" />
+                            Orders
                           </Link>
                         </DropdownMenuItem>
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
+                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-md px-4 py-2.5 text-sm">
                           <Link href="/messages">
-                            <ChatBubbleIcon className="size-3.5 shrink-0 text-primary/80" />
+                            <ChatBubbleIcon className="size-3.5 shrink-0 text-muted-foreground" />
                             Messages
                             {totalUnread > 0 ? (
                               <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold tabular-nums text-primary-foreground">
@@ -251,9 +251,9 @@ function NavbarInner() {
                             ) : null}
                           </Link>
                         </DropdownMenuItem>
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
+                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-md px-4 py-2.5 text-sm">
                           <Link href="/wishlist">
-                            <Heart className="size-3.5 shrink-0 text-primary/80" />
+                            <Heart className="size-3.5 shrink-0 text-muted-foreground" />
                             Wishlist
                           </Link>
                         </DropdownMenuItem>
@@ -265,10 +265,10 @@ function NavbarInner() {
                   {user?.role === "ADMIN" && (
                     <>
                       <div className="py-1.5">
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
+                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-md px-4 py-2.5 text-sm">
                           <Link href="/admin">
-                            <Shield className="size-3.5 shrink-0 text-primary/80" />
-                            Housekeeping
+                            <Shield className="size-3.5 shrink-0 text-muted-foreground" />
+                            Admin
                           </Link>
                         </DropdownMenuItem>
                       </div>
@@ -279,15 +279,15 @@ function NavbarInner() {
                   {user?.role !== "ADMIN" && (
                     <>
                       <div className="py-1.5">
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
+                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-md px-4 py-2.5 text-sm">
                           <Link href="/vendor">
-                            <Store className="size-3.5 shrink-0 text-primary/80" />
-                            Front of house
+                            <Store className="size-3.5 shrink-0 text-muted-foreground" />
+                            Vendor dashboard
                           </Link>
                         </DropdownMenuItem>
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
+                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-md px-4 py-2.5 text-sm">
                           <Link href="/vendor/subscription">
-                            <CreditCard className="size-3.5 shrink-0 text-primary/80" />
+                            <CreditCard className="size-3.5 shrink-0 text-muted-foreground" />
                             Subscription
                           </Link>
                         </DropdownMenuItem>
@@ -299,7 +299,7 @@ function NavbarInner() {
                   <div className="py-1.5">
                     <DropdownMenuItem
                       onClick={() => void handleLogout()}
-                      className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest text-destructive focus:text-destructive"
+                      className="cursor-pointer gap-3 rounded-md px-4 py-2.5 text-sm text-destructive focus:text-destructive"
                     >
                       <LogOut className="size-3.5 shrink-0" />
                       Log out
@@ -325,7 +325,6 @@ function NavbarInner() {
           <CategoryNav />
         </Suspense>
 
-        <div className="navbar-stage-line" aria-hidden="true" />
       </header>
 
       {menuOpen &&
@@ -358,7 +357,7 @@ function NavbarInner() {
                     </AvatarFallback>
                   </Avatar>
                   <div className="min-w-0">
-                    <p className="font-display text-2xl font-semibold text-foreground">
+                    <p className="text-lg font-semibold text-foreground">
                       {user.name || "Account"}
                     </p>
                     <p className="mt-1 truncate text-sm text-muted-foreground">{user.email}</p>
@@ -369,12 +368,12 @@ function NavbarInner() {
               <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
                 {(
                   [
-                    { href: "/", label: "Browse" },
+                    { href: "/", label: "All costumes" },
                     ...(user
                       ? [
                           ...(user?.role !== "ADMIN"
                             ? [
-                                { href: "/reservations", label: "Pay by house" },
+                                { href: "/reservations", label: "Orders" },
                                 {
                                   href: "/messages",
                                   label: "Messages",
@@ -385,9 +384,9 @@ function NavbarInner() {
                               ]
                             : []),
                           ...(user?.role === "ADMIN"
-                            ? [{ href: "/admin", label: "Housekeeping" }]
+                            ? [{ href: "/admin", label: "Admin" }]
                             : [
-                                { href: "/vendor", label: "Front of house" },
+                                { href: "/vendor", label: "Vendor dashboard" },
                                 { href: "/vendor/subscription", label: "Subscription" },
                               ]),
                         ]
@@ -398,7 +397,7 @@ function NavbarInner() {
                     key={href}
                     href={href}
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center border-b border-border/50 py-4 text-sm font-semibold uppercase tracking-widest text-muted-foreground transition-colors last:border-0 hover:text-primary"
+                    className="flex items-center border-b border-border/50 py-4 text-base font-medium text-foreground transition-colors last:border-0 hover:text-primary"
                   >
                     <span>{label}</span>
                     {badge != null && badge > 0 ? (
@@ -412,7 +411,7 @@ function NavbarInner() {
 
               <div className="mt-auto flex flex-col gap-3 pt-8">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                  <span className="text-sm text-muted-foreground">
                     Theme
                   </span>
                   <ThemeToggle />
@@ -423,14 +422,14 @@ function NavbarInner() {
                     <Link
                       href="/login"
                       onClick={() => setMenuOpen(false)}
-                      className="flex h-12 w-full items-center justify-center rounded-xl border border-border text-xs font-semibold uppercase tracking-widest"
+                      className="flex h-11 w-full items-center justify-center rounded-md border border-border text-sm font-medium"
                     >
                       Log in
                     </Link>
                     <Link
                       href="/register"
                       onClick={() => setMenuOpen(false)}
-                      className="flex h-12 w-full items-center justify-center rounded-xl bg-primary text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-[0_2px_12px_oklch(0.68_0.16_28/0.28)]"
+                      className="flex h-11 w-full items-center justify-center rounded-md bg-primary text-sm font-medium text-primary-foreground"
                     >
                       Sign up
                     </Link>
@@ -439,7 +438,7 @@ function NavbarInner() {
                   <button
                     type="button"
                     onClick={() => void handleLogout()}
-                    className="flex h-12 w-full items-center justify-center rounded-xl border border-border text-xs font-semibold uppercase tracking-widest text-destructive"
+                    className="flex h-11 w-full items-center justify-center rounded-md border border-border text-sm font-medium text-destructive"
                   >
                     <LogOut className="mr-2.5 size-3.5" />
                     Log out
@@ -462,7 +461,7 @@ function MobileCategoryNav({ onNavigate }: { onNavigate: () => void }) {
 
   return (
     <div className="mt-4">
-      <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+      <p className="mb-2 text-sm font-medium text-muted-foreground">
         Categories
       </p>
       <div className="flex flex-wrap gap-2">

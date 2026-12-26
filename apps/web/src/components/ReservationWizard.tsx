@@ -459,7 +459,7 @@ export function ReservationWizard({
       <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto rounded-xl sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="font-display">
-            {intent === "reserve" ? "Reserve this look" : "Add to cart"}
+            {intent === "reserve" ? "Reserve this costume" : "Add to cart"}
           </DialogTitle>
           <DialogDescription>{data.costume.name}</DialogDescription>
         </DialogHeader>

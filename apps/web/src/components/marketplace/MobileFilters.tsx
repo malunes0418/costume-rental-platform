@@ -62,9 +62,9 @@ export function MobileFilters({
           className="fixed inset-x-0 bottom-0 top-auto left-0 right-0 z-[110] flex max-h-[85vh] w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-t-2xl border-border bg-card p-0 data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom sm:rounded-t-2xl"
         >
           <DialogHeader className="shrink-0 border-b border-border px-5 py-4 text-left">
-            <DialogTitle className="font-display text-2xl font-semibold">Refine the floor</DialogTitle>
+            <DialogTitle className="font-display text-2xl font-semibold">Filters</DialogTitle>
             <DialogDescription>
-              Refine by size, gender, theme, and budget. Categories stay in the top nav.
+              Filter by size, gender, theme, and budget. Categories stay in the top menu.
             </DialogDescription>
           </DialogHeader>
 

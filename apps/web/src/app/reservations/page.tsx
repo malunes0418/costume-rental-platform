@@ -87,11 +87,11 @@ function writeLayoutHint(variant: ReservationsSkeletonVariant) {
 }
 
 function looksReadyCopy(count: number) {
-  return count === 1 ? "1 look ready" : `${count} looks ready`;
+  return count === 1 ? "1 costume ready" : `${count} costumes ready`;
 }
 
 function lookNeedsDatesCopy(count: number) {
-  return count === 1 ? "1 look needs dates" : `${count} looks need dates`;
+  return count === 1 ? "1 costume needs dates" : `${count} costumes need dates`;
 }
 
 function cartVendorIsVerified(items: ReservationWithItems[]) {
@@ -481,7 +481,7 @@ export default function ReservationsPage() {
               <CalendarDays className="mx-auto size-10" />
             </div>
             <div className="space-y-2">
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-primary">Backstage pass required</p>
+              <p className="text-sm text-muted-foreground">Sign in required</p>
               <h1 className="font-display text-3xl font-semibold text-foreground">Your Reservations</h1>
               <p className="text-sm leading-relaxed text-muted-foreground">
                 Sign in to view and manage your costume reservations.
@@ -527,13 +527,13 @@ export default function ReservationsPage() {
     : null;
   const payableCount = housePay?.payableCount ?? 0;
   const excludedLooks = housePay ? housePay.lookCount - housePay.payableCount : 0;
-  const lookLabel = payableCount === 1 ? "look" : "looks";
+  const lookLabel = payableCount === 1 ? "costume" : "costumes";
 
   return (
     <div className="min-h-screen reservations-shell">
       <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-10">
         <ReservationsHero
-          compact={cartVendorGroups.length > 0}
+          compact={false}
           savedCount={totalCartItems}
           activeCount={activeReservations.length}
           pendingPaymentCount={pendingPaymentReservations.length}
@@ -544,12 +544,11 @@ export default function ReservationsPage() {
           <section className="mb-12 space-y-6 animate-fade-up">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
               <div className="space-y-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">Saved cart</p>
-                <h2 className="font-display text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
-                  Pay by house
+                <h2 className="text-2xl font-semibold tracking-tight text-foreground">
+                  Cart
                 </h2>
                 <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                  Configure dates and delivery per vendor, then pay once per house.
+                  Set dates and delivery for each shop, then pay that shop.
                 </p>
               </div>
 
@@ -753,8 +752,8 @@ export default function ReservationsPage() {
                         {excludedLooks > 0 ? (
                           <p className="pt-1 text-sm leading-relaxed text-muted-foreground">
                             {excludedLooks === 1
-                              ? "1 other look in this house is not in this total."
-                              : `${excludedLooks} other looks in this house are not in this total.`}
+                              ? "1 other costume in this shop is not in this total."
+                              : `${excludedLooks} other costumes in this shop are not in this total.`}
                           </p>
                         ) : null}
                         {housePay.priced ? null : (
@@ -777,7 +776,7 @@ export default function ReservationsPage() {
                         Pay {payByHouseTarget.group.vendorName}
                       </Button>
                       <p className="text-xs leading-relaxed text-muted-foreground">
-                        Opens delivery for the looks in this total. Money moves after that step.
+                        Opens delivery for the costumes in this total. Payment happens after that step.
                       </p>
                       <Link
                         href="/"
@@ -812,7 +811,7 @@ export default function ReservationsPage() {
                 </p>
                 <h2 className="section-heading">Active reservations</h2>
                 <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                  Track payment, vendor review, delivery, and returns — each booking reads like a call sheet.
+                  Track payment, vendor review, delivery, and returns.
                 </p>
               </div>
 
@@ -872,7 +871,7 @@ export default function ReservationsPage() {
                 <CalendarDays className="size-10" />
               </div>
               <div className="max-w-sm space-y-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">Empty stage</p>
+                <p className="text-sm text-muted-foreground">Orders</p>
                 <p className="font-display text-2xl font-semibold text-foreground">No reservations yet</p>
                 <p className="text-sm leading-relaxed text-muted-foreground">
                   Save costumes from the marketplace, then finish your booking here.

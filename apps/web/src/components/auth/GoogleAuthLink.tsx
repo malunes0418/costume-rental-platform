@@ -29,7 +29,7 @@ export function GoogleAuthLink({ className, id, intent, label }: GoogleAuthLinkP
       href={href}
       id={id}
       className={cn(
-        "flex w-full items-center justify-center gap-3 rounded-sm border border-border bg-transparent px-4 py-3 text-xs font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-muted",
+        "flex w-full items-center justify-center gap-3 rounded-md border border-border bg-card px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted",
         className
       )}
     >

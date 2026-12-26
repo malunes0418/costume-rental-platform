@@ -163,8 +163,7 @@ export function NotificationBell() {
           <div className="pointer-events-none absolute inset-0 notification-panel-glow" aria-hidden="true" />
           <div className="relative flex items-center justify-between gap-3">
             <div>
-              <p className="text-[9px] font-semibold uppercase tracking-[0.24em] text-primary">Call board</p>
-              <p className="font-display text-base font-semibold text-foreground">Notifications</p>
+              <p className="text-sm font-semibold text-foreground">Notifications</p>
             </div>
             {unreadCount > 0 ? (
               <button
@@ -199,7 +198,7 @@ export function NotificationBell() {
                 <Bell className="size-7" />
               </div>
               <div className="space-y-1">
-                <p className="font-display text-lg font-semibold text-foreground">Quiet house</p>
+                <p className="text-sm font-semibold text-foreground">No notifications</p>
                 <p className="text-xs text-muted-foreground">You&apos;re fully up to date.</p>
               </div>
             </div>
@@ -218,7 +217,7 @@ export function NotificationBell() {
         {items.length > 0 ? (
           <div className="flex items-center justify-between gap-4 border-t border-border bg-muted/20 px-5 py-3">
             <p className={cn(actionLabelClass, "text-muted-foreground")}>
-              {items.length} {items.length === 1 ? "cue" : "cues"}
+              {items.length} {items.length === 1 ? "notification" : "notifications"}
               {unreadCount > 0 ? ` · ${unreadCount} unread` : ""}
             </p>
             <button
@@ -226,7 +225,7 @@ export function NotificationBell() {
               onClick={handleViewAll}
               className={cn(actionLabelClass, "text-primary transition-colors hover:text-primary/80")}
             >
-              Open call board
+              View all
             </button>
           </div>
         ) : null}

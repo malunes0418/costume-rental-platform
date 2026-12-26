@@ -5,7 +5,6 @@ import { CameraIcon } from "@radix-ui/react-icons";
 import { Loader2, Lock } from "lucide-react";
 import { toast } from "sonner";
 
-import { Sparkle } from "@/components/brand/Sparkle";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -89,17 +88,10 @@ export function PersonalInfoPanel() {
 
   return (
     <div className="mx-auto max-w-2xl animate-fade-up">
-      <header className="mb-8">
-        <div className="flex items-center gap-2">
-          <Sparkle size="sm" animated />
-          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-            Your profile
-          </p>
-        </div>
-        <h2 className="section-heading mt-3">Personal info</h2>
-        <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground">
-          The face you show renters and vendors. Keep your name current so handoffs and messages land
-          with the right person.
+      <header className="mb-6">
+        <h2 className="text-xl font-semibold text-foreground">Personal info</h2>
+        <p className="mt-1 max-w-md text-sm leading-relaxed text-muted-foreground">
+          Keep your name and photo current so messages and deliveries reach the right person.
         </p>
       </header>
 
@@ -192,7 +184,7 @@ export function PersonalInfoPanel() {
               <p className="mt-1 truncate text-sm text-muted-foreground">{user?.email}</p>
               <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
                 {isUploadingAvatar
-                  ? "Uploading your new look…"
+                  ? "Uploading your photo…"
                   : "Drop a photo here or tap the camera. JPG or PNG, up to 8 MB."}
               </p>
             </div>

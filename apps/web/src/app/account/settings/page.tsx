@@ -37,7 +37,7 @@ function SettingsSidebarSkeleton() {
   return (
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-border bg-card" aria-hidden="true">
       <div className="border-b border-border px-6 py-6">
-        <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Account</p>
+        <p className="text-sm text-muted-foreground">Account</p>
         <h1 className="mt-1 font-display text-2xl font-semibold text-foreground">Settings</h1>
       </div>
       <nav className="flex flex-1 flex-col gap-1 px-3 py-4">
@@ -71,8 +71,7 @@ function PersonalInfoPanelSkeleton() {
         </div>
         <h2 className="section-heading mt-3">Personal info</h2>
         <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground">
-          The face you show renters and vendors. Keep your name current so handoffs and messages land
-          with the right person.
+          Keep your name and photo current so messages and deliveries reach the right person.
         </p>
       </header>
 
@@ -147,7 +146,7 @@ function SettingsSidebar({ activeTab, onSelectTab, onNavigate }: SettingsSidebar
   return (
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-border bg-card">
       <div className="border-b border-border px-6 py-6">
-        <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Account</p>
+        <p className="text-sm text-muted-foreground">Account</p>
         <h1 className="mt-1 font-display text-2xl font-semibold text-foreground">Settings</h1>
       </div>
 
@@ -163,10 +162,10 @@ function SettingsSidebar({ activeTab, onSelectTab, onNavigate }: SettingsSidebar
                 onNavigate?.();
               }}
               className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-widest transition-colors",
+                "flex items-center gap-3 rounded-md px-3 py-2 text-left text-sm font-medium transition-colors",
                 isActive
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
               )}
             >
               <Icon className="size-3.5 shrink-0" />

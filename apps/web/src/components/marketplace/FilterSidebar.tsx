@@ -219,7 +219,7 @@ export function MarketplaceFilterFields({
               />
             </div>
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              ₱{priceMin.toLocaleString()} – ₱{priceMax.toLocaleString()}. Per day, or the package price when the look is sold as a set.
+              ₱{priceMin.toLocaleString()} – ₱{priceMax.toLocaleString()}. Per day, or the package price when the costume is sold as a set.
             </p>
           </FilterSection>
         );
@@ -270,7 +270,7 @@ export function FilterSidebar({
         ) : null}
       </div>
       <p className="mb-5 max-w-[28ch] text-xs leading-relaxed text-muted-foreground">
-        Category stays in the top rail. Size, gender, and theme each keep one value.
+        Category stays in the top menu. Size, gender, and theme each keep one value.
       </p>
 
       <MarketplaceFilterFields

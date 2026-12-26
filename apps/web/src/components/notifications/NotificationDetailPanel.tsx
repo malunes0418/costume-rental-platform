@@ -20,9 +20,8 @@ export function NotificationDetailPanel({ notification }: NotificationDetailPane
           <Bell className="size-9" />
         </div>
         <div className="max-w-xs space-y-2">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">Select a cue</p>
-          <p className="font-display text-xl font-semibold text-foreground">Pick from the call board</p>
-          <p className="text-sm text-muted-foreground">Choose a notification to read the full message and timestamp.</p>
+          <p className="text-base font-semibold text-foreground">Select a notification</p>
+          <p className="text-sm text-muted-foreground">Choose one to read the full message and timestamp.</p>
         </div>
       </div>
     );
@@ -56,10 +55,10 @@ export function NotificationDetailPanel({ notification }: NotificationDetailPane
 
       <div className="space-y-6 p-6 sm:p-7">
         <div className="space-y-3">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-            {!notification.is_read ? "New cue" : "Cue details"}
+          <p className="text-sm text-muted-foreground">
+            {!notification.is_read ? "Unread" : "Details"}
           </p>
-          <h2 className="font-display text-2xl font-semibold leading-tight text-foreground sm:text-3xl">
+          <h2 className="text-xl font-semibold leading-tight text-foreground">
             {notification.title}
           </h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
@@ -69,12 +68,12 @@ export function NotificationDetailPanel({ notification }: NotificationDetailPane
 
         {/reservation|payment|booking/i.test(notification.type) ? (
           <Link href="/reservations" className="inline-flex h-10 items-center text-sm font-semibold text-primary underline-offset-4 hover:underline">
-            Open Pay by house
+            Open orders
           </Link>
         ) : null}
 
         <div className="rounded-xl border border-border bg-muted/25 px-4 py-4">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Received</p>
+          <p className="text-xs text-muted-foreground">Received</p>
           <p className="mt-2 text-sm text-foreground">{fullNotificationDate(notification.created_at)}</p>
         </div>
       </div>

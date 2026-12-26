@@ -82,7 +82,7 @@ function ProfileNotFound() {
           <ExclamationTriangleIcon className="h-4 w-4" />
           <AlertTitle>Vendor not found</AlertTitle>
           <AlertDescription>
-            This house isn&apos;t on SnapCos, or it isn&apos;t public yet.
+            This shop isn&apos;t on SnapCos, or it isn&apos;t public yet.
           </AlertDescription>
         </Alert>
         <Link href="/" className={cn(buttonVariants({ variant: "outline" }), "mt-6")}>
@@ -95,7 +95,7 @@ function ProfileNotFound() {
 
 function ProfileSkeleton() {
   return (
-    <div className="marketplace-shell flex flex-1 flex-col" role="status" aria-label="Loading house">
+    <div className="marketplace-shell flex flex-1 flex-col" role="status" aria-label="Loading shop">
       <header className="relative overflow-hidden border-b border-border bg-card">
         <div className="pointer-events-none absolute inset-0 marketplace-hero-glow" />
         <div className="marketplace-content relative py-8 sm:py-10">
@@ -167,7 +167,7 @@ export default function VendorPublicProfilePage() {
       <div className="marketplace-shell flex flex-1 flex-col">
         <div className="marketplace-content">
           <LoadFailure
-            title="This house did not load"
+            title="This shop did not load"
             message="The profile could not be loaded. Retry, or go back to the catalog."
             onRetry={() => setReloadKey((key) => key + 1)}
           />
@@ -203,7 +203,7 @@ export default function VendorPublicProfilePage() {
               ) : null}
             </span>
             <div className="min-w-0 flex-1 space-y-2">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">Vendor house</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">Vendor</p>
               <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
                 {displayName}
               </h1>
@@ -220,10 +220,10 @@ export default function VendorPublicProfilePage() {
         <div className="mb-6 flex items-end justify-between gap-4">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">Collection</p>
-            <h2 className="mt-1 font-display text-2xl font-semibold text-foreground">Looks</h2>
+            <h2 className="mt-1 font-display text-2xl font-semibold text-foreground">Costumes</h2>
           </div>
           <p className="text-sm tabular-nums text-muted-foreground">
-            {profile.costumes.length} {profile.costumes.length === 1 ? "look" : "looks"}
+            {profile.costumes.length} {profile.costumes.length === 1 ? "costume" : "costumes"}
           </p>
         </div>
 
@@ -235,9 +235,9 @@ export default function VendorPublicProfilePage() {
           </div>
         ) : (
           <div className="flex flex-col items-start gap-2 rounded-2xl border border-border px-6 py-12">
-            <p className="font-display text-2xl font-semibold text-foreground">No looks published yet</p>
+            <p className="text-lg font-semibold text-foreground">No costumes published yet</p>
             <p className="max-w-[52ch] text-sm leading-relaxed text-muted-foreground">
-              This house has not put a look on the floor.
+              This shop has no published costumes yet.
             </p>
           </div>
         )}

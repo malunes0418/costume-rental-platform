@@ -42,7 +42,7 @@ export function ReservationsSidebar({
   return (
     <div className="panel-card sticky top-24 overflow-hidden shadow-coral-hover">
       <div className="border-b border-border bg-brand-coral-soft/50 px-6 py-5 sm:px-7">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">Backstage · Payment</p>
+        <p className="text-sm text-muted-foreground">Payment</p>
         <h2 className="mt-2 font-display text-xl font-semibold text-foreground">{headline}</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{description}</p>
       </div>
@@ -89,7 +89,7 @@ export function ReservationsSidebar({
 
         <section className="space-y-4 border-t border-border pt-6">
           <div className="space-y-2">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-accent">Delivery book</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-accent">Delivery</p>
             <h3 className="font-display text-lg font-semibold text-foreground">Delivery settings</h3>
             <p className="text-sm leading-relaxed text-muted-foreground">
               Manage saved addresses and default delivery windows in account settings.

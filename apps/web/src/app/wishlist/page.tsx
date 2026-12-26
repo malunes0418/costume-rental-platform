@@ -130,7 +130,7 @@ export default function WishlistPage() {
     return (
       <AccountGate
         icon={Heart}
-        eyebrow="Dressing room pass required"
+        eyebrow="Sign in required"
         title="Wishlist"
         description="Sign in to save and revisit your favourite costumes."
         actionHref="/login?next=/wishlist"
@@ -218,7 +218,7 @@ export default function WishlistPage() {
               </div>
             ) : loadError ? (
               <LoadFailure
-                title="The rack did not load"
+                title="Wishlist did not load"
                 message={loadError}
                 onRetry={() => setReloadKey((key) => key + 1)}
               />
@@ -227,7 +227,7 @@ export default function WishlistPage() {
                 <div className="max-w-[52ch] space-y-2">
                   <p className="font-display text-2xl font-semibold text-foreground">Nothing saved yet</p>
                   <p className="text-pretty text-sm leading-relaxed text-muted-foreground">
-                    Use the heart on a look in the catalog. It lands on this rack.
+                    Use the heart on a costume in the catalog to save it here.
                   </p>
                 </div>
                 <Link

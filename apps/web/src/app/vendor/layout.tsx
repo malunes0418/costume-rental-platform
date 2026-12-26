@@ -19,7 +19,6 @@ import {
 import { ThemeToggle } from "@/components/theme-toggle";
 import { MessageCenterButton } from "@/components/chat/MessageCenterButton";
 import { BrandLogo } from "@/components/brand/BrandLogo";
-import { Sparkle } from "@/components/brand/Sparkle";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth";
 import { useMessenger } from "@/lib/MessengerContext";
@@ -201,7 +200,7 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
   }
 
   const vendorStatus = profile?.vendorStatus ?? "NONE";
-  const storeName = profile?.profile?.business_name || user.name || "Your atelier";
+  const storeName = profile?.profile?.business_name || user.name || "Your shop";
   const isApprovedVendor = vendorStatus === "APPROVED";
   const initials = (user.name || storeName)
     .split(" ")
@@ -222,12 +221,12 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
   }
 
   const Sidebar = () => (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-border bg-card">
-      <div className="space-y-3 border-b border-border px-4 py-5">
+    <aside className="flex h-full w-60 shrink-0 flex-col border-r border-border bg-card">
+      <div className="space-y-3 border-b border-border px-4 py-4">
         <BrandLogo size="md" />
         <div
-          className="flex items-center gap-2.5 rounded-xl border border-border bg-muted/40 px-2.5 py-2"
-          aria-label={`House: ${storeName}`}
+          className="flex items-center gap-2.5 rounded-md border border-border bg-muted/40 px-2.5 py-2"
+          aria-label={`Shop: ${storeName}`}
         >
           <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-ink text-[10px] font-bold uppercase text-primary-foreground">
             {houseInitials}
@@ -247,10 +246,10 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
               href={href}
               onClick={() => setSidebarOpen(false)}
               className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-semibold uppercase tracking-widest transition-colors",
+                "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
                 isActive
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  ? "bg-muted text-foreground"
+                  : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
               )}
             >
               <Icon className="size-3.5 shrink-0" />
@@ -274,14 +273,13 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
 
       <div className="space-y-3 border-t border-border px-4 py-4">
         {vendorStatus === "APPROVED" ? (
-          <span className="inline-flex w-full items-center gap-2 rounded-full border border-accent/30 bg-brand-gold-soft px-3 py-2 text-xs font-semibold text-brand-ink">
-            <Sparkle size="sm" animated={false} />
-            House plan · Active
+          <span className="inline-flex w-full items-center gap-2 rounded-md border border-border bg-muted px-3 py-2 text-xs font-medium text-foreground">
+            Plan active
           </span>
         ) : (
           <span
             className={cn(
-              "inline-flex w-full items-center justify-center rounded-full border px-2.5 py-2 text-[9px] font-semibold uppercase tracking-widest",
+              "inline-flex w-full items-center justify-center rounded-md border px-2.5 py-2 text-xs font-medium",
               statusMeta(vendorStatus)
             )}
           >
@@ -302,14 +300,14 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
         <div className="grid grid-cols-2 gap-2">
           <Link
             href="/"
-            className="flex h-9 items-center justify-center rounded-xl border border-border px-3 text-[10px] font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-muted"
+            className="flex h-9 items-center justify-center rounded-md border border-border px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted"
           >
             Storefront
           </Link>
           <button
             type="button"
             onClick={() => void handleLogout()}
-            className="flex h-9 items-center justify-center gap-1.5 rounded-xl border border-destructive/30 px-3 text-[10px] font-semibold uppercase tracking-widest text-destructive transition-colors hover:bg-destructive/10"
+            className="flex h-9 items-center justify-center gap-1.5 rounded-md border border-border px-3 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10"
           >
             <ExitIcon className="size-3" />
             Log out
@@ -328,14 +326,14 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
               <Link href="/" aria-label="SnapCos home">
                 <BrandLogo size="md" />
               </Link>
-              <p className="mt-1 text-[9px] font-semibold uppercase tracking-widest text-muted-foreground">
-                Vendor House
+              <p className="mt-1 text-xs text-muted-foreground">
+                Vendor
               </p>
             </div>
             <div className="flex items-center gap-3">
               <span
                 className={cn(
-                  "inline-flex rounded-full border px-2.5 py-1 text-[9px] font-semibold uppercase tracking-widest",
+                  "inline-flex rounded-md border px-2.5 py-1 text-xs font-medium",
                   statusMeta(vendorStatus)
                 )}
               >
@@ -375,14 +373,14 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
             type="button"
             aria-label="Open menu"
             onClick={() => setSidebarOpen(true)}
-            className="flex size-9 items-center justify-center rounded-xl border border-border text-foreground"
+            className="flex size-9 items-center justify-center rounded-md border border-border text-foreground"
           >
             <HamburgerMenuIcon className="size-4" />
           </button>
           <div className="text-center">
             <p className="font-display text-sm font-semibold text-foreground">{storeName}</p>
-            <p className="mt-0.5 text-[9px] font-semibold uppercase tracking-widest text-muted-foreground">
-              {vendorStatus === "APPROVED" ? "House plan · Active" : vendorStatus}
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {vendorStatus === "APPROVED" ? "Plan active" : vendorStatus}
             </p>
           </div>
           <div className="flex items-center gap-1">

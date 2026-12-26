@@ -3,7 +3,7 @@ import { ACCOUNTS } from "../helpers/seed";
 
 test("admin overview loads", async ({ adminPage }) => {
   await adminPage.goto("/admin");
-  await expect(adminPage.getByRole("heading", { name: /housekeeping/i })).toBeVisible();
+  await expect(adminPage.getByRole("heading", { name: /overview/i })).toBeVisible();
   await expect(adminPage.getByText(/unable to load platform overview/i)).toHaveCount(0);
 });
 

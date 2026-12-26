@@ -184,7 +184,7 @@ export function CostumePurchasePanel({
               data-testid="reserve-cta"
               onClick={onReserve}
             >
-              Reserve this look
+              Reserve this costume
             </Button>
             <Button
               variant="outline"
@@ -212,7 +212,7 @@ export function CostumePurchasePanel({
             <span className="text-sm font-medium text-foreground">{vendorDisplayName}</span>
             {vendorVerified ? (
               <span className="inline-flex items-center rounded-full border border-accent/30 bg-brand-gold-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-brand-ink">
-                Verified house
+                Verified vendor
               </span>
             ) : null}
           </div>

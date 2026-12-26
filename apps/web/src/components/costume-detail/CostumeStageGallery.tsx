@@ -123,7 +123,8 @@ export function CostumeStageGallery({
                 ownerId={ownerId ?? 0}
                 initialSaved={isWishlisted}
                 size="md"
-                variant="sparkle"
+                variant="heart"
+                className="size-10 rounded-full border-border bg-card"
               />
             </div>
           ) : null}
@@ -141,7 +142,7 @@ export function CostumeStageGallery({
               className="absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 rounded-full bg-[color-mix(in_oklch,var(--brand-ink)_72%,transparent)] px-2.5 py-1 text-[11px] font-medium text-[oklch(0.94_0.012_60)] transition-colors hover:bg-[color-mix(in_oklch,var(--brand-ink)_55%,white)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
             >
               <MagnifyingGlassIcon className="size-3.5" aria-hidden="true" />
-              Inspect fabric
+              View photo
             </button>
           ) : null}
         </div>

@@ -9,7 +9,6 @@ import {
   RocketIcon,
 } from "@radix-ui/react-icons";
 
-import { Sparkle } from "@/components/brand/Sparkle";
 import { CostumeCard } from "@/components/CostumeCard";
 import { VendorApplicationPreviewDialog } from "@/components/VendorApplicationPreview";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,19 +28,19 @@ import {
 
 const HOUSE_CUES = [
   {
-    step: "01",
-    title: "Audition",
-    copy: "Share your boutique details and a real identity document for manual review.",
+    step: "1",
+    title: "Apply",
+    copy: "Share your shop details and an identity document for review.",
   },
   {
-    step: "02",
-    title: "Rehearse drafts",
+    step: "2",
+    title: "Prepare listings",
     copy: "Build listings in private while your application is under review.",
   },
   {
-    step: "03",
-    title: "Open night",
-    copy: "Once approved, move your best pieces live and start receiving requests.",
+    step: "3",
+    title: "Go live",
+    copy: "Once approved, publish listings and start receiving requests.",
   },
 ] as const;
 
@@ -197,7 +196,7 @@ export default function VendorOverviewPage() {
   }
 
   const vendorStatus = profile?.vendorStatus ?? "NONE";
-  const storeName = profile?.profile?.business_name || user?.name || "Your atelier";
+  const storeName = profile?.profile?.business_name || user?.name || "Your shop";
   const needsPayment = profile?.blockingReasons.includes("PAYMENT_DETAILS_REQUIRED") ?? false;
 
   if (vendorStatus === "NONE") {
@@ -239,65 +238,46 @@ export default function VendorOverviewPage() {
 function ProspectOverview() {
   return (
     <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
-      <header className="relative mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
-        <div className="vendor-hero-glow pointer-events-none absolute inset-0" aria-hidden="true" />
-        <Sparkle
-          size="md"
-          className="pointer-events-none absolute right-[11%] top-[16%] opacity-80 max-sm:hidden"
-        />
-        <Sparkle
-          size="sm"
-          animated={false}
-          className="pointer-events-none absolute bottom-[22%] left-[7%] opacity-55 max-sm:hidden"
-        />
-
-        <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-xl space-y-4">
-            <p className="animate-fade-up flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              <Sparkle size="sm" animated={false} />
-              Vendor House · Opening
-            </p>
-            <h1 className="animate-fade-up-delay-1 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-6xl">
-              Turn your wardrobe into a curated{" "}
-              <span className="italic text-primary">house</span>.
+      <header className="mb-8 rounded-lg border border-border bg-card px-6 py-6">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-xl space-y-3">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              Open your shop
             </h1>
-            <p className="animate-fade-up-delay-2 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
-              Audition once, rehearse private drafts, and publish your strongest pieces the moment the house is approved.
+            <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
+              Apply once, prepare private drafts, and publish listings after approval.
             </p>
             <div className="animate-fade-up-delay-3 flex flex-wrap gap-3 pt-2">
               <Link
                 href="/vendor/apply"
-                className="hover-snap inline-flex h-11 items-center justify-center rounded-md bg-primary px-6 text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-coral transition-colors hover:bg-primary/90"
+                className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
               >
                 Start application
               </Link>
               <Link
                 href="/vendor/subscription"
-                className="inline-flex h-11 items-center justify-center rounded-xl border border-border px-6 text-xs font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-muted"
+                className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
               >
                 View plans
               </Link>
             </div>
           </div>
 
-          <div className="animate-fade-up-delay-3 flex flex-wrap gap-3" role="list" aria-label="House path">
-            <StatChip label="Gate" value="Apply" tone="coral" />
-            <StatChip label="While you wait" value="Drafts" tone="gold" />
-            <StatChip label="After approval" value="Live" />
+          <div className="flex flex-wrap gap-3" role="list" aria-label="Application steps">
+            <StatChip label="Apply" value="1" />
+            <StatChip label="Drafts" value="2" />
+            <StatChip label="Live" value="3" />
           </div>
         </div>
       </header>
 
       <div className="grid gap-8 lg:grid-cols-[0.95fr_1.05fr]">
-        <div className="animate-fade-up space-y-4 rounded-2xl border border-border bg-muted/30 p-6">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Call sheet
+        <div className="space-y-3 rounded-lg border border-border bg-card p-6">
+          <p className="text-lg font-semibold text-foreground">
+            How approval works
           </p>
-          <p className="font-display text-3xl font-semibold text-foreground">
-            Three cues to opening night.
-          </p>
-          <p className="max-w-prose text-sm leading-7 text-muted-foreground">
-            Clear gates. Real review. Momentum even before you go live.
+          <p className="max-w-prose text-sm leading-6 text-muted-foreground">
+            Apply, prepare drafts while you wait, then publish after approval.
           </p>
         </div>
 
@@ -334,37 +314,26 @@ function PendingOverview({
 }) {
   return (
     <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
-      <header className="relative mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
-        <div className="vendor-hero-glow pointer-events-none absolute inset-0" aria-hidden="true" />
-        <Sparkle
-          size="md"
-          className="pointer-events-none absolute right-[12%] top-[18%] opacity-80 max-sm:hidden"
-        />
-
-        <div className="relative flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-xl space-y-4">
-            <p className="animate-fade-up flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              <Sparkle size="sm" animated={false} />
-              Vendor House · In the wings
-            </p>
-            <h1 className="animate-fade-up-delay-1 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-6xl">
-              {storeName} is under{" "}
-              <span className="italic text-primary">review</span>.
+      <header className="mb-8 rounded-lg border border-border bg-card px-6 py-6">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-xl space-y-3">
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              {storeName} is under review
             </h1>
-            <p className="animate-fade-up-delay-2 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
-              Your audition is in. Rehearse private drafts so the collection is ready the moment approval lands.
+            <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
+              Your application is in. Prepare private drafts so listings are ready when approval lands.
             </p>
             <div className="animate-fade-up-delay-3 flex flex-wrap gap-3 pt-2">
               <Link
                 href="/vendor/inventory"
-                className="hover-snap inline-flex h-11 items-center justify-center rounded-md bg-primary px-6 text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-coral transition-colors hover:bg-primary/90"
+                className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
               >
                 Prepare drafts
               </Link>
               <button
                 type="button"
                 onClick={onViewSubmission}
-                className="inline-flex h-11 items-center justify-center rounded-xl border border-border px-6 text-xs font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-muted"
+                className="inline-flex h-10 items-center justify-center rounded-md border border-border px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted"
               >
                 View submission
               </button>
@@ -381,27 +350,26 @@ function PendingOverview({
 
       <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="animate-fade-up rounded-2xl border border-border bg-card p-6 sm:p-8">
-          <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-widest text-amber-700 dark:text-amber-400">
+          <p className="flex items-center gap-2 text-sm font-medium text-amber-700 dark:text-amber-400">
             <RocketIcon className="size-3.5" />
             While you wait
           </p>
-          <p className="mt-4 font-display text-3xl font-semibold text-foreground">
-            Shape the wardrobe in private.
+          <p className="mt-3 text-lg font-semibold text-foreground">
+            Prepare listings in private
           </p>
-          <p className="mt-4 max-w-prose text-sm leading-7 text-muted-foreground">
-            Drafts stay backstage. Customers only see published active listings after your house is approved.
+          <p className="mt-2 max-w-prose text-sm leading-6 text-muted-foreground">
+            Drafts stay private. Customers only see published listings after your shop is approved.
           </p>
         </div>
 
         <aside className="animate-fade-up-delay-1 space-y-4 rounded-2xl border border-border bg-muted/30 p-6">
-          <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-widest text-primary">
-            <Sparkle size="sm" animated={false} />
-            Next cue
+          <p className="text-sm font-medium text-muted-foreground">
+            Next step
           </p>
-          <p className="font-display text-3xl font-semibold text-foreground">
+          <p className="text-lg font-semibold text-foreground">
             {counts.drafts > 0
-              ? "Polish the front-runner draft."
-              : "Create the first look renters will remember."}
+              ? "Finish your strongest draft."
+              : "Create your first listing."}
           </p>
           <Link
             href="/vendor/inventory"
@@ -424,14 +392,13 @@ function RejectedOverview({ reviewNote }: { reviewNote?: string | null }) {
         <div className="relative max-w-2xl space-y-4">
           <p className="animate-fade-up flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-destructive">
             <ExclamationTriangleIcon className="size-3.5" />
-            Vendor House · Second take
+            Application update
           </p>
           <h1 className="animate-fade-up-delay-1 font-display text-4xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-6xl">
-            Your application needs another{" "}
-            <span className="italic text-primary">pass</span>.
+            Your application needs an update.
           </h1>
           <p className="animate-fade-up-delay-2 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
-            Read the note, refresh your identity document if needed, and resubmit when the story is ready for the stage.
+            Read the note, refresh your identity document if needed, and resubmit.
           </p>
           <div className="animate-fade-up-delay-3 pt-2">
             <Link
@@ -496,7 +463,7 @@ function ApprovedOverview({
         }
       : {
           title: "Keep your best pieces live.",
-          copy: "Your house is discoverable. Keep looks updated so renters can find them.",
+          copy: "Your shop is live. Keep listings updated so renters can find them.",
           href: "/vendor/inventory",
           cta: "Open inventory",
         };
@@ -505,20 +472,19 @@ function ApprovedOverview({
     <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
       <header className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-xl space-y-3">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">House</p>
-          <h1 className="font-display text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
-            Front of house
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+            Overview
           </h1>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Your boutique is live. {counts.active} looks on the floor, {openRequests} requests waiting.
+            {counts.active} live listings, {openRequests} requests waiting.
           </p>
         </div>
         <Link
           href="/vendor/inventory"
-          className="hover-snap inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-6 text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-coral transition-colors hover:bg-primary/90"
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
         >
           <PlusIcon className="size-3.5" />
-          Add a look
+          Add listing
         </Link>
       </header>
 
@@ -527,7 +493,7 @@ function ApprovedOverview({
         role="list"
         aria-label="House pulse"
       >
-        <StatChip label="Live looks" value={counts.active} tone="coral" />
+        <StatChip label="Live listings" value={counts.active} tone="coral" />
         <StatChip label="Drafts" value={counts.drafts} tone="gold" />
         <StatChip label="Open requests" value={openRequests} />
         {unreadMessages > 0 ? (
@@ -543,7 +509,7 @@ function ApprovedOverview({
       <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
         <section className="rounded-2xl border border-border bg-card p-6 sm:p-8">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-            <h2 className="font-display text-2xl font-semibold text-foreground">Tonight&apos;s board</h2>
+            <h2 className="text-lg font-semibold text-foreground">Today&apos;s reservations</h2>
             <Link
               href="/vendor/reservations"
               className="text-[10px] font-semibold uppercase tracking-widest text-primary"
@@ -553,7 +519,7 @@ function ApprovedOverview({
           </div>
 
           {board.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No reservations on the board tonight.</p>
+            <p className="text-sm text-muted-foreground">No reservations due today.</p>
           ) : (
             <ul className="space-y-3">
               {board.map((reservation) => {
@@ -638,7 +604,7 @@ function ApprovedOverview({
           </Link>
         </div>
         {showcase.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No looks in inventory yet.</p>
+          <p className="text-sm text-muted-foreground">No listings yet.</p>
         ) : (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {showcase.map((costume) => {

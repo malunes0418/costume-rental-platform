@@ -252,7 +252,7 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
 
   const emptyCopy = isVendor
     ? "Inquiries from renters will show up here."
-    : "Browse costumes to message a house.";
+    : "Browse costumes to message a vendor.";
 
   async function handleReservationCostumePicked(costumeId: number) {
     const pending = reservationPicker;
@@ -283,24 +283,13 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
         }}
       />
       <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-10">
-        <header className="relative mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
-          <div
-            className="pointer-events-none absolute inset-0 notifications-hero-glow"
-            aria-hidden="true"
-          />
-          <div className="relative max-w-xl space-y-3">
-            <p className="animate-fade-up text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              {isVendor ? "House · Call board" : "Your account · House calls"}
-            </p>
-            <h1 className="animate-fade-up-delay-1 font-display text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
-              Messages
-            </h1>
-            <p className="animate-fade-up-delay-2 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
-              {isVendor
-                ? "Questions about looks and bookings land here — one thread per costume."
-                : "Talk with costume houses about looks, fittings, and bookings."}
-            </p>
-          </div>
+        <header className="mb-6">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Messages</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {isVendor
+              ? "Questions about listings and bookings. One thread per costume."
+              : "Talk with shops about costumes and bookings."}
+          </p>
         </header>
 
         {(opening || !inboxReady) && inbox.length === 0 && !conversationId ? (
@@ -322,7 +311,7 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
             </div>
             <div className="max-w-sm space-y-2">
               <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">
-                Quiet house
+                No messages
               </p>
               <p className="font-display text-2xl font-semibold text-foreground">No conversations yet</p>
               <p className="text-sm leading-relaxed text-muted-foreground">{emptyCopy}</p>

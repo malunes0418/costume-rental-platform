@@ -59,7 +59,7 @@ export function ReservationCostumePicker({
         <DialogHeader>
           <DialogTitle>Which costume?</DialogTitle>
           <DialogDescription>
-            This reservation includes more than one costume. Choose which look to message about.
+            This reservation includes more than one costume. Choose which costume to message about.
           </DialogDescription>
         </DialogHeader>
         <ul className="grid max-h-[min(24rem,60vh)] gap-2 overflow-y-auto pr-1">

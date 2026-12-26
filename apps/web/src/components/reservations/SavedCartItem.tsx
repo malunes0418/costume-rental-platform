@@ -98,8 +98,8 @@ export function SavedCartItem({
               disabled={isRemoving}
               aria-label={`Remove ${title} from saved cart`}
               title={`Remove ${title}?`}
-              description="Dates and delivery on this look are discarded."
-              confirmLabel="Remove look"
+              description="Dates and delivery on this costume are discarded."
+              confirmLabel="Remove costume"
               destructive
               onConfirm={onRemove}
             >

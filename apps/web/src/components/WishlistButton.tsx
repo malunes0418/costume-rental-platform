@@ -98,8 +98,8 @@ export function WishlistButton({
           ? cn(
               "size-10 rounded-full",
               !saved &&
-                "border-card/80 bg-card/90 text-brand-gold hover:border-brand-gold hover:bg-card",
-              saved && "border-brand-gold bg-primary text-brand-gold"
+                "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-primary",
+              saved && "border-primary bg-primary text-primary-foreground"
             )
           : cn(
               "rounded-sm",

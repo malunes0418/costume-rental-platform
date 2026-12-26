@@ -42,7 +42,7 @@ export function ThemeToggle() {
       type="button"
       role="switch"
       aria-checked={isDark}
-      aria-label={isDark ? "Bring up house lights (switch to light mode)" : "Dim to dark stage (switch to dark mode)"}
+      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
       data-state={isDark ? "dark" : "light"}
       onClick={toggle}
       className={cn("theme-switch hover-snap", snapping && "animate-snap")}

@@ -327,7 +327,7 @@ export default function AdminReservationsPage() {
                   ].some(([, proof]) => proof) ? (
                     <div className="mt-4 space-y-2 border-t border-border pt-4">
                       <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                        Handoff proofs
+                        Delivery proofs
                       </p>
                       {[
                         ["Outbound dispatch", selectedRes.fulfillment.outbound_dispatch_proof_url, selectedRes.fulfillment.outbound_dispatched_at],

@@ -170,7 +170,7 @@ export default function AdminOverviewPage() {
     () => [
       {
         key: "house",
-        header: "House",
+        header: "Shop",
         cell: (row) => {
           const name = houseName(row);
           return (
@@ -243,7 +243,7 @@ export default function AdminOverviewPage() {
     return (
       <div className="p-6 md:p-10">
         <LoadFailure
-          title="Housekeeping is unavailable"
+          title="Admin is unavailable"
           message={loadError || "Unable to load platform overview."}
           onRetry={() => {
             setLoading(true);
@@ -260,8 +260,8 @@ export default function AdminOverviewPage() {
     <div className="space-y-8 p-6 md:p-10">
       <AdminPageHeader
         eyebrow="Platform"
-        title="Housekeeping"
-        description="Queues first. Metrics second."
+        title="Overview"
+        description="Review queues and platform activity."
       />
 
       <AdminQueueBanner
@@ -283,7 +283,7 @@ export default function AdminOverviewPage() {
           },
           {
             key: "flagged-looks",
-            label: "Flagged looks",
+            label: "Flagged listings",
             value: queues.flaggedCostumes,
             icon: ExclamationTriangleIcon,
             sub: "Needs attention",
@@ -350,7 +350,7 @@ export default function AdminOverviewPage() {
               </Link>
             </div>
             {flagged.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No flagged looks right now.</p>
+              <p className="text-sm text-muted-foreground">No flagged listings right now.</p>
             ) : (
               <ul className="divide-y divide-border">
                 {flagged.map((item) => {

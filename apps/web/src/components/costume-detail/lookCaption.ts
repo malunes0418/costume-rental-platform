@@ -5,14 +5,11 @@ export interface GalleryImage {
 }
 
 export function lookCaption(index: number, total: number, isPrimary?: boolean) {
-  if (total < 1) return "LOOK 0 OF 0";
+  if (total < 1) return "Photo 0 of 0";
 
-  const role =
-    isPrimary || index === 0
-      ? "FRONT"
-      : index === total - 1 && total > 2
-        ? "DETAIL"
-        : `ANGLE ${index + 1}`;
+  if (isPrimary || index === 0) {
+    return total === 1 ? "Main photo" : `Photo ${index + 1} of ${total} · Main`;
+  }
 
-  return `LOOK ${index + 1} OF ${total} · ${role}`;
+  return `Photo ${index + 1} of ${total}`;
 }

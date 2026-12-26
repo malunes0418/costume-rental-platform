@@ -177,8 +177,8 @@ export default function AdminVendorsPage() {
                   <ConfirmButton
                     data-testid="admin-vendor-approve"
                     disabled={actioning === v.user_id}
-                    title="Approve this house?"
-                    description="They can publish looks after you approve the application."
+                    title="Approve this shop?"
+                    description="They can publish costumes after you approve the application."
                     confirmLabel="Approve"
                     onConfirm={() => handle(v.user_id, "approve")}
                     className="flex h-10 items-center gap-1.5 rounded-xl border border-emerald-400/40 px-4 text-[10px] font-semibold uppercase tracking-widest text-emerald-700 transition-colors hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-900/20 disabled:opacity-40"
@@ -188,7 +188,7 @@ export default function AdminVendorsPage() {
                   <ConfirmButton
                     disabled={actioning === v.user_id}
                     title="Reject this application?"
-                    description="The house stays closed until they apply again."
+                    description="The shop stays closed until they apply again."
                     confirmLabel="Reject"
                     destructive
                     onConfirm={() => handle(v.user_id, "reject")}

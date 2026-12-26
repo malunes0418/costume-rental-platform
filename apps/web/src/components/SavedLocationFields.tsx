@@ -108,7 +108,7 @@ export function SavedLocationFields({
         <Input
           value={value.contact_name}
           onChange={(event) => update("contact_name", event.target.value)}
-          placeholder="Who should receive the handoff?"
+          placeholder="Who should receive the delivery?"
           className="h-11 rounded-sm"
         />
       </div>

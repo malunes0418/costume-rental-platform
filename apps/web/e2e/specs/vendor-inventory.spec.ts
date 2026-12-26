@@ -4,7 +4,7 @@ import { pngFile } from "../helpers/seed";
 test("vendor creates a costume draft", async ({ vendorPage }) => {
   const name = `E2E Look ${Date.now()}`;
   await vendorPage.goto("/vendor/inventory");
-  await vendorPage.getByRole("button", { name: /add a look|add costume/i }).click();
+  await vendorPage.getByRole("button", { name: /add listing|add a look|add costume/i }).click();
 
   const dialog = vendorPage.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: /add new costume/i })).toBeVisible();

@@ -303,7 +303,7 @@ export function ActiveReservationCard({
             <section className="space-y-4 rounded-xl border border-border bg-muted/30 p-4" aria-label="Fulfillment progress">
               <div className="flex items-baseline justify-between gap-4">
                 <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                  Call sheet · Stage {journeyIndex + 1} of {journey.length}
+                  Step {journeyIndex + 1} of {journey.length}
                 </p>
                 {nextJourneyStep ? (
                   <p className="text-right text-xs text-muted-foreground">

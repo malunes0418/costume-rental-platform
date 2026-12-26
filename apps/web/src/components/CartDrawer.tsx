@@ -467,13 +467,12 @@ export function CartDrawer() {
           <div className="relative space-y-4">
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-1">
-                <p className="text-[9px] font-semibold uppercase tracking-[0.24em] text-primary">Backstage checkout</p>
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-foreground">
-                  {step === "CART" ? "Your curation" : step === "UPLOAD" ? "Vendor payment" : "Curtain call"}
+                <h2 className="text-lg font-semibold tracking-tight text-foreground">
+                  {step === "CART" ? "Cart" : step === "UPLOAD" ? "Payment" : "Done"}
                 </h2>
                 {step === "CART" ? (
                   <p className={cn(actionLabelClass, "text-muted-foreground")}>
-                    Select looks, then pay each vendor separately
+                    Select costumes, then pay each shop separately
                   </p>
                 ) : null}
               </div>
@@ -509,8 +508,7 @@ export function CartDrawer() {
                 <ImageIcon className="size-8" />
               </div>
               <div className="space-y-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">Empty rack</p>
-                <p className="font-display text-xl font-semibold text-foreground">Your curation is empty</p>
+                <p className="text-base font-semibold text-foreground">Your cart is empty</p>
                 <p className="text-sm text-muted-foreground">Add costumes from the marketplace, then pay each vendor here.</p>
               </div>
               <button
@@ -540,7 +538,7 @@ export function CartDrawer() {
                         <p className={cn(actionLabelClass, "text-primary")}>Vendor</p>
                         <p className="font-display text-xl font-semibold text-foreground">{group.vendorName}</p>
                         <p className={cn("mt-1", actionLabelClass, "text-muted-foreground")}>
-                          {selectedInGroup.length} of {group.items.length} selected · PHP{" "}
+                          {selectedInGroup.length} of {group.items.length} selected · ₱
                           {selectedSubtotal.toLocaleString()}
                         </p>
                         {selectableIds.length > 0 ? (
@@ -651,7 +649,7 @@ export function CartDrawer() {
               </div>
 
               <div className="space-y-3 rounded-xl border border-border bg-muted/25 px-4 py-4">
-                <p className={cn(actionLabelClass, "text-muted-foreground")}>Selected looks</p>
+                <p className={cn(actionLabelClass, "text-muted-foreground")}>Selected costumes</p>
                 {selectedGroup.items.map((item) => {
                   const fulfillmentLine = reservationFulfillmentLine(item);
                   return (
@@ -714,7 +712,7 @@ export function CartDrawer() {
                 </svg>
               </div>
               <div className="space-y-2">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">Curtain call</p>
+                <p className="text-sm text-muted-foreground">Done</p>
                 <p className="font-display text-3xl font-semibold text-foreground">Payment received</p>
                 <p className="mx-auto max-w-[280px] text-sm leading-relaxed text-muted-foreground">
                   Your receipt is with the vendor for verification. We&apos;ll notify you once it&apos;s confirmed.

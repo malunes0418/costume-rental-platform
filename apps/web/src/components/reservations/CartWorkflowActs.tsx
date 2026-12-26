@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 const ACTS = [
   { id: "CART", step: 1, label: "Dates" },
   { id: "UPLOAD", step: 2, label: "Delivery" },
-  { id: "SUCCESS", step: 3, label: "Pay house" }
+  { id: "SUCCESS", step: 3, label: "Pay" }
 ] as const;
 
 interface CartWorkflowActsProps {
