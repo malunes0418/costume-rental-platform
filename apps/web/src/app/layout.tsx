@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Public_Sans, Schibsted_Grotesk } from "next/font/google";
+import { Libre_Franklin, Source_Sans_3 } from "next/font/google";
 
 import { Toaster } from "@/components/ui/sonner";
 import { ConditionalNavbar } from "../components/ConditionalNavbar";
@@ -10,13 +10,13 @@ import { MessengerProvider } from "../lib/MessengerContext";
 import { AuthProvider } from "../lib/auth";
 import "./globals.css";
 
-const publicSans = Public_Sans({
+const sourceSans = Source_Sans_3({
   variable: "--font-sans",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
 });
 
-const schibsted = Schibsted_Grotesk({
+const libreFranklin = Libre_Franklin({
   variable: "--font-display",
   subsets: ["latin"],
   weight: ["500", "600", "700"],
@@ -55,13 +55,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${publicSans.variable} ${schibsted.variable} h-full`}
+      className={`${sourceSans.variable} ${libreFranklin.variable} h-full`}
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
+          defaultTheme="light"
           enableSystem
           disableTransitionOnChange
         >

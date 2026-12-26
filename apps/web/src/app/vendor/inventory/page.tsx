@@ -454,7 +454,7 @@ export default function VendorInventoryPage() {
       <div className="mt-8 space-y-4">
         {costumes.length > 0 ? (
           <>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Status filter">
+            <div className="flex flex-wrap gap-4 border-b border-border" role="group" aria-label="Status filter">
               {statusChips.map(({ value, label, count, idle }) => {
                 const selected = statusFilter === value;
                 return (
@@ -464,10 +464,10 @@ export default function VendorInventoryPage() {
                     onClick={() => setStatusFilter(value)}
                     aria-pressed={selected}
                     className={cn(
-                      "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold uppercase tracking-widest transition-colors",
+                      "inline-flex items-center gap-2 border-b-2 pb-2 text-sm transition-colors",
                       selected
-                        ? "border-primary bg-brand-coral-soft text-primary shadow-coral ring-2 ring-primary/30"
-                        : idle
+                        ? "border-foreground font-medium text-foreground"
+                        : "border-transparent text-muted-foreground hover:text-foreground"
                     )}
                   >
                     {label}

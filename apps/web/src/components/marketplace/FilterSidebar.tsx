@@ -63,28 +63,21 @@ function RadioOption({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <label
-      htmlFor={id}
+    <button
+      id={id}
+      type="button"
+      name={name}
+      aria-pressed={checked}
+      onClick={() => onChange(!checked)}
       className={cn(
-        "flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors",
+        "flex min-h-9 w-full items-center rounded-sm px-2 py-1.5 text-left text-sm transition-colors",
         checked
-          ? "bg-brand-coral-soft/60 text-foreground"
+          ? "bg-muted font-medium text-foreground"
           : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
       )}
     >
-      <input
-        id={id}
-        name={name}
-        type="radio"
-        checked={checked}
-        onClick={() => {
-          if (checked) onChange(false);
-        }}
-        onChange={() => onChange(true)}
-        className="size-4 shrink-0 border-border accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      />
-      <span className={cn(checked && "font-medium text-foreground")}>{label}</span>
-    </label>
+      {label}
+    </button>
   );
 }
 

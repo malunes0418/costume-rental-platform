@@ -14,7 +14,7 @@ interface WishlistButtonProps {
   initialSaved?: boolean;
   /** Size variant; defaults to "md" */
   size?: "sm" | "md";
-  variant?: "heart" | "sparkle";
+  variant?: "heart" | "sparkle" | "text";
   className?: string;
   onSavedChange?: (saved: boolean) => void;
 }
@@ -82,6 +82,7 @@ export function WishlistButton({
 
   const isSmall = size === "sm";
   const isSparkle = variant === "sparkle";
+  const isText = variant === "text";
 
   return (
     <button
@@ -91,26 +92,32 @@ export function WishlistButton({
       onClick={toggle}
       disabled={loading}
       className={cn(
-        "flex items-center justify-center border backdrop-blur-sm",
-        "transition-all duration-200 disabled:cursor-wait",
-        "active:scale-90",
-        isSparkle
-          ? cn(
-              "size-10 rounded-full",
-              !saved &&
-                "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-primary",
-              saved && "border-primary bg-primary text-primary-foreground"
-            )
+        "flex items-center justify-center",
+        "transition-colors duration-200 disabled:cursor-wait",
+        isText
+          ? "h-auto border-0 bg-transparent p-0 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
           : cn(
-              "rounded-sm",
-              isSmall ? "size-7" : "size-9",
-              !saved && "border-border/60 bg-background/80 text-muted-foreground hover:border-primary/30 hover:text-primary",
-              saved && "border-transparent bg-primary text-primary-foreground"
+              "border backdrop-blur-sm",
+              isSparkle
+                ? cn(
+                    "size-10 rounded-sm",
+                    !saved &&
+                      "border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-primary",
+                    saved && "border-primary bg-primary text-primary-foreground"
+                  )
+                : cn(
+                    "rounded-sm",
+                    isSmall ? "size-7" : "size-9",
+                    !saved && "border-border/60 bg-background/80 text-muted-foreground hover:border-primary/30 hover:text-primary",
+                    saved && "border-transparent bg-primary text-primary-foreground"
+                  )
             ),
         className
       )}
     >
-      {isSparkle ? (
+      {isText ? (
+        saved ? "Saved" : "Save"
+      ) : isSparkle ? (
         <Sparkle
           size={isSmall ? "sm" : "md"}
           animated={saved}

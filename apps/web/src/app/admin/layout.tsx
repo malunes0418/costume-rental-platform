@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth";
 import { adminGetOverview } from "@/lib/admin";
-import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import {
@@ -73,15 +72,15 @@ function AdminSidebar({
   badges,
 }: AdminSidebarProps) {
   return (
-    <aside className="flex h-full w-60 shrink-0 flex-col border-r border-border bg-card text-foreground">
-      <div className="flex h-14 items-center justify-between gap-3 border-b border-border px-4">
+    <aside className="console-sidebar flex h-full w-60 shrink-0 flex-col">
+      <div className="flex h-14 items-center justify-between gap-3 border-b border-white/10 px-4">
         <div className="space-y-0.5">
-          <BrandLogo size="md" />
-          <p className="pl-1 text-xs text-muted-foreground">
+          <BrandLogo size="md" inverted />
+          <p className="pl-1 text-xs text-[var(--console-muted)]">
             Admin
           </p>
         </div>
-        <div className="flex size-8 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground">
+        <div className="flex size-8 items-center justify-center rounded-sm border border-white/10 text-[var(--console-muted)]">
           <LockClosedIcon className="size-3.5" />
         </div>
       </div>
@@ -100,12 +99,8 @@ function AdminSidebar({
               key={href}
               href={href}
               onClick={onNavigate}
-              className={cn(
-                "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                isActive
-                  ? "bg-muted text-foreground"
-                  : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-              )}
+              data-active={isActive ? "true" : "false"}
+              className="console-nav-link flex items-center gap-3 rounded-sm px-3 py-2 text-sm font-medium transition-colors"
             >
               <Icon className="size-3.5 shrink-0" />
               <span className="truncate">{label}</span>
@@ -115,16 +110,16 @@ function AdminSidebar({
         })}
       </nav>
 
-      <div className="space-y-3 border-t border-border px-4 py-4">
+      <div className="space-y-3 border-t border-white/10 px-4 py-4">
         <div className="flex items-center gap-3">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-[10px] font-bold uppercase text-foreground">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-sm border border-white/10 text-[10px] font-bold uppercase text-[var(--console-foreground)]">
             {initials}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium leading-none text-foreground">
+            <p className="truncate text-sm font-medium leading-none text-[var(--console-foreground)]">
               {name || "Admin"}
             </p>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">Super admin</p>
+            <p className="mt-0.5 truncate text-xs text-[var(--console-muted)]">Super admin</p>
           </div>
           <ThemeToggle />
         </div>
@@ -132,7 +127,7 @@ function AdminSidebar({
           <button
             type="button"
             onClick={onLogout}
-            className="flex w-full items-center justify-center gap-1.5 rounded-md border border-border px-3 py-2 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
+            className="flex w-full items-center justify-center gap-1.5 rounded-sm border border-white/10 px-3 py-2 text-sm font-medium text-[oklch(0.82_0.08_25)] transition-colors hover:bg-white/5"
           >
             <ExitIcon className="size-3" /> Log out
           </button>

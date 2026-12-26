@@ -44,14 +44,14 @@ export function MobileFilters({
       <Button
         type="button"
         onClick={() => setOpen(true)}
-        className="h-9 gap-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 lg:hidden"
+        className="h-9 gap-2 rounded-sm border border-border bg-card text-foreground hover:bg-muted lg:hidden"
         aria-haspopup="dialog"
         aria-expanded={open}
       >
         <MixerHorizontalIcon className="size-4" />
         Filters
         {activeCount > 0 ? (
-          <span className="flex size-5 items-center justify-center rounded-full bg-primary-foreground text-[10px] font-bold text-primary">
+          <span className="flex size-5 items-center justify-center rounded-sm bg-foreground text-[10px] font-bold text-background">
             {activeCount}
           </span>
         ) : null}

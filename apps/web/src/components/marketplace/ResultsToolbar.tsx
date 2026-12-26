@@ -19,6 +19,7 @@ interface ResultsToolbarProps {
   sort: string;
   view: ViewMode;
   showSort?: boolean;
+  showView?: boolean;
   onSortChange: (sort: string) => void;
   onViewChange: (view: ViewMode) => void;
   className?: string;
@@ -30,6 +31,7 @@ export function ResultsToolbar({
   sort,
   view,
   showSort = true,
+  showView = true,
   onSortChange,
   onViewChange,
   className,
@@ -38,7 +40,7 @@ export function ResultsToolbar({
   return (
     <div
       className={cn(
-        "marketplace-results-bar flex flex-wrap items-center justify-end gap-4 border-b border-border pb-3 sm:justify-between",
+        "flex flex-wrap items-center justify-end gap-3",
         className
       )}
     >
@@ -58,7 +60,7 @@ export function ResultsToolbar({
           <Select value={sort || "_newest"} onValueChange={onSortChange}>
           <SelectTrigger
             aria-label="Sort results"
-            className="h-9 w-[180px] rounded-lg border-border bg-background text-sm"
+            className="h-9 w-[180px] rounded-sm border-border bg-background text-sm"
           >
             <SelectValue />
           </SelectTrigger>
@@ -72,7 +74,8 @@ export function ResultsToolbar({
         </Select>
         )}
 
-        <div className="flex rounded-lg border border-border p-0.5" role="group" aria-label="View mode">
+        {showView ? (
+        <div className="flex rounded-sm border border-border p-0.5" role="group" aria-label="View mode">
           <button
             type="button"
             onClick={() => onViewChange("grid")}
@@ -102,6 +105,7 @@ export function ResultsToolbar({
             <ViewHorizontalIcon className="size-4" />
           </button>
         </div>
+        ) : null}
       </div>
     </div>
   );

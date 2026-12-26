@@ -221,18 +221,18 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
   }
 
   const Sidebar = () => (
-    <aside className="flex h-full w-60 shrink-0 flex-col border-r border-border bg-card">
-      <div className="space-y-3 border-b border-border px-4 py-4">
-        <BrandLogo size="md" />
+    <aside className="console-sidebar flex h-full w-60 shrink-0 flex-col">
+      <div className="space-y-3 border-b border-white/10 px-4 py-4">
+        <BrandLogo size="md" inverted />
         <div
-          className="flex items-center gap-2.5 rounded-md border border-border bg-muted/40 px-2.5 py-2"
+          className="flex items-center gap-2.5 rounded-sm border border-white/10 px-2.5 py-2"
           aria-label={`Shop: ${storeName}`}
         >
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-ink text-[10px] font-bold uppercase text-primary-foreground">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-sm bg-white/10 text-[10px] font-bold uppercase text-[var(--console-foreground)]">
             {houseInitials}
           </span>
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{storeName}</span>
-          <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--console-foreground)]">{storeName}</span>
+          <ChevronDownIcon className="size-3.5 shrink-0 text-[var(--console-muted)]" aria-hidden="true" />
         </div>
       </div>
 
@@ -245,12 +245,8 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
               key={href}
               href={href}
               onClick={() => setSidebarOpen(false)}
-              className={cn(
-                "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                isActive
-                  ? "bg-muted text-foreground"
-                  : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
-              )}
+              data-active={isActive ? "true" : "false"}
+              className="console-nav-link flex items-center gap-3 rounded-sm px-3 py-2 text-sm font-medium transition-colors"
             >
               <Icon className="size-3.5 shrink-0" />
               {label}
@@ -271,15 +267,15 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
         })}
       </nav>
 
-      <div className="space-y-3 border-t border-border px-4 py-4">
+      <div className="space-y-3 border-t border-white/10 px-4 py-4">
         {vendorStatus === "APPROVED" ? (
-          <span className="inline-flex w-full items-center gap-2 rounded-md border border-border bg-muted px-3 py-2 text-xs font-medium text-foreground">
+          <span className="inline-flex w-full items-center gap-2 rounded-sm border border-white/10 px-3 py-2 text-xs font-medium text-[var(--console-foreground)]">
             Plan active
           </span>
         ) : (
           <span
             className={cn(
-              "inline-flex w-full items-center justify-center rounded-md border px-2.5 py-2 text-xs font-medium",
+              "inline-flex w-full items-center justify-center rounded-sm border px-2.5 py-2 text-xs font-medium",
               statusMeta(vendorStatus)
             )}
           >
@@ -287,27 +283,27 @@ export default function VendorLayout({ children }: { children: React.ReactNode }
           </span>
         )}
         <div className="flex items-center gap-3">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-[10px] font-bold uppercase text-foreground">
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-sm border border-white/10 text-[10px] font-bold uppercase text-[var(--console-foreground)]">
             {initials}
           </span>
-          <p className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground">{user.name || storeName}</p>
+          <p className="min-w-0 flex-1 truncate text-xs font-semibold text-[var(--console-foreground)]">{user.name || storeName}</p>
           <div className="flex shrink-0 items-center gap-0.5">
             {user.role !== "ADMIN" && <MessageCenterButton />}
             <ThemeToggle />
           </div>
         </div>
-        <p className="text-[10px] leading-snug text-muted-foreground">{user.email}</p>
+        <p className="text-[10px] leading-snug text-[var(--console-muted)]">{user.email}</p>
         <div className="grid grid-cols-2 gap-2">
           <Link
             href="/"
-            className="flex h-9 items-center justify-center rounded-md border border-border px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+            className="flex h-9 items-center justify-center rounded-sm border border-white/10 px-3 text-xs font-medium text-[var(--console-foreground)] transition-colors hover:bg-[var(--console-hover)]"
           >
             Storefront
           </Link>
           <button
             type="button"
             onClick={() => void handleLogout()}
-            className="flex h-9 items-center justify-center gap-1.5 rounded-md border border-border px-3 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10"
+            className="flex h-9 items-center justify-center gap-1.5 rounded-sm border border-white/10 px-3 text-xs font-medium text-[oklch(0.82_0.08_25)] transition-colors hover:bg-white/5"
           >
             <ExitIcon className="size-3" />
             Log out

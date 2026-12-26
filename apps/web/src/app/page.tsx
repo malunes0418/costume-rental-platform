@@ -14,7 +14,8 @@ import {
   ChevronRightIcon as ChevronRight,
 } from "@radix-ui/react-icons";
 import { cn } from "@/lib/utils";
-import { FilterSidebar, type MarketplaceFilters } from "@/components/marketplace/FilterSidebar";
+import { type MarketplaceFilters } from "@/components/marketplace/FilterSidebar";
+import { CollectionFilterBar } from "@/components/marketplace/CollectionFilterBar";
 import { MobileFilters } from "@/components/marketplace/MobileFilters";
 import { FilterChips } from "@/components/marketplace/FilterChips";
 import { ResultsToolbar, type ViewMode } from "@/components/marketplace/ResultsToolbar";
@@ -40,7 +41,7 @@ function MarketplacePageInner() {
   const gender = searchParams.get("gender") || undefined;
   const theme = searchParams.get("theme") || undefined;
   const sort = searchParams.get("sort") || undefined;
-  const view = (searchParams.get("view") as ViewMode) || "grid";
+  const view: ViewMode = "grid";
   const page = Math.max(1, parseNumber(searchParams.get("page")) ?? 1);
   const priceMin = parseNumber(searchParams.get("priceMin"));
   const priceMax = parseNumber(searchParams.get("priceMax"));
@@ -259,40 +260,28 @@ function MarketplacePageInner() {
           </div>
         </header>
         {isApprovedVendor && user && (
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
-            <div className="marketplace-segment" role="group" aria-label="Catalog scope">
-              {(["all", "mine"] as const).map((scope) => (
-                <button
-                  key={scope}
-                  type="button"
-                  onClick={() => updateParams({ owner: scope === "mine" ? "mine" : null })}
-                  className={cn(
-                    "marketplace-segment-btn text-muted-foreground",
-                    ownerScope === scope && "marketplace-segment-btn--active"
-                  )}
-                >
-                  {scope === "all" ? "All costumes" : "My listings"}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {ownerScope === "mine" ? "Your listings" : "Every shop"}
-            </p>
+          <div className="mb-5 flex gap-4 border-b border-border" role="group" aria-label="Catalog scope">
+            {(["all", "mine"] as const).map((scope) => (
+              <button
+                key={scope}
+                type="button"
+                onClick={() => updateParams({ owner: scope === "mine" ? "mine" : null })}
+                className={cn(
+                  "border-b-2 pb-2 text-sm",
+                  ownerScope === scope
+                    ? "border-foreground font-medium text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                )}
+              >
+                {scope === "all" ? "All costumes" : "My listings"}
+              </button>
+            ))}
           </div>
         )}
 
-        <div className="flex gap-6 lg:gap-8">
-          <FilterSidebar
-            filters={filters}
-            facets={facets}
-            priceBounds={priceBounds}
-            onChange={handleFilterChange}
-            loading={metaLoading}
-            className="hidden lg:block"
-          />
-
-          <div className="min-w-0 flex-1 space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+        <div className="space-y-4">
+          <div className="flex flex-col gap-3 border-b border-border pb-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
               <MobileFilters
                 filters={filters}
                 facets={facets}
@@ -301,17 +290,25 @@ function MarketplacePageInner() {
                 onClearFacets={handleClearFacets}
                 loading={metaLoading}
               />
-              <ResultsToolbar
-                total={total}
-                sort={sort || "_newest"}
-                view={view}
-                onSortChange={(val) =>
-                  updateParams({ sort: val === "_newest" ? null : val })
-                }
-                onViewChange={(v) => updateParams({ view: v === "grid" ? null : v })}
-                className="min-w-0 flex-1"
+              <CollectionFilterBar
+                filters={filters}
+                facets={facets}
+                priceBounds={priceBounds}
+                onChange={handleFilterChange}
+                loading={metaLoading}
               />
             </div>
+            <ResultsToolbar
+              total={total}
+              sort={sort || "_newest"}
+              view={view}
+              showView={false}
+              onSortChange={(val) =>
+                updateParams({ sort: val === "_newest" ? null : val })
+              }
+              onViewChange={(v) => updateParams({ view: v === "grid" ? null : v })}
+            />
+          </div>
 
             <FilterChips
               filters={filters}
@@ -335,7 +332,7 @@ function MarketplacePageInner() {
               />
             ) : view === "grid" ? (
               <div
-                className="marketplace-card-grid grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5"
+                className="marketplace-card-grid grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4"
                 aria-busy={isLoading}
               >
                 {isLoading ? (
@@ -417,7 +414,6 @@ function MarketplacePageInner() {
                 </Button>
               </div>
             )}
-          </div>
         </div>
       </div>
     </div>

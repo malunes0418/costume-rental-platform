@@ -22,19 +22,7 @@ export function ThemeToggle() {
   }
 
   if (!mounted) {
-    return (
-      <div aria-hidden="true" className="theme-switch" data-state="light">
-        <span className="theme-switch-track">
-          <span className="theme-switch-glow" />
-          <Sun className="theme-switch-track-icon theme-switch-track-icon--sun" />
-          <Moon className="theme-switch-track-icon theme-switch-track-icon--moon" />
-          <span className="theme-switch-thumb">
-            <Sun className="theme-switch-icon theme-switch-icon--sun" />
-            <Moon className="theme-switch-icon theme-switch-icon--moon" />
-          </span>
-        </span>
-      </div>
-    );
+    return <div aria-hidden="true" className="size-9" />;
   }
 
   return (
@@ -43,19 +31,13 @@ export function ThemeToggle() {
       role="switch"
       aria-checked={isDark}
       aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-      data-state={isDark ? "dark" : "light"}
       onClick={toggle}
-      className={cn("theme-switch hover-snap", snapping && "animate-snap")}
+      className={cn(
+        "inline-flex size-9 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+        snapping && "opacity-70"
+      )}
     >
-      <span className="theme-switch-track">
-        <span className="theme-switch-glow" aria-hidden="true" />
-        <Sun className="theme-switch-track-icon theme-switch-track-icon--sun" aria-hidden="true" />
-        <Moon className="theme-switch-track-icon theme-switch-track-icon--moon" aria-hidden="true" />
-        <span className="theme-switch-thumb" aria-hidden="true">
-          <Sun className="theme-switch-icon theme-switch-icon--sun" />
-          <Moon className="theme-switch-icon theme-switch-icon--moon" />
-        </span>
-      </span>
+      {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
     </button>
   );
 }

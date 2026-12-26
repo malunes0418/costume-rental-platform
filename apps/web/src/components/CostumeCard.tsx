@@ -145,7 +145,7 @@ export function CostumeCard({
       <div
         className={cn(
           "costume-card-frame relative w-full overflow-hidden bg-muted",
-          compact ? "aspect-square rounded-md" : "aspect-square rounded-md"
+          compact ? "aspect-[3/4] rounded-sm" : "aspect-[3/4] rounded-sm"
         )}
       >
         <Link
@@ -175,44 +175,43 @@ export function CostumeCard({
           <Badge
             variant="goldSoft"
             className={cn(
-              "pointer-events-none absolute rounded-md font-medium backdrop-blur-sm",
-              compact ? "right-2 top-2 text-[9px]" : "right-3 top-3 text-[10px]"
+              "pointer-events-none absolute rounded-sm font-medium",
+              compact ? "right-2 top-2 text-[9px]" : "left-2 top-2 text-[10px]"
             )}
           >
             Your listing
           </Badge>
-        ) : (
-          <div className={compact ? "absolute right-1.5 top-1.5" : "absolute right-3 top-3"}>
-            <WishlistButton
-              costumeId={costume.id}
-              ownerId={costume.owner_id}
-              initialSaved={initialSaved}
-              size={compact ? "sm" : "md"}
-              onSavedChange={(saved) => onWishlistChange?.(costume.id, saved)}
-            />
-          </div>
-        )}
+        ) : null}
 
       </div>
 
-      <div className={compact ? "mt-2 space-y-0.5" : "mt-2 space-y-1"}>
+      <div className={compact ? "mt-2 space-y-0.5" : "mt-3 space-y-1"}>
         <Link href={`/costumes/${costume.id}`} className="block rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           <p
             className={cn(
-              "line-clamp-2 leading-snug text-foreground transition-colors group-hover:text-primary",
+              "line-clamp-2 leading-snug text-foreground",
               compact ? "text-sm" : "text-sm font-medium"
             )}
           >
             {costume.name}
           </p>
         </Link>
-        <p className={cn("costume-card-price font-semibold text-foreground", compact ? "text-sm" : "text-sm")}>
+        <p className={cn("costume-card-price text-sm text-foreground", compact ? "text-sm" : "text-sm")}>
           {formatPeso(pricingSummary.amount)}
           <span className="ml-1 text-xs font-normal text-muted-foreground">{pricingSummary.label}</span>
         </p>
         {meta.length > 0 && (
-          <p className="truncate text-[11px] text-muted-foreground">{meta.join(" · ")}</p>
+          <p className="truncate text-xs text-muted-foreground">{meta.join(" · ")}</p>
         )}
+        {!isOwnCostume && !showListingBadge ? (
+          <WishlistButton
+            costumeId={costume.id}
+            ownerId={costume.owner_id}
+            initialSaved={initialSaved}
+            variant="text"
+            onSavedChange={(saved) => onWishlistChange?.(costume.id, saved)}
+          />
+        ) : null}
       </div>
     </article>
   );
@@ -245,7 +244,6 @@ export function CostumeCardSkeleton({ variant = "grid" }: { variant?: "grid" | "
     <article className="flex flex-col" aria-hidden="true">
       <div className="costume-card-frame relative aspect-[3/4] w-full overflow-hidden bg-muted">
         <div className="costume-loading-shimmer absolute inset-0" />
-        <Skeleton className="absolute right-3 top-3 size-9 rounded-sm bg-secondary" />
       </div>
       <div className="mt-2 space-y-1">
         <Skeleton className="h-4 w-[90%]" />
