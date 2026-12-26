@@ -21,6 +21,8 @@ import { FilterChips } from "@/components/marketplace/FilterChips";
 import { ResultsToolbar, type ViewMode } from "@/components/marketplace/ResultsToolbar";
 import { categoryLabel } from "@/components/marketplace/constants";
 import { MarketplaceLoadingStage } from "@/components/marketplace/MarketplaceLoadingStage";
+import { StorefrontHero } from "@/components/marketplace/StorefrontHero";
+import { CategoryCards } from "@/components/marketplace/CategoryCards";
 
 const PAGE_SIZE = 12;
 
@@ -245,8 +247,14 @@ function MarketplacePageInner() {
 
   return (
     <div className="marketplace-shell flex flex-1 flex-col">
+      {!hasActiveFilters ? (
+        <>
+          <StorefrontHero />
+          <CategoryCards />
+        </>
+      ) : null}
       <div
-        id="marketplace"
+        id="catalog"
         className="marketplace-content scroll-mt-[calc(var(--navbar-height)+1rem)]"
       >
         <header className="mb-5 flex flex-wrap items-end justify-between gap-3">

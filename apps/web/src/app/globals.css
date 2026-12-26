@@ -42,16 +42,16 @@
     --brand-gold-soft: oklch(0.96 0.025 85);
     --brand-ink: oklch(0.22 0.018 155);
 
-    --background: oklch(0.975 0.006 95);
-    --foreground: oklch(0.22 0.018 155);
+    --background: oklch(0.995 0.002 155);
+    --foreground: oklch(0.24 0.03 155);
 
-    --card: oklch(0.995 0.002 95);
+    --card: oklch(0.995 0.002 155);
     --card-foreground: oklch(0.22 0.018 155);
 
     --popover: oklch(0.995 0.002 95);
     --popover-foreground: oklch(0.22 0.018 155);
 
-    --primary: oklch(0.40 0.08 155);
+    --primary: oklch(0.32 0.07 155);
     --primary-foreground: oklch(0.99 0.005 155);
 
     --secondary: oklch(0.95 0.008 95);
@@ -693,9 +693,13 @@ h4 {
 }
 
 .marketplace-shell {
-  --navbar-height: 3.5rem;
+  --navbar-height: 4rem;
   min-height: 100vh;
   background: var(--background);
+}
+
+.store-hero {
+  background: oklch(0.86 0.05 230);
 }
 
 .console-sidebar {
@@ -735,7 +739,7 @@ h4 {
 }
 
 .marketplace-content {
-  @apply mx-auto w-full max-w-[1400px] px-4 pb-16 pt-6 md:px-6;
+  @apply mx-auto w-full max-w-[1200px] px-4 pb-16 pt-6 md:px-6;
 }
 
 .marketplace-filter-panel {

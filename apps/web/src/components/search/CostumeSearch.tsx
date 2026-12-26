@@ -165,12 +165,12 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
       onSubmit={handleSubmit}
       className={
         variant === "desktop"
-          ? "hidden w-full max-w-[16.5rem] sm:block lg:max-w-[18rem]"
+          ? "hidden w-full max-w-[15rem] sm:block lg:max-w-[17rem]"
           : "flex w-full"
       }
     >
       <div ref={wrapRef} className="shop-search relative w-full">
-        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Search className="pointer-events-none absolute right-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input
           ref={inputRef}
           value={q}
@@ -191,14 +191,14 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
           onBlur={() => {
             window.setTimeout(() => setOpen(false), 150);
           }}
-          placeholder="Search"
+          placeholder="Search costumes"
           aria-label="Search costumes"
           role={isMarketplace ? "searchbox" : "combobox"}
           aria-expanded={isMarketplace ? undefined : open}
           aria-controls={isMarketplace ? undefined : listboxId}
           aria-autocomplete={isMarketplace ? undefined : "list"}
           autoComplete="off"
-          className="h-9 rounded-sm border-border bg-background pl-8 pr-3 shadow-none"
+          className="h-10 rounded-full border-transparent bg-[oklch(0.96_0.006_155)] pl-4 pr-9 shadow-none"
         />
       </div>
       {!isMarketplace ? (

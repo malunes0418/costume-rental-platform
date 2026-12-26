@@ -21,10 +21,11 @@ import {
   ChatBubbleIcon,
   ExitIcon as LogOut,
   DashboardIcon as Store,
+  ChevronDownIcon as ChevronDown,
   LockClosedIcon as Shield,
   GearIcon as Settings,
 } from "@radix-ui/react-icons";
-import { CreditCard, ShoppingBag } from "lucide-react";
+import { CreditCard, ShoppingBag, UserRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./theme-toggle";
 import { NotificationBell } from "./NotificationBell";
@@ -40,34 +41,31 @@ function CategoryNav() {
   const searchParams = useSearchParams();
   const activeCategory = pathname === "/" ? searchParams.get("category") || "" : "";
 
-  if (pathname !== "/") return null;
-
   return (
-    <nav className="hidden min-w-0 flex-1 items-center gap-4 overflow-x-auto lg:flex" aria-label="Browse categories">
-      {categoryFilters.map(({ value, label }) => {
-        const params = new URLSearchParams(searchParams.toString());
-        if (value) {
-          params.set("category", value);
-        } else {
-          params.delete("category");
-        }
-        params.delete("page");
-        const href = params.toString() ? `/?${params.toString()}` : "/";
-        const isActive = activeCategory === value;
-
-        return (
-          <Link
-            key={value || "all"}
-            href={href}
-            className={cn(
-              "shrink-0 text-sm text-muted-foreground transition-colors hover:text-foreground",
-              isActive && "font-medium text-foreground"
-            )}
-          >
-            {label}
-          </Link>
-        );
-      })}
+    <nav className="hidden items-center gap-5 lg:flex" aria-label="Shop">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" className="inline-flex items-center gap-1 text-sm text-foreground">
+            Categories
+            <ChevronDown className="size-3.5 text-muted-foreground" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-48 rounded-md p-1">
+          {categoryFilters.map(({ value, label }) => {
+            const href = value ? `/?category=${encodeURIComponent(value)}` : "/";
+            return (
+              <DropdownMenuItem key={value || "all"} asChild className="cursor-pointer rounded-sm px-3 py-2 text-sm">
+                <Link href={href} className={cn(activeCategory === value && "font-medium")}>
+                  {label}
+                </Link>
+              </DropdownMenuItem>
+            );
+          })}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Link href="/" className="text-sm text-foreground hover:text-primary">
+        All costumes
+      </Link>
     </nav>
   );
 }
@@ -105,58 +103,41 @@ function NavbarInner() {
   return (
     <>
       <header className="shop-header sticky top-0 z-50 border-b border-border bg-card">
-        <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-4 px-4 md:gap-6 md:px-6">
+        <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-5 px-4 md:px-6">
           <Link href="/" aria-label="SnapCos home" className="shrink-0">
             <BrandLogo priority size="md" />
           </Link>
 
-          <Suspense fallback={<div className="hidden flex-1 lg:block" />}>
+          <Suspense fallback={<div className="hidden lg:block" />}>
             <CategoryNav />
           </Suspense>
 
-          <div className="ml-auto flex items-center gap-1 sm:gap-2">
-            <Suspense fallback={<div className="hidden h-9 w-40 sm:block" />}>
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
+            <Suspense fallback={<div className="hidden h-10 w-40 sm:block" />}>
               <CostumeSearch variant="desktop" />
             </Suspense>
 
             {user && user.role !== "ADMIN" && <MessageCenterButton />}
             {user && <NotificationBell />}
-            {user && user.role !== "ADMIN" && (
-              <button
-                onClick={() => openCart()}
-                aria-label={cartCount > 0 ? `Open cart, ${cartCount} items` : "Open cart"}
-                className="relative inline-flex size-9 items-center justify-center rounded-sm text-foreground hover:bg-muted"
-              >
-                <ShoppingBag className="size-4" />
-                {cartCount > 0 ? (
-                  <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-sm bg-primary px-1 text-[9px] font-bold text-primary-foreground">
-                    {cartCount > 9 ? "9+" : cartCount}
-                  </span>
-                ) : null}
-              </button>
-            )}
             {menuOpen ? null : <ThemeToggle />}
 
             {!user ? (
-              <div className="hidden items-center gap-3 sm:flex">
-                <Link href="/login" className="shrink-0 whitespace-nowrap text-sm text-muted-foreground hover:text-foreground">
-                  Log in
-                </Link>
-                <Link
-                  href="/register"
-                  className="inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-sm bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-                >
-                  Sign up
-                </Link>
-              </div>
+              <Link
+                href="/login"
+                className="hidden items-center gap-1.5 text-sm text-foreground hover:text-primary sm:inline-flex"
+              >
+                <UserRound className="size-4" />
+                Account
+              </Link>
             ) : (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className="hidden text-sm font-medium text-foreground hover:underline sm:inline"
+                    className="hidden items-center gap-1.5 text-sm text-foreground hover:text-primary sm:inline-flex"
                   >
-                    {user?.name?.split(" ")[0] || "Account"}
+                    <UserRound className="size-4" />
+                    Account
                   </button>
                 </DropdownMenuTrigger>
 
@@ -245,6 +226,28 @@ function NavbarInner() {
               </DropdownMenu>
             )}
 
+            {user?.role !== "ADMIN" ? (
+              <button
+                onClick={() => {
+                  if (!user) {
+                    router.push("/login");
+                    return;
+                  }
+                  openCart();
+                }}
+                aria-label={cartCount > 0 ? `Open cart, ${cartCount} items` : "Open cart"}
+                className="relative hidden items-center gap-1.5 text-sm text-foreground hover:text-primary sm:inline-flex"
+              >
+                <ShoppingBag className="size-4" />
+                Cart
+                {cartCount > 0 ? (
+                  <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-primary-foreground">
+                    {cartCount > 9 ? "9+" : cartCount}
+                  </span>
+                ) : null}
+              </button>
+            ) : null}
+
             <button
               type="button"
               aria-label={menuOpen ? "Close menu" : "Open menu"}
@@ -266,7 +269,7 @@ function NavbarInner() {
       {menuOpen &&
         mounted &&
         createPortal(
-          <div className="fixed inset-0 top-[6.75rem] z-50 bg-background lg:hidden">
+          <div className="fixed inset-0 top-[7.25rem] z-50 bg-background lg:hidden">
             <div className="flex h-full flex-col overflow-y-auto px-4 pb-12 pt-4">
               {pathname === "/" && (
                 <Suspense fallback={null}>
@@ -275,6 +278,25 @@ function NavbarInner() {
               )}
 
               <nav className="mt-4 flex flex-col" aria-label="Mobile navigation">
+                {user?.role !== "ADMIN" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      if (!user) {
+                        router.push("/login");
+                        return;
+                      }
+                      openCart();
+                    }}
+                    className="flex items-center border-b border-border py-3 text-left text-sm text-foreground"
+                  >
+                    Cart
+                    {cartCount > 0 ? (
+                      <span className="ml-auto text-xs tabular-nums text-muted-foreground">{cartCount}</span>
+                    ) : null}
+                  </button>
+                ) : null}
                 {(
                   [
                     { href: "/", label: "All costumes" },
