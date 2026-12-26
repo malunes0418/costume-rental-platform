@@ -38,18 +38,19 @@ export function ResultsToolbar({
   return (
     <div
       className={cn(
-        "marketplace-results-bar flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border px-4 py-3",
+        "marketplace-results-bar flex flex-wrap items-center justify-end gap-4 border-b border-border pb-3 sm:justify-between",
         className
       )}
     >
       <p className="text-sm text-muted-foreground">
-        <span className="font-display text-lg font-semibold tabular-nums text-foreground">{displayCount}</span>
         {total !== displayCount ? (
-          <span className="text-muted-foreground"> of {total}</span>
-        ) : null}{" "}
-        <span className="text-sm text-muted-foreground">
-          costume{displayCount === 1 ? "" : "s"}
-        </span>
+          <>
+            <span className="font-medium tabular-nums text-foreground">{displayCount}</span>
+            <span> of {total} costumes</span>
+          </>
+        ) : (
+          <span className="sr-only">{displayCount} costumes</span>
+        )}
       </p>
 
       <div className="flex items-center gap-3">

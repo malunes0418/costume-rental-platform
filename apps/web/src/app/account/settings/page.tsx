@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { GearIcon } from "@radix-ui/react-icons";
 
+import { AccountShell } from "@/components/account/AccountShell";
 import { Sparkle } from "@/components/brand/Sparkle";
 import { AddressesPanel } from "@/components/account/AddressesPanel";
 import { DeliveryPreferencesPanel } from "@/components/account/DeliveryPreferencesPanel";
@@ -185,7 +186,6 @@ function AccountSettingsPageContent() {
   const nextUrl = searchParams.get("next");
 
   const [activeTab, setActiveTab] = useState<SettingsTab>(nextUrl ? "delivery" : "personal");
-  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     if (isAuthLoading) return;
@@ -216,52 +216,34 @@ function AccountSettingsPageContent() {
   }
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-5xl">
-      <div className="hidden md:flex">
-        <SettingsSidebar activeTab={activeTab} onSelectTab={setActiveTab} />
-      </div>
-
-      {sidebarOpen ? (
-        <div className="fixed inset-0 z-50 flex md:hidden">
-          <div
-            className="absolute inset-0 bg-brand-ink/20 backdrop-blur-sm"
-            onClick={() => setSidebarOpen(false)}
-          />
-          <div className="relative z-10 flex h-full">
-            <SettingsSidebar
-              activeTab={activeTab}
-              onSelectTab={setActiveTab}
-              onNavigate={() => setSidebarOpen(false)}
-            />
-          </div>
-        </div>
-      ) : null}
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center justify-between border-b border-border px-4 py-4 md:hidden">
+    <AccountShell title="Settings" description="Profile, addresses, security, and delivery.">
+      <div className="mb-5 flex gap-1 overflow-x-auto border-b border-border" role="tablist" aria-label="Settings sections">
+        {TABS.map(({ id, label }) => (
           <button
+            key={id}
             type="button"
-            aria-label="Open settings menu"
-            onClick={() => setSidebarOpen(true)}
-            className="flex size-9 items-center justify-center rounded-xl border border-border text-foreground"
+            role="tab"
+            aria-selected={activeTab === id}
+            onClick={() => setActiveTab(id)}
+            className={cn(
+              "shrink-0 border-b-2 px-3 py-2 text-sm font-medium",
+              activeTab === id
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            )}
           >
-            <Menu className="size-4" />
+            {label}
           </button>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
-            {TABS.find((tab) => tab.id === activeTab)?.label ?? "Settings"}
-          </p>
-          <div className="size-9" />
-        </div>
-
-        <div className="flex-1 px-6 py-8 md:px-10">
-          <div className={activeTab === "personal" ? undefined : "hidden"}><PersonalInfoPanel /></div>
-          <div className={activeTab === "addresses" ? undefined : "hidden"}><AddressesPanel /></div>
-          <div className={activeTab === "security" ? undefined : "hidden"}><SecurityPanel /></div>
-          <div className={activeTab === "delivery" ? undefined : "hidden"}><DeliveryPreferencesPanel nextUrl={nextUrl} /></div>
-          <div className={activeTab === "notifications" ? undefined : "hidden"}><NotificationsPanel /></div>
-        </div>
+        ))}
       </div>
-    </div>
+      <div>
+        <div className={activeTab === "personal" ? undefined : "hidden"}><PersonalInfoPanel /></div>
+        <div className={activeTab === "addresses" ? undefined : "hidden"}><AddressesPanel /></div>
+        <div className={activeTab === "security" ? undefined : "hidden"}><SecurityPanel /></div>
+        <div className={activeTab === "delivery" ? undefined : "hidden"}><DeliveryPreferencesPanel nextUrl={nextUrl} /></div>
+        <div className={activeTab === "notifications" ? undefined : "hidden"}><NotificationsPanel /></div>
+      </div>
+    </AccountShell>
   );
 }
 

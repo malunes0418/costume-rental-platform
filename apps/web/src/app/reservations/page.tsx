@@ -9,7 +9,7 @@ import { CalendarIcon as CalendarDays } from "@radix-ui/react-icons";
 import { ActiveReservationCard } from "@/components/reservations/ActiveReservationCard";
 import { CartWorkflowActs } from "@/components/reservations/CartWorkflowActs";
 import { CollectionToolbar } from "@/components/reservations/CollectionToolbar";
-import { ReservationsHero } from "@/components/reservations/ReservationsHero";
+import { AccountShell } from "@/components/account/AccountShell";
 import {
   ReservationsPageSkeleton,
   resolveReservationsSkeletonVariant,
@@ -530,16 +530,8 @@ export default function ReservationsPage() {
   const lookLabel = payableCount === 1 ? "costume" : "costumes";
 
   return (
-    <div className="min-h-screen reservations-shell">
-      <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-10">
-        <ReservationsHero
-          compact={false}
-          savedCount={totalCartItems}
-          activeCount={activeReservations.length}
-          pendingPaymentCount={pendingPaymentReservations.length}
-          readyToPayCount={readyToPayCartCount}
-        />
-
+    <AccountShell title="Orders" description="Cart items and reservations for your account.">
+      <div>
         {cartVendorGroups.length > 0 ? (
           <section className="mb-12 space-y-6 animate-fade-up">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
@@ -913,6 +905,6 @@ export default function ReservationsPage() {
         />
       ) : null}
       </div>
-    </div>
+    </AccountShell>
   );
 }

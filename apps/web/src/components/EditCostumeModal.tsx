@@ -283,7 +283,7 @@ export function EditCostumeModal({ costume, onClose, onSuccess, vendorSettings }
 
             {pricingMode === "PER_DAY" ? (
               <div className="space-y-2">
-                <Label htmlFor="edit-price">Price per day (PHP) <span className="text-destructive">*</span></Label>
+                <Label htmlFor="edit-price">Price per day (₱) <span className="text-destructive">*</span></Label>
                 <Input
                   id="edit-price"
                   type="number"
@@ -298,7 +298,7 @@ export function EditCostumeModal({ costume, onClose, onSuccess, vendorSettings }
             ) : (
               <>
                 <div className="space-y-2">
-                  <Label htmlFor="edit-package-price">Package price (PHP) <span className="text-destructive">*</span></Label>
+                  <Label htmlFor="edit-package-price">Package price (₱) <span className="text-destructive">*</span></Label>
                   <Input
                     id="edit-package-price"
                     type="number"
@@ -326,7 +326,7 @@ export function EditCostumeModal({ costume, onClose, onSuccess, vendorSettings }
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="edit-unused-day-discount">Unused-day discount (PHP) <span className="text-destructive">*</span></Label>
+                  <Label htmlFor="edit-unused-day-discount">Unused-day discount (₱) <span className="text-destructive">*</span></Label>
                   <Input
                     id="edit-unused-day-discount"
                     type="number"
@@ -340,7 +340,7 @@ export function EditCostumeModal({ costume, onClose, onSuccess, vendorSettings }
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="edit-extra-day-charge">Extra-day charge (PHP) <span className="text-destructive">*</span></Label>
+                  <Label htmlFor="edit-extra-day-charge">Extra-day charge (₱) <span className="text-destructive">*</span></Label>
                   <Input
                     id="edit-extra-day-charge"
                     type="number"
@@ -356,7 +356,7 @@ export function EditCostumeModal({ costume, onClose, onSuccess, vendorSettings }
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="edit-deposit">Security Deposit (PHP)</Label>
+              <Label htmlFor="edit-deposit">Security Deposit (₱)</Label>
               <Input
                 id="edit-deposit"
                 type="number"

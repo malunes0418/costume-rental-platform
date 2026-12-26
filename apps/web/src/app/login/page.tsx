@@ -58,7 +58,7 @@ export default function LoginPage() {
     setIsSubmitting(true);
     try {
       const authUser = await login(email.trim(), password);
-      toast.success("Welcome back.");
+      toast.success("Welcome back.", { duration: 1800 });
       await new Promise((resolve) => setTimeout(resolve, 400));
       router.replace(resolvePostLoginPath(authUser, next));
     } catch (e: unknown) {
@@ -81,11 +81,11 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex flex-1 items-center justify-center bg-background px-4 py-12">
-      <div className="w-full max-w-[26rem] rounded-lg border border-border bg-card p-6 sm:p-8">
-        <div className="space-y-2">
-          <BrandLogo size="sm" href="/" />
-          <h1 className="pt-3 text-2xl font-semibold tracking-tight text-foreground">Log in</h1>
+    <div className="flex min-h-screen flex-1 items-center justify-center bg-muted px-4 py-12">
+      <div className="w-full max-w-[24rem] rounded-lg border border-border bg-card p-6 shadow-sm sm:p-8">
+        <div className="flex flex-col items-center space-y-2 text-center">
+          <BrandLogo size="md" href="/" />
+          <h1 className="pt-4 text-xl font-semibold tracking-tight text-foreground">Log in</h1>
           <p className="text-sm text-muted-foreground">Use the same account to rent or list costumes.</p>
         </div>
 

@@ -52,7 +52,8 @@ export function CostumeCard({
   const img = primaryImage(costume);
   const pricingSummary = getCostumePricingSummary(costume);
   const shownCategory = displayCategory(costume);
-  const meta = [shownCategory, costume.size, costume.theme].filter(Boolean);
+  const shopName = costume.owner?.VendorProfile?.business_name || costume.owner?.name || "";
+  const meta = [shopName, shownCategory, costume.size].filter(Boolean);
   const initialSaved = savedIds ? savedIds.has(costume.id) : false;
   const isOwnCostume = !!user && costume.owner_id === user.id;
   const showListingBadge = isOwnCostume && showOwnBadge;
@@ -82,7 +83,7 @@ export function CostumeCard({
               src={resolveApiAsset(img)}
               alt=""
               loading="lazy"
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              className="h-full w-full object-cover"
             />
           ) : (
             <div className="flex aspect-[3/4] h-full items-center justify-center text-muted-foreground/20">
@@ -144,7 +145,7 @@ export function CostumeCard({
       <div
         className={cn(
           "costume-card-frame relative w-full overflow-hidden bg-muted",
-          compact ? "aspect-[4/5] rounded-lg" : "aspect-[3/4]"
+          compact ? "aspect-square rounded-md" : "aspect-square rounded-md"
         )}
       >
         <Link
@@ -159,7 +160,7 @@ export function CostumeCard({
               src={resolveApiAsset(img)}
               alt=""
               loading="lazy"
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              className="h-full w-full object-cover"
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-muted-foreground/20">

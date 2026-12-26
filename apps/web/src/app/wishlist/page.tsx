@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { HeartIcon as Heart } from "@radix-ui/react-icons";
 import { CostumeCard, CostumeCardSkeleton } from "@/components/CostumeCard";
 import { ResultsToolbar, type ViewMode } from "@/components/marketplace/ResultsToolbar";
-import { WishlistHero } from "@/components/wishlist/WishlistHero";
+import { AccountShell } from "@/components/account/AccountShell";
 import { WishlistSidebar } from "@/components/wishlist/WishlistSidebar";
 import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { buttonVariants } from "@/components/ui/button";
@@ -153,18 +153,8 @@ export default function WishlistPage() {
   }
 
   return (
-    <div className="min-h-screen account-page-shell">
-      <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-10">
-        {isLoading ? (
-          <div className="mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
-            <Skeleton className="h-3 w-40" />
-            <Skeleton className="mt-4 h-10 w-56" />
-            <Skeleton className="mt-3 h-4 w-full max-w-md" />
-          </div>
-        ) : (
-          <WishlistHero savedCount={costumes.length} categoryCount={categoryCount} />
-        )}
-
+    <AccountShell title="Wishlist" description="Costumes you saved to rent later.">
+      <div>
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
           <div className="flex flex-col gap-6 lg:col-span-8">
             {!isLoading && costumes.length > 0 ? (
@@ -255,6 +245,6 @@ export default function WishlistPage() {
           </div>
         </div>
       </div>
-    </div>
+    </AccountShell>
   );
 }

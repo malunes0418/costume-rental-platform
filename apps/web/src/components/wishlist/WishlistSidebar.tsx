@@ -63,13 +63,13 @@ export function WishlistSidebar({ savedCount }: WishlistSidebarProps) {
             </div>
             <p className="text-sm text-muted-foreground">
               Found the one? Open a costume, pick your dates, and finish checkout from{" "}
-              <span className="font-medium text-foreground">Reservations</span>.
+              <span className="font-medium text-foreground">Orders</span>.
             </p>
             <Link
               href="/reservations"
               className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-10 w-full px-5", actionLabelClass)}
             >
-              Go to reservations
+              Go to orders
             </Link>
           </div>
         ) : (

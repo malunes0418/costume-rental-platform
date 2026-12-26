@@ -10,7 +10,7 @@ type AdminPageHeaderProps = {
 };
 
 export function AdminPageHeader({
-  eyebrow = "Admin",
+  eyebrow,
   title,
   description,
   actions,
@@ -19,8 +19,8 @@ export function AdminPageHeader({
   return (
     <div className={cn("flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between", className)}>
       <div className="min-w-0">
-        <p className="text-sm text-muted-foreground">{eyebrow}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
+        {eyebrow ? <p className="text-sm text-muted-foreground">{eyebrow}</p> : null}
+        <h1 className={cn("text-2xl font-semibold tracking-tight text-foreground", eyebrow && "mt-1")}>
           {title}
         </h1>
         {description ? <div className="mt-1 text-sm text-muted-foreground">{description}</div> : null}

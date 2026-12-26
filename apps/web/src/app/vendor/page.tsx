@@ -9,12 +9,12 @@ import {
   RocketIcon,
 } from "@radix-ui/react-icons";
 
-import { CostumeCard } from "@/components/CostumeCard";
 import { VendorApplicationPreviewDialog } from "@/components/VendorApplicationPreview";
 import { Skeleton } from "@/components/ui/skeleton";
 import { resolveApiAsset } from "@/lib/assets";
 import { useAuth } from "@/lib/auth";
 import { useMessenger } from "@/lib/MessengerContext";
+import { getCostumePricingSummary } from "@/lib/pricing";
 import { getReservationStatusMeta, type ReservationStatus } from "@/lib/reservationStatus";
 import { cn } from "@/lib/utils";
 import {
@@ -440,186 +440,166 @@ function ApprovedOverview({
     OPEN_REQUEST_STATUSES.has(reservation.status)
   ).length;
   const pendingPaymentReviews = reservations.filter(hasPendingPaymentProof);
-  const board = reservations.filter((reservation) => reservation.status !== "CART").slice(0, 3);
-  const showcase = costumes.slice(0, 3);
+  const board = reservations.filter((reservation) => reservation.status !== "CART").slice(0, 8);
+  const showcase = costumes.slice(0, 8);
   const costumesById = useMemo(
     () => new Map(costumes.map((costume) => [costume.id, costume])),
     [costumes]
   );
 
-  const nextStep = needsPayment
-    ? {
-        title: "Add payment details",
-        copy: "Add at least one active payment method before you can publish listings or accept reservations.",
-        href: "/vendor/settings",
-        cta: "Add payment details",
-      }
-    : pendingPaymentReviews.length > 0
-      ? {
-          title: `Review ${pendingPaymentReviews.length} payment proof${pendingPaymentReviews.length === 1 ? "" : "s"}`,
-          copy: "Renter payments are waiting for your review.",
-          href: "/vendor/reservations",
-          cta: "Review payment proofs",
-        }
-      : {
-          title: "Keep your best pieces live.",
-          copy: "Your shop is live. Keep listings updated so renters can find them.",
-          href: "/vendor/inventory",
-          cta: "Open inventory",
-        };
+  const todos = [
+    openRequests > 0
+      ? { href: "/vendor/reservations", label: `${openRequests} open request${openRequests === 1 ? "" : "s"}` }
+      : null,
+    unreadMessages > 0
+      ? { href: "/vendor/messages", label: `${unreadMessages} unread message${unreadMessages === 1 ? "" : "s"}` }
+      : null,
+    pendingPaymentReviews.length > 0
+      ? { href: "/vendor/reservations", label: `${pendingPaymentReviews.length} payment proof${pendingPaymentReviews.length === 1 ? "" : "s"} to review` }
+      : null,
+    needsPayment
+      ? { href: "/vendor/settings", label: "Add payment details" }
+      : null,
+    counts.drafts > 0
+      ? { href: "/vendor/inventory", label: `${counts.drafts} draft${counts.drafts === 1 ? "" : "s"}` }
+      : null,
+  ].filter((item): item is { href: string; label: string } => Boolean(item));
 
   return (
-    <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
-      <header className="mb-8 flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-        <div className="max-w-xl space-y-3">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Overview
-          </h1>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {counts.active} live listings, {openRequests} requests waiting.
+    <div className="mx-auto max-w-[1100px] px-4 pb-16 pt-6 md:px-6">
+      <header className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Home</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {counts.active} live listing{counts.active === 1 ? "" : "s"}
           </p>
         </div>
         <Link
           href="/vendor/inventory"
-          className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
         >
           <PlusIcon className="size-3.5" />
           Add listing
         </Link>
       </header>
 
-      <div
-        className="mb-10 flex flex-wrap gap-3"
-        role="list"
-        aria-label="House pulse"
-      >
-        <StatChip label="Live listings" value={counts.active} tone="coral" />
-        <StatChip label="Drafts" value={counts.drafts} tone="gold" />
-        <StatChip label="Open requests" value={openRequests} />
-        {unreadMessages > 0 ? (
-          <Link
-            href="/vendor/messages"
-            className="inline-flex items-center rounded-full border border-primary/30 bg-brand-coral-soft px-4 py-2 text-sm font-semibold text-foreground"
-          >
-            {unreadMessages} unread message{unreadMessages === 1 ? "" : "s"}
+      <section className="mb-4 overflow-hidden rounded-lg border border-border bg-card">
+        <div className="border-b border-border px-4 py-3">
+          <h2 className="text-sm font-semibold text-foreground">To do</h2>
+        </div>
+        {todos.length === 0 ? (
+          <p className="px-4 py-4 text-sm text-muted-foreground">Nothing needs attention right now.</p>
+        ) : (
+          <ul>
+            {todos.map((item) => (
+              <li key={item.label} className="border-b border-border last:border-0">
+                <Link href={item.href} className="flex items-center justify-between px-4 py-3 text-sm text-foreground hover:bg-muted/60">
+                  {item.label}
+                  <span className="text-muted-foreground">View</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="mb-4 overflow-hidden rounded-lg border border-border bg-card">
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <h2 className="text-sm font-semibold text-foreground">Recent orders</h2>
+          <Link href="/vendor/reservations" className="text-sm text-primary hover:underline">
+            View all
           </Link>
-        ) : null}
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-        <section className="rounded-2xl border border-border bg-card p-6 sm:p-8">
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-            <h2 className="text-lg font-semibold text-foreground">Today&apos;s reservations</h2>
-            <Link
-              href="/vendor/reservations"
-              className="text-[10px] font-semibold uppercase tracking-widest text-primary"
-            >
-              View all reservations →
-            </Link>
-          </div>
-
-          {board.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No reservations due today.</p>
-          ) : (
-            <ul className="space-y-3">
+        </div>
+        {board.length === 0 ? (
+          <p className="px-4 py-4 text-sm text-muted-foreground">No orders yet.</p>
+        ) : (
+          <table className="w-full text-left text-sm">
+            <thead className="bg-muted/50 text-xs text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2 font-medium">Order</th>
+                <th className="px-4 py-2 font-medium">Customer</th>
+                <th className="px-4 py-2 font-medium">Dates</th>
+                <th className="px-4 py-2 font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody>
               {board.map((reservation) => {
                 const firstItem = reservation.items?.[0];
                 const costume =
                   costumesById.get(firstItem?.costume_id ?? firstItem?.Costume?.id ?? -1) ??
                   undefined;
-                const thumb = costumeImageUrl(costume);
                 const status = boardStatusMeta(reservation);
                 const costumeName =
-                  firstItem?.Costume?.name || costume?.name || `Reservation #${reservation.id}`;
-                const renterName = reservation.User?.name?.trim() || "Renter";
+                  firstItem?.Costume?.name || costume?.name || `Order #${reservation.id}`;
+                const renterName = reservation.User?.name?.trim() || "Customer";
 
                 return (
-                  <li
-                    key={reservation.id}
-                    className="flex items-center gap-4 rounded-xl border border-border bg-card p-3"
-                  >
-                    <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-muted">
-                      {thumb ? (
-                        <img
-                          src={resolveApiAsset(thumb)}
-                          alt=""
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-muted-foreground/30">
-                          <ImageIcon className="size-5" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-display text-base font-semibold text-foreground">
-                        {costumeName}
-                      </p>
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                        Renter: {renterName}
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {formatBoardDate(reservation.start_date)} – {formatBoardDate(reservation.end_date)}
-                      </p>
-                    </div>
-                    <span
-                      className={cn(
-                        "inline-flex shrink-0 rounded-xl border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-widest",
-                        status.className
-                      )}
-                    >
-                      {status.label}
-                    </span>
-                  </li>
+                  <tr key={reservation.id} className="border-t border-border">
+                    <td className="px-4 py-3 font-medium text-foreground">{costumeName}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{renterName}</td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {formatBoardDate(reservation.start_date)} – {formatBoardDate(reservation.end_date)}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className={cn("inline-flex rounded-md border px-2 py-0.5 text-xs", status.className)}>
+                        {status.label}
+                      </span>
+                    </td>
+                  </tr>
                 );
               })}
-            </ul>
-          )}
-        </section>
+            </tbody>
+          </table>
+        )}
+      </section>
 
-        <aside className="rounded-2xl border border-border bg-card p-6 sm:p-8">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-primary">Next step</p>
-          <p className="mt-4 font-display text-2xl font-semibold text-foreground">{nextStep.title}</p>
-          <p className="mt-3 text-sm leading-7 text-muted-foreground">{nextStep.copy}</p>
-          {needsPayment || pendingPaymentReviews.length > 0 ? (
-            <p className="mt-3 text-sm leading-7 text-muted-foreground">Keep your best pieces live.</p>
-          ) : null}
-          <Link
-            href={nextStep.href}
-            className="hover-snap mt-6 inline-flex h-11 items-center justify-center rounded-md bg-primary px-6 text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-coral transition-colors hover:bg-primary/90"
-          >
-            {nextStep.cta}
-          </Link>
-        </aside>
-      </div>
-
-      <section className="mt-10">
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-          <h2 className="font-display text-2xl font-semibold text-foreground">From your inventory</h2>
-          <Link
-            href="/vendor/inventory"
-            className="text-[10px] font-semibold uppercase tracking-widest text-primary"
-          >
-            View inventory →
+      <section className="overflow-hidden rounded-lg border border-border bg-card">
+        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <h2 className="text-sm font-semibold text-foreground">Products</h2>
+          <Link href="/vendor/inventory" className="text-sm text-primary hover:underline">
+            View inventory
           </Link>
         </div>
         {showcase.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No listings yet.</p>
+          <p className="px-4 py-4 text-sm text-muted-foreground">No listings yet.</p>
         ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {showcase.map((costume) => {
-              const status = costumeStatusMeta(costume.status);
-              return (
-                <CostumeCard
-                  key={costume.id}
-                  costume={costume}
-                  statusLabel={status.label}
-                  statusTone={status.tone}
-                  showOwnBadge={false}
-                />
-              );
-            })}
-          </div>
+          <table className="w-full text-left text-sm">
+            <thead className="bg-muted/50 text-xs text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2 font-medium">Product</th>
+                <th className="px-4 py-2 font-medium">Status</th>
+                <th className="px-4 py-2 font-medium">Price</th>
+              </tr>
+            </thead>
+            <tbody>
+              {showcase.map((costume) => {
+                const status = costumeStatusMeta(costume.status);
+                const thumb = costumeImageUrl(costume);
+                return (
+                  <tr key={costume.id} className="border-t border-border">
+                    <td className="px-4 py-3">
+                      <Link href={`/costumes/${costume.id}`} className="flex items-center gap-3">
+                        <span className="relative size-10 shrink-0 overflow-hidden rounded-md bg-muted">
+                          {thumb ? (
+                            <img src={resolveApiAsset(thumb)} alt="" className="h-full w-full object-cover" />
+                          ) : (
+                            <span className="flex h-full w-full items-center justify-center text-muted-foreground/40">
+                              <ImageIcon className="size-4" />
+                            </span>
+                          )}
+                        </span>
+                        <span className="font-medium text-foreground">{costume.name}</span>
+                      </Link>
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">{status.label}</td>
+                    <td className="px-4 py-3 text-foreground">
+                      ₱{getCostumePricingSummary(costume).amount.toLocaleString()}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         )}
       </section>
     </div>

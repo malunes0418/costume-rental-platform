@@ -2,18 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  ArchiveIcon,
-  CalendarIcon,
-  ExclamationTriangleIcon,
-  PersonIcon,
-} from "@radix-ui/react-icons";
+import { ExclamationTriangleIcon } from "@radix-ui/react-icons";
 
 import {
   AdminDataTable,
-  AdminKpiStrip,
   AdminPageHeader,
-  AdminQueueBanner,
   type AdminDataTableColumn,
 } from "@/components/admin";
 import { LoadFailure } from "@/components/feedback/LoadFailure";
@@ -254,73 +247,41 @@ export default function AdminOverviewPage() {
     );
   }
 
-  const { queues, kpis, series } = overview;
+  const { queues, series } = overview;
 
   return (
     <div className="space-y-8 p-6 md:p-10">
       <AdminPageHeader
-        eyebrow="Platform"
         title="Overview"
-        description="Review queues and platform activity."
+        description="Queues and recent platform activity."
       />
 
-      <AdminQueueBanner
-        count={queues.pendingVendors}
-        title={`${queues.pendingVendors} vendor application${queues.pendingVendors === 1 ? "" : "s"} waiting for identity review`}
-        href="/admin/vendors"
-        ctaLabel="Open vendor queue"
-      />
-
-      <AdminKpiStrip
-        items={[
-          {
-            key: "pending-vendors",
-            label: "Pending vendors",
-            value: queues.pendingVendors,
-            icon: PersonIcon,
-            sub: "Requires review",
-            tone: "coral",
-          },
-          {
-            key: "flagged-looks",
-            label: "Flagged listings",
-            value: queues.flaggedCostumes,
-            icon: ExclamationTriangleIcon,
-            sub: "Needs attention",
-            tone: "amber",
-          },
-          {
-            key: "live-reservations",
-            label: "Live reservations",
-            value: kpis.activeReservations,
-            icon: CalendarIcon,
-            sub: "Active bookings",
-          },
-          {
-            key: "pending-payouts",
-            label: "Pending payouts",
-            value: queues.pendingPayouts,
-            icon: ArchiveIcon,
-            sub: "In queue",
-          },
-        ]}
-      />
+      <section className="overflow-hidden rounded-lg border border-border bg-card">
+        <div className="border-b border-border px-4 py-3">
+          <h2 className="text-sm font-semibold text-foreground">To do</h2>
+        </div>
+        <ul>
+          {[
+            { href: "/admin/vendors", label: "Vendor applications", count: queues.pendingVendors },
+            { href: "/admin/moderation", label: "Flagged listings", count: queues.flaggedCostumes },
+            { href: "/admin/disputes", label: "Open disputes", count: queues.openDisputes },
+            { href: "/admin/payouts", label: "Pending payouts", count: queues.pendingPayouts },
+          ].map((item) => (
+            <li key={item.href} className="border-b border-border last:border-0">
+              <Link href={item.href} className="flex items-center justify-between px-4 py-3 text-sm hover:bg-muted/60">
+                <span className="text-foreground">{item.label}</span>
+                <span className="tabular-nums text-muted-foreground">{item.count}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <div className="space-y-3 xl:col-span-2">
           <div className="flex items-end justify-between gap-3">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-                Applications
-              </p>
-              <h2 className="mt-0.5 font-display text-xl font-semibold text-foreground">
-                Recent vendor applications
-              </h2>
-            </div>
-            <Link
-              href="/admin/vendors"
-              className="text-[10px] font-semibold uppercase tracking-widest text-primary hover:underline"
-            >
+            <h2 className="text-sm font-semibold text-foreground">Recent vendor applications</h2>
+            <Link href="/admin/vendors" className="text-sm text-primary hover:underline">
               View all
             </Link>
           </div>

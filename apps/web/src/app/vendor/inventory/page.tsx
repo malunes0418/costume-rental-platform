@@ -11,10 +11,9 @@ import {
 import { toast } from "sonner";
 
 import { AddCostumeModal } from "@/components/AddCostumeModal";
-import { CostumeCard, CostumeCardSkeleton } from "@/components/CostumeCard";
+import { CostumeCardSkeleton } from "@/components/CostumeCard";
 import { EditCostumeModal } from "@/components/EditCostumeModal";
 import { VendorFulfillmentStudio } from "@/components/VendorFulfillmentStudio";
-import { ResultsToolbar, type ViewMode } from "@/components/marketplace/ResultsToolbar";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -139,9 +138,8 @@ function ListingActions({
   );
 }
 
-function InventoryLook({
+function InventoryRow({
   costume,
-  view,
   canPublish,
   onEdit,
   onDelete,
@@ -149,7 +147,6 @@ function InventoryLook({
   onUnpublish,
 }: {
   costume: VendorCostume;
-  view: ViewMode;
   canPublish: boolean;
   onEdit: (costume: VendorCostume) => void;
   onDelete: (costumeId: number) => void;
@@ -157,33 +154,41 @@ function InventoryLook({
   onUnpublish: (costumeId: number) => void;
 }) {
   const status = costumeStatusMeta(costume.status);
-  const moderated = costume.status === "FLAGGED" || costume.status === "HIDDEN";
+  const pricing = getCostumePricingSummary(costume);
+  const image = resolveImage(costume);
 
   return (
-    <div className={cn("flex flex-col gap-2.5", view === "list" && "rounded-xl border border-border bg-card p-3 sm:p-4")}>
-      <CostumeCard
-        costume={costume}
-        variant={view}
-        statusLabel={status.label}
-        statusTone={status.tone}
-        showOwnBadge={false}
-      />
-
-      {moderated ? (
-        <p className="text-xs leading-5 text-amber-700 dark:text-amber-400">
-          Under moderation — refine freely; only admin can restore publishability.
-        </p>
-      ) : null}
-
-      <ListingActions
-        costume={costume}
-        canPublish={canPublish}
-        onEdit={onEdit}
-        onDelete={onDelete}
-        onPublish={onPublish}
-        onUnpublish={onUnpublish}
-      />
-    </div>
+    <tr className="border-t border-border align-middle">
+      <td className="px-4 py-3">
+        <Link href={`/costumes/${costume.id}`} className="flex items-center gap-3">
+          <span className="relative size-10 shrink-0 overflow-hidden rounded-md bg-muted">
+            {image ? (
+              <img src={image} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <span className="flex h-full w-full items-center justify-center text-muted-foreground/40">
+                <ImageIcon className="size-4" />
+              </span>
+            )}
+          </span>
+          <span className="font-medium text-foreground">{costume.name}</span>
+        </Link>
+      </td>
+      <td className="px-4 py-3 text-sm text-muted-foreground">{status.label}</td>
+      <td className="px-4 py-3 text-sm text-foreground">
+        ₱{pricing.amount.toLocaleString()}
+        <span className="ml-1 text-xs text-muted-foreground">{pricing.label}</span>
+      </td>
+      <td className="px-4 py-3">
+        <ListingActions
+          costume={costume}
+          canPublish={canPublish}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onPublish={onPublish}
+          onUnpublish={onUnpublish}
+        />
+      </td>
+    </tr>
   );
 }
 
@@ -196,7 +201,6 @@ export default function VendorInventoryPage() {
   const [costumePendingDelete, setCostumePendingDelete] = useState<VendorCostume | null>(null);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [view, setView] = useState<ViewMode>("grid");
   const [sort, setSort] = useState("_newest");
   const [fulfillmentOpen, setFulfillmentOpen] = useState(false);
 
@@ -475,14 +479,23 @@ export default function VendorInventoryPage() {
               })}
             </div>
 
-            <ResultsToolbar
-              count={visibleCount}
-              total={costumes.length}
-              sort={sort}
-              view={view}
-              onSortChange={setSort}
-              onViewChange={setView}
-            />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-muted-foreground">
+                {visibleCount} of {costumes.length} listing{costumes.length === 1 ? "" : "s"}
+              </p>
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                Sort
+                <select
+                  value={sort}
+                  onChange={(event) => setSort(event.target.value)}
+                  className="h-9 rounded-md border border-border bg-card px-2 text-sm text-foreground"
+                >
+                  <option value="_newest">Newest</option>
+                  <option value="price_asc">Price: low to high</option>
+                  <option value="price_desc">Price: high to low</option>
+                </select>
+              </label>
+            </div>
           </>
         ) : null}
 
@@ -503,25 +516,30 @@ export default function VendorInventoryPage() {
             </p>
           </div>
         ) : (
-          <div
-            className={cn(
-              view === "list"
-                ? "flex flex-col gap-3"
-                : "marketplace-card-grid grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5"
-            )}
-          >
-            {visibleCostumes.map((costume) => (
-              <InventoryLook
-                key={costume.id}
-                costume={costume}
-                view={view}
-                canPublish={profile.canPublish}
-                onEdit={setSelectedCostume}
-                onDelete={handleDeleteRequest}
-                onPublish={handlePublish}
-                onUnpublish={handleUnpublish}
-              />
-            ))}
+          <div className="overflow-x-auto rounded-lg border border-border bg-card">
+            <table className="w-full min-w-[40rem] text-left text-sm">
+              <thead className="bg-muted/50 text-xs text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-2 font-medium">Product</th>
+                  <th className="px-4 py-2 font-medium">Status</th>
+                  <th className="px-4 py-2 font-medium">Price</th>
+                  <th className="px-4 py-2 font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleCostumes.map((costume) => (
+                  <InventoryRow
+                    key={costume.id}
+                    costume={costume}
+                    canPublish={profile.canPublish}
+                    onEdit={setSelectedCostume}
+                    onDelete={handleDeleteRequest}
+                    onPublish={handlePublish}
+                    onUnpublish={handleUnpublish}
+                  />
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </div>

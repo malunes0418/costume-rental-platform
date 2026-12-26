@@ -255,13 +255,13 @@ export function FilterSidebar({
   return (
     <aside
       className={cn(
-        "marketplace-filter-panel sticky top-[calc(var(--navbar-height,7.5rem)+1rem)] w-56 shrink-0 self-start rounded-2xl border border-border p-5 lg:w-60",
+        "marketplace-filter-panel sticky top-[calc(var(--navbar-height,7.5rem)+1rem)] w-52 shrink-0 self-start lg:w-56",
         className
       )}
       aria-label="Filters"
     >
       <div className="mb-5 flex items-center justify-between gap-2">
-        <h2 className="font-display text-lg font-semibold text-foreground">Filters</h2>
+        <h2 className="text-sm font-semibold text-foreground">Filters</h2>
         {hasApplied ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-brand-coral-soft px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest text-primary">
             <CheckIcon className="size-3" aria-hidden="true" />
@@ -269,10 +269,6 @@ export function FilterSidebar({
           </span>
         ) : null}
       </div>
-      <p className="mb-5 max-w-[28ch] text-xs leading-relaxed text-muted-foreground">
-        Category stays in the top menu. Size, gender, and theme each keep one value.
-      </p>
-
       <MarketplaceFilterFields
         filters={filters}
         facets={facets}

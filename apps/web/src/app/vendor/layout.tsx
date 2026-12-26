@@ -32,7 +32,7 @@ type NavItem = {
 };
 
 const BASE_NAV: NavItem[] = [
-  { href: "/vendor", label: "Overview", icon: StackIcon },
+  { href: "/vendor", label: "Home", icon: StackIcon },
   { href: "/vendor/inventory", label: "Inventory", icon: ArchiveIcon },
   { href: "/vendor/subscription", label: "Subscription", icon: StarIcon },
   { href: "/vendor/settings", label: "Settings", icon: GearIcon },

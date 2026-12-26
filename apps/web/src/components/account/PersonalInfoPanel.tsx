@@ -98,17 +98,6 @@ export function PersonalInfoPanel() {
       <div className="panel-card overflow-hidden">
         {/* Identity spotlight */}
         <div className="relative border-b border-border">
-          <div
-            className="pointer-events-none absolute inset-0"
-            aria-hidden="true"
-            style={{
-              background: `
-                radial-gradient(ellipse 80% 120% at 20% 50%, oklch(0.68 0.16 28 / 0.08), transparent 60%),
-                radial-gradient(ellipse 60% 80% at 85% 30%, oklch(0.80 0.12 80 / 0.1), transparent 55%)
-              `,
-            }}
-          />
-
           <div className="relative flex flex-col items-center gap-8 px-6 py-10 sm:flex-row sm:items-center sm:gap-10 md:px-8">
             <button
               type="button"
@@ -135,7 +124,6 @@ export function PersonalInfoPanel() {
                   isDragOver ? "border-primary bg-primary/5" : "border-transparent"
                 )}
               />
-              <div className="absolute -inset-2 rounded-full bg-brand-gold/25" aria-hidden="true" />
               <div
                 className="absolute -inset-1 rounded-full border border-primary/30"
                 aria-hidden="true"
@@ -212,7 +200,7 @@ export function PersonalInfoPanel() {
               Email
             </Label>
             <div className="detail-chip bg-muted/30 py-3">
-              <div className="detail-chip-icon detail-chip-icon--gold">
+              <div className="detail-chip-icon">
                 <Lock className="size-4" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">

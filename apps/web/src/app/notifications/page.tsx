@@ -8,7 +8,7 @@ import { toast } from "sonner";
 
 import { NotificationDetailPanel } from "@/components/notifications/NotificationDetailPanel";
 import { NotificationRow } from "@/components/notifications/NotificationRow";
-import { NotificationsHero } from "@/components/notifications/NotificationsHero";
+import { AccountShell } from "@/components/account/AccountShell";
 import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -178,23 +178,27 @@ function NotificationsPageContent() {
   }
 
   return (
-    <div className="min-h-screen account-page-shell">
-      <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-10">
+    <AccountShell title="Notifications" description="Updates about orders, messages, and your account.">
+      <div>
         {isLoading ? (
-          <div className="mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
-            <Skeleton className="h-3 w-40" />
-            <Skeleton className="mt-4 h-10 w-64" />
-            <Skeleton className="mt-3 h-4 w-full max-w-md" />
+          <div className="mb-6 rounded-lg border border-border bg-card px-4 py-4">
+            <Skeleton className="h-4 w-40" />
           </div>
         ) : (
-          <NotificationsHero
-            unreadCount={unreadCount}
-            totalCount={items.length}
-            markingAll={markingAll}
-            onMarkAll={() => void handleMarkAll()}
-          />
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">
+              {unreadCount} unread of {items.length}
+            </p>
+            <button
+              type="button"
+              onClick={() => void handleMarkAll()}
+              disabled={markingAll || unreadCount === 0}
+              className="text-sm font-medium text-primary hover:underline disabled:text-muted-foreground"
+            >
+              Mark all read
+            </button>
+          </div>
         )}
-
         {isLoading ? (
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,380px)]">
             <div className="panel-card divide-y divide-border overflow-hidden">
@@ -258,7 +262,7 @@ function NotificationsPageContent() {
           </div>
         )}
       </div>
-    </div>
+    </AccountShell>
   );
 }
 

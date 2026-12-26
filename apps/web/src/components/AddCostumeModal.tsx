@@ -288,7 +288,7 @@ export function AddCostumeModal({
 
             {pricingMode === "PER_DAY" ? (
               <div className="space-y-2">
-                <Label htmlFor="price">Price per day (PHP) <span className="text-destructive">*</span></Label>
+                <Label htmlFor="price">Price per day (₱) <span className="text-destructive">*</span></Label>
                 <Input
                   id="price"
                   type="number"
@@ -303,7 +303,7 @@ export function AddCostumeModal({
             ) : (
               <>
                 <div className="space-y-2">
-                  <Label htmlFor="package-price">Package price (PHP) <span className="text-destructive">*</span></Label>
+                  <Label htmlFor="package-price">Package price (₱) <span className="text-destructive">*</span></Label>
                   <Input
                     id="package-price"
                     type="number"
@@ -331,7 +331,7 @@ export function AddCostumeModal({
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="unused-day-discount">Unused-day discount (PHP) <span className="text-destructive">*</span></Label>
+                  <Label htmlFor="unused-day-discount">Unused-day discount (₱) <span className="text-destructive">*</span></Label>
                   <Input
                     id="unused-day-discount"
                     type="number"
@@ -345,7 +345,7 @@ export function AddCostumeModal({
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="extra-day-charge">Extra-day charge (PHP) <span className="text-destructive">*</span></Label>
+                  <Label htmlFor="extra-day-charge">Extra-day charge (₱) <span className="text-destructive">*</span></Label>
                   <Input
                     id="extra-day-charge"
                     type="number"
@@ -361,7 +361,7 @@ export function AddCostumeModal({
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="deposit">Security Deposit (PHP)</Label>
+              <Label htmlFor="deposit">Security Deposit (₱)</Label>
               <Input
                 id="deposit"
                 type="number"

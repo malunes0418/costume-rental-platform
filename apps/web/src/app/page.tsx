@@ -18,7 +18,7 @@ import { FilterSidebar, type MarketplaceFilters } from "@/components/marketplace
 import { MobileFilters } from "@/components/marketplace/MobileFilters";
 import { FilterChips } from "@/components/marketplace/FilterChips";
 import { ResultsToolbar, type ViewMode } from "@/components/marketplace/ResultsToolbar";
-import { MarketplaceHero } from "@/components/marketplace/MarketplaceHero";
+import { categoryLabel } from "@/components/marketplace/constants";
 import { MarketplaceLoadingStage } from "@/components/marketplace/MarketplaceLoadingStage";
 
 const PAGE_SIZE = 12;
@@ -244,18 +244,20 @@ function MarketplacePageInner() {
 
   return (
     <div className="marketplace-shell flex flex-1 flex-col">
-      <MarketplaceHero
-        variant="browse"
-        total={total}
-        query={q}
-        category={category}
-        filtered={hasActiveFilters}
-      />
-
       <div
         id="marketplace"
         className="marketplace-content scroll-mt-[calc(var(--navbar-height)+1rem)]"
       >
+        <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+              {q ? `Results for “${q}”` : category ? categoryLabel(category) : "All costumes"}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {total > 0 ? `${total} costume${total === 1 ? "" : "s"}` : "Browse by size, theme, and budget."}
+            </p>
+          </div>
+        </header>
         {isApprovedVendor && user && (
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
             <div className="marketplace-segment" role="group" aria-label="Catalog scope">
