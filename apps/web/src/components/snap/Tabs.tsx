@@ -40,7 +40,12 @@ export function Tabs<T extends string>({ heading = false, label, options, value,
             >
               {option.label}
               {option.count ? `, ${option.count}` : ""}
-              <Swoosh className={on ? undefined : "invisible"} />
+              <Swoosh
+                className={cn(
+                  "origin-left transition-[scale] ease-(--ease-snap)",
+                  on ? "scale-x-100 duration-300" : "scale-x-0 duration-100"
+                )}
+              />
             </button>
           );
         })}

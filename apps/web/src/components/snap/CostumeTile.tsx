@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 
 import { CostumePhoto } from "@/components/snap/CostumePhoto";
 import { SaveButton } from "@/components/snap/SaveButton";
@@ -17,6 +18,8 @@ type CostumeTileProps = {
   booked?: boolean;
   canSave?: boolean;
   eager?: boolean;
+  /** Place in a batch that has just arrived, so tiles come in reading order. */
+  deal?: number;
   className?: string;
 };
 
@@ -31,13 +34,17 @@ export function CostumeTile({
   booked = false,
   canSave = true,
   eager = false,
+  deal,
   className
 }: CostumeTileProps) {
   const shop = shopName(costume);
   const facts = [costume.size ? `Size ${costume.size}` : null, shop].filter(Boolean).join(", ");
 
   return (
-    <article className={cn("group relative min-w-0", big && "rack-big", className)}>
+    <article
+      className={cn("group relative min-w-0", big && "rack-big", deal !== undefined && "deal", className)}
+      style={deal === undefined ? undefined : ({ "--deal": deal } as CSSProperties)}
+    >
       <Link
         href={costumeHref(costume.id, wearDate)}
         className="flex h-full flex-col no-underline focus-visible:rounded-xl"

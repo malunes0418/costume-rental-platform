@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import type { ComponentType } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState, type ComponentType } from "react";
 
-import { SnapHand } from "@/components/snap/art";
+import { SnapHand, Sparkle } from "@/components/snap/art";
+import { doorHand, throughSpark } from "@/lib/sparkDoor";
 import { cn } from "@/lib/utils";
 
 export type PhoneTab = {
@@ -21,8 +22,18 @@ type PhoneTabBarProps = {
   hand: { href: string; label: string };
 };
 
+/** Once per visit is enough to show what the hand does. */
+let hinted = false;
+
 export function PhoneTabBar({ tabs, hand }: PhoneTabBarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+  const isDoor = hand.href === "/snap";
+  const [hint] = useState(() => !hinted && isDoor && pathname === "/");
+
+  useEffect(() => {
+    if (hint) hinted = true;
+  }, [hint]);
 
   const tab = ({ href, label, icon: Icon, count, exact }: PhoneTab) => {
     const on = exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
@@ -57,9 +68,16 @@ export function PhoneTabBar({ tabs, hand }: PhoneTabBarProps) {
       <Link
         href={hand.href}
         aria-label={hand.label}
-        className="-mt-10 grid size-[78px] place-items-center justify-self-center rounded-full border-[5px] border-white bg-coral text-ink active:scale-95"
+        onClick={isDoor ? (event) => throughSpark(event, "open", () => router.push(hand.href)) : undefined}
+        className="relative -mt-10 grid size-[78px] place-items-center justify-self-center rounded-full border-[5px] border-white bg-coral text-ink transition-transform duration-150 active:scale-95"
       >
-        <SnapHand className="h-[54px]" />
+        <SnapHand
+          {...(isDoor ? doorHand : null)}
+          className={cn("h-[54px] origin-[15%_100%]", hint && "animate-hand-snap [animation-delay:1s]")}
+        />
+        {hint ? (
+          <Sparkle className="absolute -right-1 -top-2 size-7 animate-spark-out text-gold [animation-delay:1.1s]" />
+        ) : null}
       </Link>
       {tabs.slice(2).map(tab)}
     </nav>

@@ -11,9 +11,9 @@ const SPARKLE_PATH =
 type ArtProps = { className?: string; style?: CSSProperties };
 
 /** The snapping hand from the SnapCos mark. Size it with a class; it fills with the text colour. */
-export function SnapHand({ className, style }: ArtProps) {
+export function SnapHand({ className, style, ...marks }: ArtProps & { "data-door-hand"?: string }) {
   return (
-    <svg viewBox="0 0 234 427" aria-hidden="true" className={cn("block shrink-0", className)} style={style}>
+    <svg {...marks} viewBox="0 0 234 427" aria-hidden="true" className={cn("block shrink-0", className)} style={style}>
       <path fill="currentColor" fillRule="evenodd" d={HAND_PATH} />
     </svg>
   );

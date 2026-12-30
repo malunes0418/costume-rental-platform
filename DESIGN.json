@@ -131,12 +131,27 @@
       {
         "name": "ease-snap",
         "value": "cubic-bezier(0.16, 1, 0.3, 1)",
-        "purpose": "Every movement."
+        "purpose": "Every movement, except the ones ease-open covers."
       },
       {
-        "name": "photo-snap, hand-snap, spark-pop",
-        "value": "450 to 550ms",
+        "name": "ease-open",
+        "value": "cubic-bezier(0.45, 0, 0.25, 1)",
+        "purpose": "The opening spark, the door and the curtain."
+      },
+      {
+        "name": "spark-open, print-kick, hand-snap, spark-pop, name-in",
+        "value": "Up to 650ms together",
         "purpose": "The featured costume changing."
+      },
+      {
+        "name": "The door (data-door view transition)",
+        "value": "About 700ms to open, 480ms to close",
+        "purpose": "The phone tab bar hand opening the snap page, and closing it."
+      },
+      {
+        "name": "curtain-hem",
+        "value": "750ms, first load only",
+        "purpose": "The coral loading screen lifting off the costumes."
       },
       {
         "name": "rise",
