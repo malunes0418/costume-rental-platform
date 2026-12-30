@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { SavedLocationFields } from "@/components/SavedLocationFields";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,8 @@ export function AddressDialog({ addresses, selectedId, onPick, onClose }: Addres
   const [adding, setAdding] = useState(addresses.length === 0);
   const [chosen, setChosen] = useState<number | null>(selectedId ?? addresses[0]?.id ?? null);
   const [draft, setDraft] = useState(() => blankAddress({ is_default: addresses.length === 0 }));
+  // Already saved, if only putting it on the costumes failed. A second try must not save it twice.
+  const saved = useRef<{ draft: typeof draft; id: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,7 +34,8 @@ export function AddressDialog({ addresses, selectedId, onPick, onClose }: Addres
       let id = chosen;
       if (adding) {
         if (!isAddressComplete(draft)) throw new Error("Fill in the name, phone number, street and city.");
-        id = (await createSavedLocation(draft)).id;
+        if (saved.current?.draft !== draft) saved.current = { draft, id: (await createSavedLocation(draft)).id };
+        id = saved.current.id;
       }
       if (!id) throw new Error("Pick an address first.");
       await onPick(id);

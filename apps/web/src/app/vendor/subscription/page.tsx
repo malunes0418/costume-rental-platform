@@ -10,6 +10,7 @@ import { PayPanel } from "@/components/snap/PayPanel";
 import { Stage } from "@/components/snap/Stage";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useShop } from "@/lib/ShopContext";
+import { useBackFromCheckout } from "@/lib/useBackFromCheckout";
 import { createSubscriptionCheckout, getMySubscription, type Subscription } from "@/lib/vendor";
 
 const day = (value: string) =>
@@ -36,6 +37,8 @@ export default function MembershipPage() {
       cancelled = true;
     };
   }, [attempt]);
+
+  useBackFromCheckout(() => setPaying(false));
 
   async function pay() {
     setPaying(true);

@@ -19,7 +19,7 @@ type MoneyRowsProps = {
 
 export function MoneyRows({ rows, total, totalLabel = "Total", className }: MoneyRowsProps) {
   return (
-    <dl className={cn("m-0 grid gap-1", className)}>
+    <dl className={cn("m-0 grid grid-cols-1 gap-1", className)}>
       {rows.map((row, index) => (
         <div key={index} className="flex justify-between gap-4">
           <dt>{row.label}</dt>
@@ -44,7 +44,7 @@ export function PayPanel({
   ...rest
 }: { title?: ReactNode; className?: string; children: ReactNode } & Omit<React.ComponentProps<"section">, "title">) {
   return (
-    <section className={cn("grid gap-4 rounded-3xl bg-ink px-5 py-6 text-white sm:px-6", className)} {...rest}>
+    <section className={cn("grid grid-cols-1 gap-4 rounded-3xl bg-ink px-5 py-6 text-white sm:px-6", className)} {...rest}>
       {title ? <h2 className="m-0 text-[27px]">{title}</h2> : null}
       {children}
     </section>

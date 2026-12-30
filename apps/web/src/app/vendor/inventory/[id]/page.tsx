@@ -79,7 +79,7 @@ export default function EditCostumePage() {
         </ConfirmButton>
       </Stage>
       <main>
-        <ListingForm key={`${costume.id}-${costume.status}`} costume={costume} />
+        <ListingForm key={costume.id} costume={costume} />
       </main>
     </>
   );

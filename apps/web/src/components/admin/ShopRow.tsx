@@ -42,7 +42,7 @@ export function ShopRow({ shop, showStatus = false, onDone }: { shop: AdminShop;
         data-email={shop.User?.email ?? ""}
         picture={<MessageAvatar name={name} size="lg" />}
         title={name}
-        href={shop.status === "APPROVED" ? `/users/${shop.user_id}` : undefined}
+        href={shop.status === "APPROVED" ? `/vendors/${shop.user_id}` : undefined}
         label={showStatus ? LABELS[shop.status] : undefined}
         actions={
           waiting ? (

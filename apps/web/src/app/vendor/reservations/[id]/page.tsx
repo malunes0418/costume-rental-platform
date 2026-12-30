@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { useTracking } from "@/components/rentals/RentalActions";
 import { RiderNote } from "@/components/rentals/RiderNote";
 import { JobButtons } from "@/components/shop/JobCard";
@@ -48,7 +49,7 @@ export default function ShopRentalPage() {
 function ShopRental({ reservation }: { reservation: ShopReservation }) {
   const { profile, refresh } = useShop();
   const { openThread } = useMessenger();
-  const { disputes, reply } = useDisputes(reservation);
+  const { disputes, failed: disputesFailed, retry: retryDisputes, reply } = useDisputes(reservation);
   const tracking = useTracking(reservation);
   const [reporting, setReporting] = useState(false);
   const [waiving, setWaiving] = useState(false);
@@ -124,6 +125,9 @@ function ShopRental({ reservation }: { reservation: ShopReservation }) {
       </Stage>
       <RiderNote order={tracking} />
       <main className="shell shell-narrow grid grid-cols-1 gap-12 pb-16 pt-6">
+        {disputesFailed ? (
+          <LoadFailure message="We couldn't load what was said about the problem." onRetry={retryDisputes} />
+        ) : null}
         {disputes.map((dispute) => (
           <DisputeThread key={dispute.id} dispute={dispute} viewer="SHOP" onReply={(text) => reply(dispute, text)} />
         ))}
@@ -138,11 +142,6 @@ function ShopRental({ reservation }: { reservation: ShopReservation }) {
           <Link href="/vendor/reservations" className="text-link">
             All your rentals
           </Link>
-          {reservation.User ? (
-            <Link href={`/users/${reservation.User.id}`} className="text-link">
-              About {renter}
-            </Link>
-          ) : null}
           {canReport ? (
             <button type="button" className="text-link border-0 bg-transparent" onClick={() => setReporting(true)}>
               Something&apos;s wrong

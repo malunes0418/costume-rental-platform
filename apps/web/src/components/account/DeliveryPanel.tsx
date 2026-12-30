@@ -25,6 +25,7 @@ import type {
   SavedLocation,
   SavedLocationInput
 } from "@/lib/fulfillment";
+import { sayPageIsStale } from "@/lib/stalePage";
 
 const TIMES: readonly { value: FulfillmentWindowSlot; label: string }[] = [
   { value: "MORNING", label: "9am to noon" },
@@ -122,7 +123,7 @@ export function DeliveryPanel() {
         if (!cancelled) setData(next);
       })
       .catch(() => {
-        if (!cancelled) setData("failed");
+        if (!cancelled) setData((last) => (last && last !== "failed" ? last : "failed"));
       });
     return () => {
       cancelled = true;
@@ -146,19 +147,32 @@ export function DeliveryPanel() {
   const usualId =
     preferences.default_saved_location_id ?? addresses.find((address) => address.is_default)?.id ?? null;
 
+  /** Never throws: it only runs once something is saved. */
+  async function readAgain() {
+    try {
+      setData(await loadDelivery());
+    } catch {
+      sayPageIsStale(() => setAttempt((count) => count + 1));
+    }
+  }
+
   async function change(work: Promise<unknown>, done?: string) {
     try {
       await work;
-      setData(await loadDelivery());
-      if (done) toast(done);
     } catch (failure: unknown) {
       toast.error(failure instanceof Error ? failure.message : "That didn't save. Try again.");
+      return false;
     }
+    if (done) toast(done);
+    await readAgain();
+    return true;
   }
 
   function changeTime(times: Pick<Partial<FulfillmentPreferences>, "default_delivery_window_slot" | "default_return_window_slot">) {
     setData({ addresses, preferences: { ...preferences, ...times } });
-    void change(updateFulfillmentPreferences(times));
+    void change(updateFulfillmentPreferences(times)).then((saved) => {
+      if (!saved) setData({ addresses, preferences });
+    });
   }
 
   return (
@@ -232,7 +246,10 @@ export function DeliveryPanel() {
           address={editing === "new" ? null : editing}
           first={addresses.length === 0}
           onClose={() => setEditing(null)}
-          onSaved={() => change(Promise.resolve(), "Address saved.")}
+          onSaved={async () => {
+            toast("Address saved.");
+            await readAgain();
+          }}
         />
       ) : null}
     </div>

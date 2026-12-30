@@ -12,6 +12,7 @@ import { MoneyRows, PayPanel } from "@/components/snap/PayPanel";
 import { Stage } from "@/components/snap/Stage";
 import { Button } from "@/components/ui/button";
 import { ConfirmButton } from "@/components/ui/confirm-button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { adminCreatePayout, adminGetShopMoney, adminHoldEarning, type AdminShopMoney } from "@/lib/admin";
 import type { Label } from "@/lib/bookingStatus";
 import { formatPeso } from "@/lib/money";
@@ -38,7 +39,11 @@ export default function TeamShopMoneyPage() {
     <>
       <Stage tone="ink" title={loaded.failed ? "Payouts" : "\u00a0"} />
       <main aria-busy={loaded.loading} className="shell shell-narrow pb-16 pt-5">
-        {loaded.failed ? <LoadFailure message="It may not be a shop, or the connection dropped." onRetry={loaded.reload} /> : null}
+        {loaded.failed ? (
+          <LoadFailure message="It may not be a shop, or the connection dropped." onRetry={loaded.reload} />
+        ) : (
+          <Skeleton className="h-72 rounded-3xl" />
+        )}
       </main>
     </>
   );

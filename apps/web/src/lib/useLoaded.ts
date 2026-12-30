@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 
+import { sayPageIsStale } from "./stalePage";
+
 export type Loaded<T> = {
   data: T | null;
   loading: boolean;
@@ -14,6 +16,16 @@ export function useLoaded<T>(key: string, load: () => Promise<T>): Loaded<T> {
   const [state, setState] = useState<{ key: string; data: T | null; failed: boolean } | null>(null);
   const read = useEffectEvent(load);
 
+  const reload = useCallback(() => {
+    // With nothing to keep showing, go back to loading so "Try again" visibly does something.
+    setState((last) => (last?.failed && !last.data ? null : last));
+    setTurn((value) => value + 1);
+  }, []);
+  const onFailed = useEffectEvent(() => {
+    if (state?.key === key && state.data) sayPageIsStale(reload);
+    setState((last) => ({ key, data: last?.key === key ? last.data : null, failed: true }));
+  });
+
   useEffect(() => {
     let current = true;
     read().then(
@@ -21,7 +33,7 @@ export function useLoaded<T>(key: string, load: () => Promise<T>): Loaded<T> {
         if (current) setState({ key, data, failed: false });
       },
       () => {
-        if (current) setState((last) => ({ key, data: last?.key === key ? last.data : null, failed: true }));
+        if (current) onFailed();
       }
     );
     return () => {
@@ -29,7 +41,6 @@ export function useLoaded<T>(key: string, load: () => Promise<T>): Loaded<T> {
     };
   }, [key, turn]);
 
-  const reload = useCallback(() => setTurn((value) => value + 1), []);
   const answer = state?.key === key ? state : null;
   return { data: answer?.data ?? null, loading: !answer, failed: Boolean(answer?.failed && !answer.data), reload };
 }

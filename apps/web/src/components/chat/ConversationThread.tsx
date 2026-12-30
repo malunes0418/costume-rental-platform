@@ -28,6 +28,9 @@ export type ConversationThreadProps = {
 /** Messages sent within ten minutes of each other share one time. */
 const PAUSE_MS = 10 * 60 * 1000;
 
+/** Half-written messages, kept while a chat is minimized or another one is open. */
+const drafts = new Map<string, string>();
+
 export function ConversationThread({
   conversationId,
   currentUserId,
@@ -42,7 +45,8 @@ export function ConversationThread({
   const { messages, loading, loadError, sendError, sending, send, retryLoad, counterpartTyping } =
     useConversationThread(conversationId, { pausePoll: pausePoll ?? false });
   const { onDraftChange, onBlur } = useTypingEmitter(conversationId);
-  const [draft, setDraft] = useState("");
+  const draftKey = `${currentUserId}:${conversationId}`;
+  const [draft, setDraftText] = useState(() => drafts.get(draftKey) ?? "");
   const logRef = useRef<HTMLDivElement | null>(null);
   const stickToBottomRef = useRef(true);
 
@@ -55,23 +59,29 @@ export function ConversationThread({
     node.scrollTop = node.scrollHeight;
   }, [lastMessageId, density, counterpartTyping]);
 
+  function setDraft(text: string) {
+    setDraftText(text);
+    if (text) drafts.set(draftKey, text);
+    else drafts.delete(draftKey);
+  }
+
   async function handleSend() {
     const failed = await send(draft, {
       costume_id: costumeId ?? undefined,
       reservation_id: reservationId ?? undefined
     });
     if (failed === null) {
-      setDraft("");
+      // Anything typed while it was sending stays.
+      const typed = drafts.get(draftKey) ?? "";
+      setDraft(typed.startsWith(draft) ? typed.slice(draft.length).trimStart() : typed);
       onDraftChange("");
       stickToBottomRef.current = true;
       return;
     }
-    setDraft(failed);
     toast.error("That didn't send. Try again.");
   }
 
   const canSend = draft.trim().length > 0 && draft.trim().length <= MESSAGE_MAX_LENGTH && !sending;
-  const composerDisabled = sending || loading;
 
   const nearLimit = draft.length > MESSAGE_MAX_LENGTH - 200;
 

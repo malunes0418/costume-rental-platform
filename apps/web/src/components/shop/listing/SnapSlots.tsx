@@ -11,12 +11,17 @@ import { photoLight } from "@/lib/photoLight";
 import { cn } from "@/lib/utils";
 import { uploadListingPhoto } from "@/lib/vendor";
 
-type SnapSlotsProps = { photos: DraftPhoto[]; onChange: (update: (photos: DraftPhoto[]) => DraftPhoto[]) => void };
+type SnapSlotsProps = {
+  photos: DraftPhoto[];
+  onChange: (update: (photos: DraftPhoto[]) => DraftPhoto[]) => void;
+  /** Called with 1 when an upload starts and -1 when it ends, so nothing is saved without its photo. */
+  onUploads: (change: 1 | -1) => void;
+};
 
 const EXTRA = "EXTRA";
 
 /** Front, back, close-up and everything, then as many more as a shop likes. */
-export function SnapSlots({ photos, onChange }: SnapSlotsProps) {
+export function SnapSlots({ photos, onChange, onUploads }: SnapSlotsProps) {
   const inputs = useRef<Record<string, HTMLInputElement | null>>({});
   const [adding, setAdding] = useState<string[]>([]);
   const front = photos.find((photo) => photo.slot === "FRONT");
@@ -30,6 +35,7 @@ export function SnapSlots({ photos, onChange }: SnapSlotsProps) {
     if (!picked.length) return;
     if (picked.length < files.length && !slot) toast(`A costume can have ${MAX_PHOTOS} photos, so we added the first ${picked.length}.`);
     setAdding((list) => [...list, key]);
+    onUploads(1);
     try {
       for (const file of picked) {
         const [stored, light] = await Promise.all([uploadListingPhoto(file), photoLight(file)]);
@@ -40,6 +46,7 @@ export function SnapSlots({ photos, onChange }: SnapSlotsProps) {
       toast.error(error instanceof Error ? error.message : "That photo didn't upload. Try again.");
     } finally {
       setAdding((list) => list.filter((row) => row !== key));
+      onUploads(-1);
     }
   }
 

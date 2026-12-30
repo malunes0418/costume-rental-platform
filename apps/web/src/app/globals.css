@@ -112,6 +112,8 @@
 
   body {
     @apply bg-background font-sans text-base leading-[1.4] text-foreground;
+    /* People name their own costumes and shops, sometimes in one long word. */
+    overflow-wrap: break-word;
   }
 
   h1,
@@ -119,6 +121,7 @@
   h3,
   h4 {
     @apply font-display font-normal;
+    overflow-wrap: anywhere;
     letter-spacing: -0.015em;
     line-height: 1.1;
     text-wrap: balance;

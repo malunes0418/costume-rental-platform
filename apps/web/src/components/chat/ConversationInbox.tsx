@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect } from "react";
 
 import { ConversationThread } from "@/components/chat/ConversationThread";
 import { CostumeBanner } from "@/components/chat/CostumeBanner";
@@ -10,6 +10,7 @@ import { CounterpartMenu } from "@/components/chat/CounterpartMenu";
 import { InboxItem } from "@/components/chat/InboxItem";
 import { MessageAvatar } from "@/components/chat/MessageAvatar";
 import { ReservationCostumePicker } from "@/components/chat/ReservationCostumePicker";
+import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { CurvedHem } from "@/components/snap/art";
 import { EmptyState } from "@/components/snap/EmptyState";
 import { ArrowIcon } from "@/components/snap/icons";
@@ -51,20 +52,13 @@ function Inbox({ basePath }: ConversationInboxProps) {
   const { user } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { inbox, refreshInbox, socketConnected } = useMessenger();
+  const { inbox, inboxState, refreshInbox, retryInbox, socketConnected } = useMessenger();
   const conversationId = parsePositiveInt(searchParams.get("c"));
   const reservationId = parsePositiveInt(searchParams.get("reservation"));
   const thread = useReservationThread(reservationId, user?.id, basePath);
-  const [ready, setReady] = useState(inbox.length > 0);
 
   useEffect(() => {
-    let cancelled = false;
-    void refreshInbox().finally(() => {
-      if (!cancelled) setReady(true);
-    });
-    return () => {
-      cancelled = true;
-    };
+    void refreshInbox();
   }, [refreshInbox]);
 
   useEffect(() => {
@@ -85,7 +79,15 @@ function Inbox({ basePath }: ConversationInboxProps) {
   if (!user) return null;
 
   if (inbox.length === 0 && !conversationId) {
-    if (thread.opening || !ready) return <InboxSkeleton />;
+    if (thread.opening || inboxState === "loading") return <InboxSkeleton />;
+    if (inboxState === "failed") {
+      return (
+        <div className="shell shell-narrow pb-12 pt-2">
+          <h1 className="m-0 mb-5 text-[40px] leading-none sm:text-[44px]">Messages</h1>
+          <LoadFailure message="We couldn't load your messages. Anything sent to you is safe." onRetry={retryInbox} />
+        </div>
+      );
+    }
     return (
       <div className="shell shell-narrow pb-12 pt-2">
         <h1 className="m-0 mb-5 text-[40px] leading-none sm:text-[44px]">Messages</h1>
@@ -121,6 +123,7 @@ function Inbox({ basePath }: ConversationInboxProps) {
       <aside className={cn("min-w-0", conversationId && "hidden lg:block")}>
         <h1 className="m-0 mb-4 text-[40px] leading-none sm:text-[44px]">Messages</h1>
         <div role="list" className="grid gap-1 lg:max-h-[calc(100dvh-220px)] lg:min-h-[480px] lg:content-start lg:overflow-y-auto">
+          {inboxState === "failed" ? <LoadFailure message="We couldn't load your other messages." onRetry={retryInbox} /> : null}
           {inbox.map((item) => (
             <InboxItem
               key={item.id}

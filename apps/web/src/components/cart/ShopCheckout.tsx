@@ -13,6 +13,7 @@ import { changeCartItem } from "@/lib/cartEdit";
 import type { SavedLocation } from "@/lib/fulfillment";
 import { formatPeso } from "@/lib/money";
 import { createPayMongoCheckout } from "@/lib/paymongo";
+import { useBackFromCheckout } from "@/lib/useBackFromCheckout";
 import { cn } from "@/lib/utils";
 
 export type PaidShop = { shop: string; amount: number };
@@ -33,10 +34,19 @@ export function ShopCheckout({ cart, addresses, only, onChanged, onPaid }: ShopC
   const byReceipt = bill.ready.some((item) => item.checkout_method === "RECEIPT");
   const days = bill.ready.length === 1 ? rentalDays(bill.ready[0]) : 0;
 
+  useBackFromCheckout(() => {
+    setBusy(false);
+    void onChanged();
+  });
+
   async function setAddress(addressId: number) {
     const reachable = cart.items.filter((item) => item.status === "CART" && !missingFrom(item).includes("dates"));
-    for (const item of reachable) await changeCartItem(item, { savedLocationId: addressId });
-    await onChanged();
+    try {
+      for (const item of reachable) await changeCartItem(item, { savedLocationId: addressId });
+    } finally {
+      // One may have changed before another failed.
+      await onChanged();
+    }
   }
 
   async function pay() {
@@ -58,16 +68,16 @@ export function ShopCheckout({ cart, addresses, only, onChanged, onPaid }: ShopC
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : "Paying didn't start. Try again.");
       setBusy(false);
-      await onChanged().catch(() => undefined);
+      await onChanged();
     }
   }
 
   return (
     <section
       aria-label={cart.shop}
-      className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_350px] lg:items-start lg:gap-x-11"
+      className="grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1fr)_350px] lg:items-start lg:gap-x-11"
     >
-      <div className="grid min-w-0 gap-10">
+      <div className="grid min-w-0 grid-cols-1 gap-10">
         {cart.items.map((item) => (
           <CartItem
             key={item.id}

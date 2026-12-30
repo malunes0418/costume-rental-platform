@@ -28,8 +28,8 @@ export function RentalDetails({ reservation, payments, onChanged }: RentalDetail
   const depositNote = deposit ? depositSentence(reservation.deposit_status, deposit, holder) : null;
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_350px] lg:items-start lg:gap-11">
-      <div className="grid min-w-0 gap-6">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_350px] lg:items-start lg:gap-11">
+      <div className="grid grid-cols-1 min-w-0 gap-6">
         {trip ? <DateTrio trip={trip} className="max-w-[470px]" /> : null}
         {plan ? (
           <div>
@@ -48,14 +48,14 @@ export function RentalDetails({ reservation, payments, onChanged }: RentalDetail
         {mine.length ? (
           <div>
             <h2 className="m-0 mb-2 text-[23px]">Payments</h2>
-            <ul className="m-0 grid list-none gap-2 p-0">
+            <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0">
               {mine.map((payment) => {
                 const label = paymentLabel(payment.status);
                 return (
                   <li key={payment.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <strong>{formatPeso(Number(payment.amount))}</strong>
                     <StatusPill tone={label.tone}>{label.label}</StatusPill>
-                    <span>{payment.provider === "PAYMONGO" ? "PayMongo" : `Receipt to ${shop}`}</span>
+                    <span className="min-w-0">{payment.provider === "PAYMONGO" ? "PayMongo" : `Receipt to ${shop}`}</span>
                     {payment.proof_url ? (
                       <a href={resolveApiAsset(payment.proof_url)} target="_blank" rel="noreferrer" className="font-bold">
                         See it

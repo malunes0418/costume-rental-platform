@@ -65,7 +65,7 @@ export default function TeamUsersPage() {
                 key={person.id}
                 picture={<MessageAvatar name={name} avatarUrl={person.avatar_url} size="lg" />}
                 title={name}
-                href={`/users/${person.id}`}
+                href={person.vendor_status === "APPROVED" ? `/vendors/${person.id}` : undefined}
                 label={roleOf(person)}
                 actions={
                   Number(person.id) === Number(user?.id) ? (

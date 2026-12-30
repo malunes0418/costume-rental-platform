@@ -1,15 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
-import { PaymentMethodCard } from "@/components/cart/PaymentMethodCard";
+import { ShopAccounts } from "@/components/cart/ShopAccounts";
 import { PhotoField } from "@/components/snap/PhotoField";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Skeleton } from "@/components/ui/skeleton";
 import { sendReceipt } from "@/lib/account";
 import { formatPeso } from "@/lib/money";
-import { getVendorPaymentMethods, type VendorPaymentMethod } from "@/lib/vendor";
 
 type ReceiptDialogProps = {
   shopId: number;
@@ -23,24 +21,9 @@ type ReceiptDialogProps = {
 
 /** Paying a shop on its own account. The dates are already held by the time this opens. */
 export function ReceiptDialog({ shopId, shop, reservationIds, amount, deposit, onClose, onSent }: ReceiptDialogProps) {
-  const [methods, setMethods] = useState<VendorPaymentMethod[] | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    getVendorPaymentMethods(shopId)
-      .then((list) => {
-        if (!cancelled) setMethods(list);
-      })
-      .catch(() => {
-        if (!cancelled) setMethods([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [shopId]);
 
   async function send() {
     if (!file) return;
@@ -67,15 +50,7 @@ export function ReceiptDialog({ shopId, shop, reservationIds, amount, deposit, o
             {deposit > 0 ? ` That includes a ${formatPeso(deposit)} deposit the shop sends back after the return.` : ""}
           </DialogDescription>
         </DialogHeader>
-        {methods === null ? (
-          <Skeleton className="h-40 rounded-2xl" />
-        ) : methods.length ? (
-          methods.map((method) => <PaymentMethodCard key={method.id} method={method} />)
-        ) : (
-          <p className="m-0 rounded-2xl bg-cream px-5 py-4">
-            This shop hasn&apos;t added an account to pay into yet. Message them before you send any money.
-          </p>
-        )}
+        <ShopAccounts shopId={shopId} shop={shop} />
         <PhotoField
           file={file}
           onChange={setFile}

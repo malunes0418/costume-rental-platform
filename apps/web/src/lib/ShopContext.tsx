@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { sayPageIsStale } from "./stalePage";
 import {
   getVendorProfile,
   listVendorCostumes,
@@ -19,7 +20,7 @@ type ShopData = {
 
 type ShopContextValue = ShopData & {
   name: string;
-  /** Reads everything again, keeping what is on the page until it arrives. */
+  /** Reads everything again, keeping what is on the page until it arrives. Never throws: call it once a change is saved. */
   refresh: () => Promise<void>;
 };
 
@@ -56,7 +57,9 @@ export function ShopProvider({ userId, header, loading, failed, children }: Shop
         if (!cancelled) setState({ userId, data });
       })
       .catch(() => {
-        if (!cancelled) setState({ userId, data: null });
+        if (cancelled) return;
+        // Reading it again after the first time keeps what is already on the page.
+        setState((last) => (last?.userId === userId && last.data ? last : { userId, data: null }));
       });
     return () => {
       cancelled = true;
@@ -64,8 +67,12 @@ export function ShopProvider({ userId, header, loading, failed, children }: Shop
   }, [userId, attempt]);
 
   const refresh = useCallback(async () => {
-    const data = await readShop();
-    setState({ userId, data });
+    try {
+      const data = await readShop();
+      setState({ userId, data });
+    } catch {
+      sayPageIsStale(() => setAttempt((count) => count + 1));
+    }
   }, [userId]);
 
   const current = state?.userId === userId ? state : null;

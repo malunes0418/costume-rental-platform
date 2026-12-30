@@ -15,6 +15,7 @@ import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { resolvePostLoginPath } from "@/lib/authRedirects";
 import { listCostumes, type Costume } from "@/lib/costumes";
+import { rememberedForGoogle } from "@/lib/googleReturn";
 import { mainPhoto, photoLook } from "@/lib/photo";
 import { cn } from "@/lib/utils";
 
@@ -71,6 +72,13 @@ export function SignInPage({ mode }: { mode: "login" | "register" }) {
   useEffect(() => {
     if (!isLoading && user) router.replace(resolvePostLoginPath(user, next));
   }, [isLoading, user, router, next]);
+
+  // Google only sends back the problem, so pick up where they were going from this tab.
+  useEffect(() => {
+    if (!oauthError || next) return;
+    const waiting = rememberedForGoogle();
+    if (waiting) router.replace(`/${mode}?${new URLSearchParams({ next: waiting, oauthError })}`);
+  }, [oauthError, next, mode, router]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -183,7 +191,7 @@ export function SignInPage({ mode }: { mode: "login" | "register" }) {
               {busy ? "One second" : COPY[mode].submit}
             </Button>
           </form>
-          <GoogleAuthLink intent={mode} label="Continue with Google" />
+          <GoogleAuthLink intent={mode} label="Continue with Google" next={next} />
         </div>
       </main>
     </div>

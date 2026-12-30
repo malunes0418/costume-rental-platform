@@ -243,6 +243,7 @@ function PackDialog({ job, onClose, onDone }: StepProps) {
       why="Lay out every piece and get it all in one photo. If something breaks later, this is your proof."
       submit={books ? "Book the rider" : pickup ? "It's ready to collect" : "It's on its way"}
       optional={books}
+      waiting={rider === "loading" && !byHand}
       onClose={onClose}
       onSubmit={async (photo) => {
         await dispatchReservation(reservation.id, photo, lalamove && !books);
@@ -252,7 +253,7 @@ function PackDialog({ job, onClose, onDone }: StepProps) {
     >
       {lalamove ? (
         <div className="rounded-2xl bg-cream px-5 py-4">
-          {rider === "loading" ? (
+          {rider === "loading" && !byHand ? (
             <p className="m-0">Asking Lalamove for a price.</p>
           ) : books && quote ? (
             <p className="m-0">
@@ -264,7 +265,7 @@ function PackDialog({ job, onClose, onDone }: StepProps) {
               {byHand ? "You're sending this one yourself." : "Lalamove can't take this one right now. You can send it yourself."}
             </p>
           )}
-          {quote ? (
+          {quote || rider === "loading" ? (
             <button
               type="button"
               onClick={() => setByHand((now) => !now)}

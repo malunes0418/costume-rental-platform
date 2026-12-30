@@ -25,7 +25,13 @@ export function SaveButton({ costumeId, name, className, labelled = false }: Sav
   async function toggle() {
     if (!user) {
       toast(`Log in to save ${name}`, {
-        action: { label: "Log in", onClick: () => router.push("/login") }
+        action: {
+          label: "Log in",
+          onClick: () => {
+            const here = `${window.location.pathname}${window.location.search}`;
+            router.push(`/login?next=${encodeURIComponent(here)}`);
+          }
+        }
       });
       return;
     }

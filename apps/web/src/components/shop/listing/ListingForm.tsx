@@ -12,6 +12,7 @@ import { MoneyRows, PayPanel } from "@/components/snap/PayPanel";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
+import { useAuth } from "@/lib/auth";
 import { categoryLabel, OTHER_CATEGORY, PLATFORM_CATEGORIES } from "@/lib/categories";
 import {
   keepsLine,
@@ -25,6 +26,7 @@ import { formatPeso } from "@/lib/money";
 import { photoLook } from "@/lib/photo";
 import type { PricingMode } from "@/lib/pricing";
 import { useShop } from "@/lib/ShopContext";
+import { keptWork } from "@/lib/unsaved";
 import { cn } from "@/lib/utils";
 import { createVendorCostume, publishVendorCostume, updateVendorCostume, type VendorCostume } from "@/lib/vendor";
 
@@ -69,8 +71,13 @@ function SpotPreview({ draft }: { draft: ListingDraft }) {
 export function ListingForm({ costume }: { costume?: VendorCostume }) {
   const router = useRouter();
   const { profile, refresh } = useShop();
-  const [draft, setDraft] = useState(() => toListingDraft(costume));
-  const [dirty, setDirty] = useState(false);
+  const { user } = useAuth();
+  const keptAs = `listing:${user?.id}:${costume?.id ?? "new"}`;
+  const [draft, setDraft] = useState(() => keptWork.get<ListingDraft>(keptAs) ?? toListingDraft(costume));
+  const [dirty, setDirty] = useState(() => Boolean(keptWork.get(keptAs)));
+  /** They left with this half done and came back. */
+  const [resumed, setResumed] = useState(dirty);
+  const [uploads, setUploads] = useState(0);
   const [busy, setBusy] = useState<"save" | "list" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -83,6 +90,7 @@ export function ListingForm({ costume }: { costume?: VendorCostume }) {
   const canList = profile.canPublish && (!costume || costume.status === "DRAFT");
   const rental = normalRental(draft);
   const deposit = Number(draft.deposit) || 0;
+  const waiting = busy !== null || uploads > 0;
 
   useEffect(() => {
     if (!dirty) return;
@@ -90,6 +98,17 @@ export function ListingForm({ costume }: { costume?: VendorCostume }) {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  useEffect(() => {
+    if (dirty) keptWork.keep(keptAs, draft);
+  }, [dirty, draft, keptAs]);
+
+  /** Nothing left to lose: it's saved, or they don't want it. */
+  function letGo() {
+    keptWork.drop(keptAs);
+    setDirty(false);
+    setResumed(false);
+  }
 
   async function save(list: boolean) {
     const missing = whatsMissing(draft, list || listed);
@@ -105,7 +124,7 @@ export function ListingForm({ costume }: { costume?: VendorCostume }) {
       saved = costume ? await updateVendorCostume(costume.id, payload) : await createVendorCostume(payload);
       if (list) await publishVendorCostume(saved.id);
       await refresh();
-      setDirty(false);
+      letGo();
       toast(list ? `${draft.name.trim()} is on the rack.` : "Saved.");
       if (list || !costume) router.push("/vendor/inventory");
       else setBusy(null);
@@ -114,8 +133,9 @@ export function ListingForm({ costume }: { costume?: VendorCostume }) {
       setBusy(null);
       if (saved && !costume) {
         // It exists now, so carry on from the saved copy instead of making a second one.
-        toast.error(message);
-        await refresh().catch(() => undefined);
+        toast.error(`It's saved, but not on the rack yet. ${message}`);
+        letGo();
+        await refresh();
         router.replace(`/vendor/inventory/${saved.id}`);
         return;
       }
@@ -158,8 +178,25 @@ export function ListingForm({ costume }: { costume?: VendorCostume }) {
       className="shell shell-narrow grid grid-cols-1 gap-10 pb-32 pt-5 lg:grid-cols-[minmax(0,1fr)_370px] lg:items-start lg:gap-14 lg:pb-16"
     >
       <div className="grid min-w-0 grid-cols-1 gap-11">
+        {resumed ? (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 rounded-3xl bg-cream px-5 py-3 sm:px-6">
+            <p className="m-0">You hadn&apos;t saved this, so we kept it for you.</p>
+            <button
+              type="button"
+              className="text-link border-0 bg-transparent p-0"
+              onClick={() => {
+                letGo();
+                setError(null);
+                setDraft(toListingDraft(costume));
+              }}
+            >
+              {costume ? "Go back to the saved one" : "Start again"}
+            </button>
+          </div>
+        ) : null}
         <SnapSlots
           photos={draft.photos}
+          onUploads={(change) => setUploads((count) => count + change)}
           onChange={(update) => {
             setDirty(true);
             setError(null);
@@ -272,9 +309,11 @@ export function ListingForm({ costume }: { costume?: VendorCostume }) {
               </p>
             ) : null}
             <div className="grid gap-2.5 max-lg:grid-flow-col max-lg:auto-cols-fr">
-              <Button type="submit" size="lg" className="max-lg:order-2 max-lg:min-h-[52px] max-lg:px-4" disabled={busy !== null} data-testid="costume-create-submit">
+              <Button type="submit" size="lg" className="max-lg:order-2 max-lg:min-h-[52px] max-lg:px-4" disabled={waiting} data-testid="costume-create-submit">
                 {busy === "list" || (busy && !canList)
                   ? "Saving"
+                  : uploads
+                    ? "Adding photos"
                   : canList
                     ? "List it"
                     : costume
@@ -286,7 +325,7 @@ export function ListingForm({ costume }: { costume?: VendorCostume }) {
                   type="button"
                   size="lg"
                   className="bg-ink-soft text-white hover:bg-[#4a4450] max-lg:min-h-[52px] max-lg:px-4"
-                  disabled={busy !== null}
+                  disabled={waiting}
                   onClick={() => void save(false)}
                 >
                   {busy === "save" ? "Saving" : "Save for later"}

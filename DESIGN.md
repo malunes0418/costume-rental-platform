@@ -110,6 +110,9 @@ In `apps/web/src/components/snap/` unless noted.
 | `Tabs`, `Choices` | Switching a list, and picking one short answer |
 | `DisputeThread`, `NoteDialog`, `ProblemDialog` | Reporting and sorting out a problem |
 | `EmptyState` | Says what goes here and gives one way forward |
+| `ConfirmButton`, `ConfirmDialog` (`components/ui`) | Asks once before something that can't be taken back |
+| `KeptPanels` | Settings tabs that keep what you typed when you switch |
+| `BrokenPage` (`components/feedback`) | The page for a crash |
 | `components/ui/*` | Buttons, fields, dialogs and menus with the same shapes |
 
 Shape rules: buttons and fields that hold one short answer are pills or 16px corners, panels are 24px, photos are 12px. No borders around cards and no shadows on things that don't float.
@@ -135,6 +138,16 @@ Only the opening spark uses `clip-path`, and it stays inside the photo except fo
 - Every photo button and icon button has a name a screen reader can say.
 - Pages work from 360px wide with no sideways scrolling.
 
-## 9. Data honesty
+## 9. When things go wrong
+
+- A save that worked is never shown as failed. If only the refresh after it failed, use `sayPageIsStale` from `lib/stalePage.ts`.
+- "Nothing here" and "This didn't load" are different screens. Only say it's empty when the API said so.
+- If we can't show where to pay, say not to send money yet.
+- Keep what people typed when a send fails, a tab changes or they leave a costume half done.
+- Only a real "you're signed out" answer signs someone out. A lost connection doesn't.
+- Ask first when the team moves money or changes the fee.
+- Names can be one very long word. Text wraps, and a one-column grid needs `grid-cols-1` so it can't grow wider than the phone.
+
+## 10. Data honesty
 
 Show only what the API knows. No made-up ratings, sold counts, stock pressure or old prices with a line through them. If a shop skipped a detail, leave it out.

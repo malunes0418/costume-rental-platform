@@ -50,7 +50,7 @@ export default function ShopPage() {
   if (page && !page.profile) {
     return (
       <>
-        <Stage title="No shop here" />
+        <Stage title={page.error ? "Shop" : "No shop here"} />
         <main className="shell shell-narrow pb-16 pt-5">
           {page.error ? (
             <LoadFailure

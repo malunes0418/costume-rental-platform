@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { ShopDeliveryPanel } from "@/components/shop/settings/DeliveryPanel";
 import { PaidPanel } from "@/components/shop/settings/PaidPanel";
+import { KeptPanels } from "@/components/snap/KeptPanels";
 import { Stage } from "@/components/snap/Stage";
 import { Tabs } from "@/components/snap/Tabs";
 import { useShop } from "@/lib/ShopContext";
@@ -32,7 +33,9 @@ export default function ShopSettingsPage() {
             { value: "delivery", label: "Delivery" }
           ]}
         />
-        <div className="pt-8">{section === "paid" ? <PaidPanel /> : <ShopDeliveryPanel />}</div>
+        <div className="pt-8">
+          <KeptPanels value={section} panels={{ paid: <PaidPanel />, delivery: <ShopDeliveryPanel /> }} />
+        </div>
       </main>
     </>
   );

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 
 import { Rating } from "@/components/snap/Rating";
@@ -39,16 +38,10 @@ export function CostumeReviews({ reviews, failed, avgRating, ratingCount }: Cost
           {list.map((review) => (
             <article key={review.id}>
               <div className="flex items-center gap-2.5">
-                {review.User?.id ? (
-                  <Link href={`/users/${review.User.id}`} className="font-bold no-underline hover:underline">
-                    {review.User.name || "A renter"}
-                  </Link>
-                ) : (
-                  <strong>A renter</strong>
-                )}
+                <strong className="min-w-0 break-words">{review.User?.name || "A renter"}</strong>
                 <Rating value={review.rating} />
               </div>
-              {review.comment ? <p className="m-0 mt-1 max-w-[48ch] whitespace-pre-line">{review.comment}</p> : null}
+              {review.comment ? <p className="m-0 mt-1 max-w-[48ch] whitespace-pre-line break-words">{review.comment}</p> : null}
             </article>
           ))}
         </div>

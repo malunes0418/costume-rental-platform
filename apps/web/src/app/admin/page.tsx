@@ -12,6 +12,7 @@ import { ShopRow } from "@/components/admin/ShopRow";
 import { TeamList } from "@/components/admin/TeamList";
 import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { Stage } from "@/components/snap/Stage";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   adminListBalances,
   adminListCostumes,
@@ -129,7 +130,14 @@ export default function WaitingPage() {
       <>
         <Stage tone="ink" title={overviewFailed ? "Waiting" : "\u00a0"} />
         <main aria-busy={!overviewFailed} className="shell shell-narrow pb-16 pt-4">
-          {overviewFailed ? <LoadFailure message="Check your connection and try again." onRetry={refresh} /> : null}
+          {overviewFailed ? (
+            <LoadFailure message="Check your connection and try again." onRetry={refresh} />
+          ) : (
+            <div className="grid gap-8 lg:grid-cols-[290px_minmax(0,1fr)] lg:gap-12">
+              <Skeleton className="h-[342px] rounded-3xl" />
+              <Skeleton className="h-[342px] rounded-3xl" />
+            </div>
+          )}
         </main>
       </>
     );

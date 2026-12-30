@@ -11,6 +11,7 @@ import React, {
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { io, type Socket } from "socket.io-client";
+import { toast } from "sonner";
 
 import { useAuth, type AuthUser } from "./auth";
 import {
@@ -43,6 +44,8 @@ export type DockItem = {
   reservationId: number | null;
 };
 
+export type InboxState = "loading" | "ready" | "failed";
+
 type MessengerContextValue = {
   dock: DockItem[];
   openThread: (body: OpenConversationRequest, counterpartName: string) => Promise<void>;
@@ -52,7 +55,11 @@ type MessengerContextValue = {
   selectInboxConversation: (conversationId: number) => Promise<void>;
   emitTyping: (conversationId: number, typing: boolean) => void;
   inbox: InboxRow[];
+  /** "failed" only while no inbox has ever loaded, so an empty list is never taken for "no messages". */
+  inboxState: InboxState;
   refreshInbox: () => Promise<void>;
+  /** For "Try again": shows it is loading. */
+  retryInbox: () => void;
   totalUnread: number;
   socketConnected: boolean;
 };
@@ -190,6 +197,7 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [dock, setDock] = useState<DockItem[]>([]);
   const [inbox, setInbox] = useState<InboxRow[]>([]);
+  const [inboxState, setInboxState] = useState<InboxState>("loading");
   const [socketConnected, setSocketConnected] = useState(false);
   const eligibleUserIdRef = useRef<number | null>(null);
   eligibleUserIdRef.current = isMessengerEligible(user) ? user.id : null;
@@ -212,10 +220,18 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
           ? mergePresenceIntoInbox(rows, presenceByUserRef.current)
           : rows
       );
+      setInboxState("ready");
     } catch {
+      if (eligibleUserIdRef.current !== uid) return;
       // Keep the last snapshot until the next successful poll.
+      setInboxState((current) => (current === "ready" ? current : "failed"));
     }
   }, []);
+
+  const retryInbox = useCallback(() => {
+    setInboxState((current) => (current === "failed" ? "loading" : current));
+    void refreshInbox();
+  }, [refreshInbox]);
 
   const markReadAndRefresh = useCallback(
     async (conversationId: number) => {
@@ -233,6 +249,7 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
     if (isLoading) return;
     setDock([]);
     setInbox([]);
+    setInboxState("loading");
     presenceByUserRef.current.clear();
     if (!isMessengerEligible(user)) return;
     void refreshInbox();
@@ -450,6 +467,7 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
           costume = header.costume ?? null;
           counterpartName = counterpartDisplayName(counterpart, "Conversation");
         } catch {
+          toast.error("The chat didn't open. Try again.");
           return;
         }
       }
@@ -484,7 +502,9 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
       selectInboxConversation,
       emitTyping,
       inbox,
+      inboxState,
       refreshInbox,
+      retryInbox,
       totalUnread,
       socketConnected
     }),
@@ -497,7 +517,9 @@ export function MessengerProvider({ children }: { children: React.ReactNode }) {
       selectInboxConversation,
       emitTyping,
       inbox,
+      inboxState,
       refreshInbox,
+      retryInbox,
       totalUnread,
       socketConnected
     ]

@@ -77,6 +77,7 @@ test.describe("with deposits on", () => {
     await adminPage.getByLabel(/^Pesos to/).fill("10");
     await adminPage.getByLabel("What you decided, and why").fill("The strap was whole when it was packed.");
     await adminPage.getByRole("button", { name: "Save and tell them both" }).click();
+    await adminPage.getByRole("button", { name: "Yes, decide it" }).click();
     await expect(adminPage.getByRole("heading", { name: "Your call" })).toHaveCount(0);
 
     await renterPage.reload();

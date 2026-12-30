@@ -10,6 +10,7 @@ import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { DisputeThread } from "@/components/snap/DisputeThread";
 import { Stage } from "@/components/snap/Stage";
 import { ConfirmButton } from "@/components/ui/confirm-button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { adminGetDispute, adminReplyToDispute, adminSetDisputeStatus } from "@/lib/admin";
 import { isOpenDispute, type DisputeStatus } from "@/lib/disputes";
 import { disputeLabel } from "@/lib/teamDesk";
@@ -30,7 +31,9 @@ export default function TeamDisputePage() {
         <main aria-busy={loaded.loading} className="shell shell-narrow pb-16 pt-5">
           {loaded.failed ? (
             <LoadFailure message="It may not exist, or the connection dropped." onRetry={loaded.reload} />
-          ) : null}
+          ) : (
+            <Skeleton className="h-72 rounded-3xl" />
+          )}
         </main>
       </>
     );
