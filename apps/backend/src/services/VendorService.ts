@@ -41,6 +41,7 @@ import { HandoffService } from "./HandoffService";
 import { CostumeImageService } from "./CostumeImageService";
 import { readListingDetails, type ListingDetails } from "../domain/listingDetails";
 import { assertInitialPaymentApprovedForVendorReview } from "./reservationPaymentGuards";
+import { paymentsForReservations } from "./reservationPayments";
 import {
   isPlatformCategory,
   OTHER_CATEGORY,
@@ -532,32 +533,15 @@ export class VendorService {
       order: [["created_at", "DESC"]]
     });
 
-    const userIds = [...new Set(reservations.map((reservation) => Number(reservation.user_id)).filter(Boolean))];
-    const payments = userIds.length
-      ? await Payment.findAll({
-          where: { user_id: { [Op.in]: userIds } },
-          include: [{ association: "reservationAdjustment", required: false }],
-          order: [["created_at", "DESC"]]
-        })
-      : [];
+    const paymentsFor = await paymentsForReservations(reservations);
 
     return reservations.map((reservation) => {
       const reservationJson = reservation.toJSON() as any;
-      const matchingPayments = payments
-        .filter((payment) =>
-          Array.isArray(payment.reservation_ids) &&
-          payment.reservation_ids.some((paymentReservationId) => Number(paymentReservationId) === Number(reservation.id))
-        )
-        .map((payment) => ({
-          ...payment.toJSON(),
-          proof_url: payment.proof_url ? `/api/payments/${payment.id}/proof` : null
-        }));
-
       return {
         ...reservationJson,
         fulfillment: presentFulfillmentHandoffProofs(reservation.id, reservationJson.fulfillment),
         refunds: (reservationJson.refunds ?? []).map(presentRefundForParticipants),
-        payments: matchingPayments
+        payments: paymentsFor(reservation.id)
       };
     });
   }

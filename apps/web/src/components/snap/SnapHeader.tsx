@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
@@ -79,6 +79,16 @@ export function SnapHeader({
   navLabel = "Main",
   scrollLinks = false
 }: SnapHeaderProps) {
+  const pathname = usePathname();
+  const strip = useRef<HTMLElement>(null);
+
+  // On a phone the current page can sit past the edge of the strip.
+  useEffect(() => {
+    const nav = strip.current;
+    const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav && current) nav.scrollLeft += current.getBoundingClientRect().left - nav.getBoundingClientRect().left - 16;
+  }, [pathname]);
+
   return (
     <header className={cn("font-semibold", tone === "coral" ? "bg-coral text-ink" : "bg-ink text-white")}>
       <div className="shell flex items-center gap-x-6 py-2 sm:py-3">
@@ -91,7 +101,7 @@ export function SnapHeader({
         {tools ? <div className="flex items-center gap-x-1 sm:gap-x-2">{tools}</div> : null}
       </div>
       {scrollLinks ? (
-        <nav aria-label={navLabel} className="no-scrollbar shell flex gap-x-6 overflow-x-auto pb-1 xl:hidden">
+        <nav ref={strip} aria-label={navLabel} className="no-scrollbar shell flex gap-x-6 overflow-x-auto pb-1 xl:hidden">
           {links.map((link) => (
             <HeaderNavLink key={link.href} link={link} />
           ))}

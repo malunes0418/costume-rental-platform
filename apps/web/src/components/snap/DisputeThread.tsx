@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 
 import { StatusPill } from "@/components/snap/StatusPill";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/input";
 import { isOpenDispute, type Dispute, type DisputeSide } from "@/lib/disputes";
 import { formatPeso } from "@/lib/money";
@@ -13,12 +14,15 @@ import { snapTime } from "@/lib/wearDate";
 type DisputeThreadProps = {
   dispute: Dispute;
   viewer: DisputeSide;
-  onReply: (message: string) => Promise<void>;
+  onReply: (message: string, teamOnly: boolean) => Promise<void>;
+  /** Said instead of the usual title. */
+  title?: string;
   className?: string;
 };
 
-export function DisputeThread({ dispute, viewer, onReply, className }: DisputeThreadProps) {
+export function DisputeThread({ dispute, viewer, onReply, title, className }: DisputeThreadProps) {
   const [draft, setDraft] = useState("");
+  const [teamOnly, setTeamOnly] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const open = isOpenDispute(dispute);
@@ -34,7 +38,7 @@ export function DisputeThread({ dispute, viewer, onReply, className }: DisputeTh
     setBusy(true);
     setError(null);
     try {
-      await onReply(draft.trim());
+      await onReply(draft.trim(), teamOnly);
       setDraft("");
     } catch (failure: unknown) {
       setError(failure instanceof Error ? failure.message : "That didn't send. Try again.");
@@ -46,8 +50,8 @@ export function DisputeThread({ dispute, viewer, onReply, className }: DisputeTh
   return (
     <section aria-label="The problem" className={cn("grid gap-4", className)}>
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="m-0 text-[30px]">{open ? "Sorting it out" : "How it was settled"}</h2>
-        <StatusPill tone={open ? "act" : "quiet"}>{open ? "SnapCos is on it" : "Settled"}</StatusPill>
+        <h2 className="m-0 text-[30px]">{title ?? (open ? "Sorting it out" : "How it was settled")}</h2>
+        {title ? null : <StatusPill tone={open ? "act" : "quiet"}>{open ? "SnapCos is on it" : "Settled"}</StatusPill>}
       </div>
       <ol className="m-0 grid max-w-3xl list-none gap-2.5 p-0">
         {dispute.messages.map((message) => {
@@ -79,15 +83,21 @@ export function DisputeThread({ dispute, viewer, onReply, className }: DisputeTh
       {open ? (
         <form onSubmit={send} className="grid max-w-3xl gap-3">
           <label htmlFor={`dispute-${dispute.id}`} className="font-bold">
-            Add to it
+            {viewer === "SNAPCOS" ? "Write to them" : "Add to it"}
           </label>
           <Textarea
             id={`dispute-${dispute.id}`}
             value={draft}
             maxLength={2000}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="Say what you saw and when"
+            placeholder={viewer === "SNAPCOS" ? "Both sides will see this" : "Say what you saw and when"}
           />
+          {viewer === "SNAPCOS" ? (
+            <label className="flex w-fit items-center gap-3 py-1">
+              <Checkbox checked={teamOnly} onCheckedChange={(value) => setTeamOnly(value === true)} />
+              Only show this to the team
+            </label>
+          ) : null}
           {error ? (
             <p role="alert" className="m-0 font-bold text-danger">
               {error}

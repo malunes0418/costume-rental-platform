@@ -11,6 +11,7 @@ const controller = new AdminController();
 router.get("/overview", authMiddleware, adminMiddleware, (req, res) => controller.getOverview(req, res));
 
 router.get("/reservations", authMiddleware, adminMiddleware, (req, res) => controller.listReservations(req, res));
+router.get("/reservations/:id", authMiddleware, adminMiddleware, (req, res) => controller.getReservation(req, res));
 router.patch("/reservations/:id/status", authMiddleware, adminMiddleware, (req, res) =>
   controller.updateReservationStatus(req, res)
 );

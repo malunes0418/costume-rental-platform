@@ -39,6 +39,13 @@ export function presentRefundForParticipants(refund: RefundAttributes | Refund) 
   return rest;
 }
 
+/** PayMongo answered and said no. Busy (429) and server errors are worth another try. */
+function isRefusal(error: unknown): error is PayMongoApiError {
+  return (
+    error instanceof PayMongoApiError && error.statusCode >= 400 && error.statusCode < 500 && error.statusCode !== 429
+  );
+}
+
 export class RefundService {
   constructor(
     private gateway: RefundGateway,
@@ -171,7 +178,14 @@ export class RefundService {
 
     if (refund.attempted_at) {
       if (Date.now() - new Date(refund.attempted_at).getTime() < UNCLEAR_AFTER_MS) return;
-      const found = await this.findEarlierAttempt(refund, paymentId);
+      let found: PayMongoRefundRecord | null | "UNKNOWN";
+      try {
+        found = await this.findEarlierAttempt(refund, paymentId);
+      } catch (error) {
+        if (isRefusal(error)) await this.askTeam(refund, error.message);
+        else this.logUnsent(refund.id, error);
+        return;
+      }
       if (found === "UNKNOWN") {
         await this.askTeam(refund, "PayMongo didn't confirm this refund. Check its dashboard before trying again.");
         return;
@@ -200,7 +214,7 @@ export class RefundService {
         await Refund.update({ attempted_at: null }, { where: { id: refund.id, status: "PENDING" } });
         return;
       }
-      if (error instanceof PayMongoApiError && error.statusCode >= 400 && error.statusCode < 500) {
+      if (isRefusal(error)) {
         await this.askTeam(refund, error.message);
         return;
       }

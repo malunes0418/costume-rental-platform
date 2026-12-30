@@ -104,6 +104,14 @@ export class AdminController {
     }
   }
 
+  async getReservation(req: Request, res: Response) {
+    try {
+      ApiResponse.ok(res, await adminService.getReservation(Number(req.params.id)));
+    } catch (e: unknown) {
+      ApiResponse.failFromError(res, e);
+    }
+  }
+
   async updateReservationStatus(req: Request, res: Response) {
     try {
       const result = await adminService.updateReservationStatus(
@@ -437,6 +445,7 @@ export class AdminController {
     try {
       const data = await payoutService.listVendorBalances({
         q: str(req.query.q),
+        owed: req.query.owed === "true",
         page: num(req.query.page),
         pageSize: num(req.query.pageSize)
       });

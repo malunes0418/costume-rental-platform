@@ -191,6 +191,27 @@ describe("RefundService", () => {
     expect(notifications.createForAdmin).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps a retry in the team's queue when PayMongo rejects even the check", async () => {
+    gateway.createRefund.mockRejectedValueOnce(new PayMongoApiError("No such payment", 404));
+    const [refund] = await cancel(addBooking("PAYMONGO"));
+    gateway.listPaymentRefunds.mockRejectedValueOnce(new PayMongoApiError("No such payment", 404));
+    await service.retryByTeam(refund.id);
+    expect(refund).toMatchObject({ status: "NEEDS_ACTION", failure_reason: "No such payment" });
+    expect(gateway.createRefund).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a retry open when PayMongo is down, and checks again later", async () => {
+    gateway.createRefund.mockRejectedValueOnce(new PayMongoApiError("Not allowed", 400));
+    const [refund] = await cancel(addBooking("PAYMONGO"));
+    gateway.listPaymentRefunds.mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce([]);
+    await service.retryByTeam(refund.id);
+    expect(refund.status).toBe("PENDING");
+
+    gateway.createRefund.mockResolvedValueOnce({ id: "ref_9", status: "pending" });
+    await service.checkOpenRefunds();
+    expect(refund).toMatchObject({ status: "PROCESSING", provider_refund_id: "ref_9" });
+  });
+
   it("queues a refund PayMongo refuses, and lets the team finish it", async () => {
     gateway.createRefund.mockRejectedValue(new PayMongoApiError("QR Ph payments cannot be refunded", 400));
     const [refund] = await cancel(addBooking("PAYMONGO"));

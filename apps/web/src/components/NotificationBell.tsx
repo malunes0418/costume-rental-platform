@@ -18,8 +18,6 @@ export function NotificationBell({ tone = "coral" }: { tone?: HeaderTone }) {
   const [open, setOpen] = useState(false);
   if (!user) return null;
 
-  const isShop = user.vendor_status === "APPROVED";
-
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -59,7 +57,7 @@ export function NotificationBell({ tone = "coral" }: { tone?: HeaderTone }) {
               <NotificationRow
                 key={notification.id}
                 notification={notification}
-                href={notificationHref(notification.type, isShop) ?? "/notifications"}
+                href={notificationHref(notification.type, user) ?? "/notifications"}
                 compact
                 onOpen={() => {
                   setOpen(false);

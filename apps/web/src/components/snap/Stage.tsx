@@ -23,11 +23,17 @@ const SIZES = {
   small: "text-[clamp(32px,4.2vw,52px)] leading-none"
 };
 
+// A pill in the stage's own colour would vanish into it.
+const COLOURS: Record<HeaderTone, string> = {
+  coral: "bg-coral text-ink [&_[data-tone=act]]:bg-ink [&_[data-tone=act]]:text-white",
+  ink: "bg-ink text-white [&_[data-tone=good]]:bg-white [&_[data-tone=good]]:text-ink"
+};
+
 /** The coloured top of a page: it carries on from the header and ends in the curved hem. */
 export function Stage({ title, lead, tone = "coral", children, aside, size = "medium", live = false }: StageProps) {
   return (
     <>
-      <div className={tone === "coral" ? "bg-coral text-ink" : "bg-ink text-white"}>
+      <div className={COLOURS[tone]}>
         <div className="shell shell-narrow flex flex-wrap items-end justify-between gap-x-10 gap-y-5 pb-3 pt-3 sm:pt-4">
           <div className="min-w-0 max-w-[52rem] flex-1 basis-[22rem]">
             <h1 aria-live={live ? "polite" : undefined} className={cn("m-0 break-words", SIZES[size])}>

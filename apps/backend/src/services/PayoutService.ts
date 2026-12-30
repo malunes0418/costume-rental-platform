@@ -147,15 +147,20 @@ export class PayoutService {
     return { created, fee_rate: feeRate };
   }
 
-  async listVendorBalances(query: { q?: string; page?: number; pageSize?: number } = {}) {
+  async listVendorBalances(query: { q?: string; owed?: boolean; page?: number; pageSize?: number } = {}) {
     await this.syncEligibleEntries();
 
     const vendorWhere: WhereOptions = { vendor_status: "APPROVED" };
+    if (query.owed) {
+      const owed = await VendorEarningEntry.findAll({ where: { status: "AVAILABLE" }, attributes: ["vendor_id"] });
+      Object.assign(vendorWhere, { id: { [Op.in]: [...new Set(owed.map((entry) => entry.vendor_id))] } });
+    }
     if (query.q) {
       Object.assign(vendorWhere, {
         [Op.or]: [
           { name: { [Op.like]: `%${query.q}%` } },
-          { email: { [Op.like]: `%${query.q}%` } }
+          { email: { [Op.like]: `%${query.q}%` } },
+          { "$VendorProfile.business_name$": { [Op.like]: `%${query.q}%` } }
         ]
       });
     }
@@ -163,6 +168,7 @@ export class PayoutService {
     const { offset, limit, page, pageSize } = getPagination(query.page, query.pageSize);
     const { rows, count } = await User.findAndCountAll({
       where: vendorWhere,
+      subQuery: false,
       include: [{ model: VendorProfile, attributes: ["business_name"], required: false }],
       offset,
       limit,
@@ -213,7 +219,13 @@ export class PayoutService {
     const { rows, count } = await VendorPayout.findAndCountAll({
       where,
       include: [
-        { model: User, as: "vendor", attributes: ["id", "name", "email"], required: false },
+        {
+          model: User,
+          as: "vendor",
+          attributes: ["id", "name", "email"],
+          include: [{ model: VendorProfile, attributes: ["business_name"], required: false }],
+          required: false
+        },
         {
           model: VendorEarningEntry,
           as: "entries",
@@ -231,7 +243,8 @@ export class PayoutService {
 
   async getVendorDetail(vendorId: number) {
     const user = await User.findByPk(vendorId, {
-      include: [{ model: VendorProfile, required: false }]
+      attributes: ["id", "name", "email", "vendor_status"],
+      include: [{ model: VendorProfile, attributes: ["id", "business_name"], required: false }]
     });
     if (!user || user.vendor_status === "NONE") throw new Error("Vendor not found");
 
@@ -556,6 +569,10 @@ export class PayoutService {
     });
 
     return entry.toJSON();
+  }
+
+  async countShopsToPay() {
+    return VendorEarningEntry.count({ where: { status: "AVAILABLE" }, distinct: true, col: "vendor_id" });
   }
 
   async countPendingPayouts() {

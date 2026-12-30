@@ -20,10 +20,19 @@ const SHOP_TYPES = new Set([
   "REFUND_TO_SEND"
 ]);
 
+const TEAM_PAGES: [RegExp, string][] = [
+  [/REFUND/, "/admin/refunds"],
+  [/DISPUTE/, "/admin/disputes"]
+];
+
+type Reader = { role?: string; vendor_status?: string } | null;
+
 /** Where a notification takes you, or null when there is nothing to open. */
-export function notificationHref(type: string, isShop: boolean): string | null {
+export function notificationHref(type: string, reader: Reader): string | null {
+  if (reader?.role === "ADMIN") return TEAM_PAGES.find(([kind]) => kind.test(type))?.[1] ?? "/admin";
+  const isShop = reader?.vendor_status === "APPROVED";
   const shopSide = isShop && SHOP_TYPES.has(type);
-  if (/VENDOR_APPLICATION|VENDOR_APPROVED|VENDOR_REJECTED/.test(type)) return isShop ? "/vendor" : "/vendor/apply";
+  if (/^SHOP_/.test(type)) return isShop ? "/vendor" : "/vendor/apply";
   if (/MESSAGE/.test(type) && !/DISPUTE/.test(type)) return isShop ? "/vendor/messages" : "/messages";
   if (/RESERVATION|PAYMENT|REFUND|SURCHARGE|DISPUTE|RETURN/.test(type)) {
     return shopSide ? "/vendor/reservations" : "/reservations";

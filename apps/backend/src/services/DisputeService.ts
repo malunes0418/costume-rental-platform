@@ -22,6 +22,27 @@ export type DisputeListQuery = {
   pageSize?: number;
 };
 
+function presentInQueue(dispute: Dispute) {
+  const { reservation, ...rest } = dispute.toJSON() as any;
+  const costume = reservation?.items?.[0]?.Costume;
+  const shop = costume?.owner;
+  const renterId = Number(reservation?.User?.id);
+  return {
+    id: rest.id,
+    reservation_id: rest.reservation_id,
+    subject: rest.subject,
+    status: rest.status,
+    created_at: rest.created_at,
+    decided_at: rest.decided_at,
+    opened_by:
+      Number(rest.opened_by) === renterId ? "RENTER" : Number(rest.opened_by) === Number(shop?.id) ? "SHOP" : "SNAPCOS",
+    renter: reservation?.User?.name ?? null,
+    shop: shop ? shop.VendorProfile?.business_name || shop.name : null,
+    costume: costume ? { id: costume.id, name: costume.name, CostumeImages: costume.CostumeImages ?? [] } : null,
+    deposit_amount: Number(reservation?.deposit_amount ?? 0)
+  };
+}
+
 export class DisputeService {
   async list(query: DisputeListQuery = {}) {
     const where: WhereOptions = {};
@@ -44,13 +65,24 @@ export class DisputeService {
     const { rows, count } = await Dispute.findAndCountAll({
       where,
       include: [
-        { model: User, as: "opener", attributes: ["id", "name", "email"], required: false },
-        { model: User, as: "againstUser", attributes: ["id", "name", "email"], required: false },
         {
           model: Reservation,
           as: "reservation",
-          attributes: ["id", "status", "total_price", "start_date", "end_date", "user_id"],
-          required: false
+          attributes: ["id", "status", "start_date", "end_date", "deposit_amount"],
+          include: [
+            { model: User, attributes: ["id", "name"] },
+            {
+              association: "items",
+              attributes: ["id"],
+              include: [
+                {
+                  association: "Costume",
+                  attributes: ["id", "name"],
+                  include: ["CostumeImages", { association: "owner", attributes: ["id", "name"], include: ["VendorProfile"] }]
+                }
+              ]
+            }
+          ]
         }
       ],
       offset,
@@ -59,7 +91,7 @@ export class DisputeService {
       distinct: true
     });
 
-    return { data: rows.map((r) => r.toJSON()), page, pageSize, total: count };
+    return { data: rows.map(presentInQueue), page, pageSize, total: count };
   }
 
   getById(id: number) {

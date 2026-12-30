@@ -65,7 +65,7 @@ export default function NotificationsPage() {
               <NotificationRow
                 key={notification.id}
                 notification={notification}
-                href={notificationHref(notification.type, user?.vendor_status === "APPROVED")}
+                href={notificationHref(notification.type, user)}
                 onOpen={() => void markRead(notification)}
               />
             ))}

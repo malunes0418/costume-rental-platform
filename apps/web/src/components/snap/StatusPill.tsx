@@ -23,6 +23,7 @@ export function StatusPill({
 }) {
   return (
     <span
+      data-tone={tone}
       className={cn(
         "inline-flex w-fit items-center rounded-full px-3 py-1 text-sm font-bold leading-snug",
         TONES[tone],
