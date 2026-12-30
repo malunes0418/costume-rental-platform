@@ -12,7 +12,7 @@ import { buildCostumeListWhere } from "./costumeListWhere";
 import { freeDuring } from "./costumeAvailability";
 import { parseIsoDate, rentalWindowForWearDate } from "../utils/rentalDates";
 
-const SHOP_NAME = {
+export const SHOP_NAME = {
   association: "owner",
   attributes: ["id", "name"],
   include: [{ model: VendorProfile, attributes: ["business_name", "checkout_method"] }]

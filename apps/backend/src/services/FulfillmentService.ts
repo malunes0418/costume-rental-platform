@@ -523,13 +523,17 @@ export class FulfillmentService {
     const { latitude: _lat, longitude: _lng, ...locationValues } = values;
     const coords = await this.resolveCoordinates(values);
 
-    return UserSavedLocation.create({
+    const location = await UserSavedLocation.create({
       ...locationValues,
       is_default: isDefault,
       user_id: userId,
       latitude: coords?.lat ?? null,
       longitude: coords?.lng ?? null
     });
+    if (isDefault) {
+      await this.upsertFulfillmentPreferences(userId, { default_saved_location_id: location.id });
+    }
+    return location;
   }
 
   async updateSavedLocation(userId: number, locationId: number, payload: UserSavedLocationRequest) {
@@ -553,6 +557,10 @@ export class FulfillmentService {
       latitude: coords?.lat ?? null,
       longitude: coords?.lng ?? null
     });
+    // New bookings read the preference, so the two must agree on the usual address.
+    if (values.is_default) {
+      await this.upsertFulfillmentPreferences(userId, { default_saved_location_id: location.id });
+    }
     return location;
   }
 

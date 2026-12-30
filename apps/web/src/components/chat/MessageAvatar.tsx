@@ -4,7 +4,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { resolveApiAsset } from "@/lib/assets";
 import { cn } from "@/lib/utils";
 
-export type MessageAvatarSize = "sm" | "md" | "lg";
+export type MessageAvatarSize = "sm" | "md" | "lg" | "xl";
 
 export type MessageAvatarProps = {
   name?: string | null;
@@ -39,10 +39,12 @@ export function MessageAvatar({
     <span className={cn("relative inline-flex shrink-0", className)}>
       <Avatar
         size={size === "sm" ? "sm" : "lg"}
-        className={cn("bg-gold", size === "lg" && "data-[size=lg]:size-14")}
+        className={cn("bg-gold", size === "lg" && "data-[size=lg]:size-14", size === "xl" && "data-[size=lg]:size-28")}
       >
         {src ? <AvatarImage src={src} alt="" className="object-cover" /> : null}
-        <AvatarFallback className="bg-gold text-[13px] font-bold uppercase text-ink">
+        <AvatarFallback
+          className={cn("bg-gold font-bold uppercase text-ink", size === "xl" ? "text-3xl" : "text-[13px]")}
+        >
           {initials}
         </AvatarFallback>
       </Avatar>
