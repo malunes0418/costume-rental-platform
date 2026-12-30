@@ -1,0 +1,480 @@
+diff --git a/apps/web/src/app/vendor/inventory/page.tsx b/apps/web/src/app/vendor/inventory/page.tsx
+index 5ad25da..94af6ba 100644
+--- a/apps/web/src/app/vendor/inventory/page.tsx
++++ b/apps/web/src/app/vendor/inventory/page.tsx
+@@ -162,6 +162,7 @@ function InventoryLook({
+   return (
+     <div className={cn("flex flex-col gap-2.5", view === "list" && "rounded-xl border border-border bg-card p-3 sm:p-4")}>
+       <CostumeCard
++                  priceShown="rate"
+         costume={costume}
+         variant={view}
+         statusLabel={status.label}
+@@ -328,7 +329,7 @@ export default function VendorInventoryPage() {
+ 
+         <Skeleton className="mt-4 h-12 w-full rounded-xl" />
+ 
+-        <div className="marketplace-card-grid mt-8 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5">
++        <div className="costume-grid mt-8">
+           {Array.from({ length: 4 }).map((_, index) => (
+             <CostumeCardSkeleton key={index} />
+           ))}
+@@ -510,7 +511,7 @@ export default function VendorInventoryPage() {
+             className={cn(
+               view === "list"
+                 ? "flex flex-col gap-3"
+-                : "marketplace-card-grid grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5"
++                : "costume-grid"
+             )}
+           >
+             {visibleCostumes.map((costume) => (
+diff --git a/apps/web/src/app/vendor/page.tsx b/apps/web/src/app/vendor/page.tsx
+index 4539d17..f44a87a 100644
+--- a/apps/web/src/app/vendor/page.tsx
++++ b/apps/web/src/app/vendor/page.tsx
+@@ -645,6 +645,7 @@ function ApprovedOverview({
+               const status = costumeStatusMeta(costume.status);
+               return (
+                 <CostumeCard
++                  priceShown="rate"
+                   key={costume.id}
+                   costume={costume}
+                   statusLabel={status.label}
+diff --git a/apps/web/src/app/vendors/[id]/page.tsx b/apps/web/src/app/vendors/[id]/page.tsx
+index 190a06e..39061b4 100644
+--- a/apps/web/src/app/vendors/[id]/page.tsx
++++ b/apps/web/src/app/vendors/[id]/page.tsx
+@@ -37,7 +37,7 @@ function VendorCostumeTile({ costume }: { costume: ConversationCostumeSummary })
+   return (
+     <article className="group flex flex-col">
+       <Link href={href} className="flex flex-col rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label={`${costume.name}, ${costume.price_or_status}`}>
+-        <div className="costume-card-frame relative aspect-[3/4] w-full overflow-hidden bg-muted">
++        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-muted">
+           {src ? (
+             <img
+               src={src}
+@@ -111,7 +111,7 @@ function ProfileSkeleton() {
+         </div>
+       </header>
+       <div className="marketplace-content">
+-        <div className="marketplace-card-grid grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5">
++        <div className="costume-grid">
+           {Array.from({ length: 6 }).map((_, index) => (
+             <div key={index} className="flex flex-col">
+               <Skeleton className="aspect-[3/4] w-full rounded-none" />
+@@ -228,7 +228,7 @@ export default function VendorPublicProfilePage() {
+         </div>
+ 
+         {profile.costumes.length > 0 ? (
+-          <div className="marketplace-card-grid grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5">
++          <div className="costume-grid">
+             {profile.costumes.map((costume) => (
+               <VendorCostumeTile key={costume.id} costume={costume} />
+             ))}
+diff --git a/apps/web/src/components/CostumeCard.tsx b/apps/web/src/components/CostumeCard.tsx
+index 96d82dd..d5bea8b 100644
+--- a/apps/web/src/components/CostumeCard.tsx
++++ b/apps/web/src/components/CostumeCard.tsx
+@@ -5,7 +5,9 @@ import { ArrowRightIcon, ImageIcon } from "@radix-ui/react-icons";
+ import { resolveApiAsset } from "../lib/assets";
+ import type { Costume } from "../lib/costumes";
+ import { formatPeso } from "../lib/money";
+-import { getCostumePricingSummary } from "../lib/pricing";
++import { costumeField } from "../lib/costumeField";
++import { calculateCostumePrice, getCostumePricingSummary } from "../lib/pricing";
++import { RENTAL_DAYS, rentalWindow } from "../lib/wearDate";
+ import { useAuth } from "@/lib/auth";
+ import { Badge } from "@/components/ui/badge";
+ import { Skeleton } from "@/components/ui/skeleton";
+@@ -16,8 +18,17 @@ import { displayCategory } from "@/components/marketplace/constants";
+ export type { Costume };
+ 
+ function primaryImage(costume: Costume) {
+-  const imgs = costume.CostumeImages || [];
+-  return imgs.find((i) => i.is_primary)?.image_url || imgs[0]?.image_url || "";
++  const images = costume.CostumeImages ?? [];
++  return images.find((image) => image.is_primary) ?? images[0];
++}
++
++/** What a renter pays for a standard rental, or the shop's own rate on shop pages. */
++function cardPrice(costume: Costume, show: "rental" | "rate") {
++  if (show === "rate") {
++    const { amount, label } = getCostumePricingSummary(costume);
++    return { amount, label };
++  }
++  return { amount: calculateCostumePrice(costume, RENTAL_DAYS).subtotal, label: `${RENTAL_DAYS} days` };
+ }
+ 
+ const STATUS_TONE_CLASSES = {
+@@ -36,6 +47,9 @@ interface CostumeCardProps {
+   compact?: boolean;
+   showOwnBadge?: boolean;
+   onWishlistChange?: (costumeId: number, saved: boolean) => void;
++  priceShown?: "rental" | "rate";
++  /** Day the visitor searched for. Carried to the costume page as rental dates. */
++  wear?: string;
+ }
+ 
+ export function CostumeCard({
+@@ -47,12 +61,18 @@ export function CostumeCard({
+   compact = false,
+   showOwnBadge = true,
+   onWishlistChange,
++  priceShown = "rental",
++  wear,
+ }: CostumeCardProps) {
+   const { user } = useAuth();
+-  const img = primaryImage(costume);
+-  const pricingSummary = getCostumePricingSummary(costume);
+-  const shownCategory = displayCategory(costume);
+-  const meta = [shownCategory, costume.size, costume.theme].filter(Boolean);
++  const mainImage = primaryImage(costume);
++  const img = mainImage?.image_url ?? "";
++  const price = cardPrice(costume, priceShown);
++  const shopName = costume.owner?.VendorProfile?.business_name?.trim();
++  const meta = [costume.size ? `Size ${costume.size}` : null, shopName || displayCategory(costume)].filter(Boolean);
++  const href = wear
++    ? `/costumes/${costume.id}?${new URLSearchParams(rentalWindow(wear)).toString()}`
++    : `/costumes/${costume.id}`;
+   const initialSaved = savedIds ? savedIds.has(costume.id) : false;
+   const isOwnCostume = !!user && costume.owner_id === user.id;
+   const showListingBadge = isOwnCostume && showOwnBadge;
+@@ -72,7 +92,7 @@ export function CostumeCard({
+     return (
+       <article className="panel-card group flex overflow-hidden transition-shadow">
+         <Link
+-          href={`/costumes/${costume.id}`}
++          href={href}
+           tabIndex={-1}
+           aria-hidden="true"
+           className="relative w-32 shrink-0 overflow-hidden bg-muted sm:w-40"
+@@ -102,16 +122,16 @@ export function CostumeCard({
+               </div>
+             )}
+             <p className="font-display text-xl font-semibold text-primary">
+-              {formatPeso(pricingSummary.amount)}
+-              <span className="ml-1 text-xs font-normal text-muted-foreground">{pricingSummary.label}</span>
++              {formatPeso(price.amount)}
++              <span className="ml-1 text-xs font-normal text-muted-foreground">{price.label}</span>
+             </p>
+-            <Link href={`/costumes/${costume.id}`} className="block rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
++            <Link href={href} className="block rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+               <h3 className="mt-1 line-clamp-2 text-balance font-display text-lg font-semibold text-foreground transition-colors group-hover:text-primary">
+                 {costume.name}
+               </h3>
+             </Link>
+             {meta.length > 0 && (
+-              <p className="mt-1 truncate text-xs text-muted-foreground">{meta.join(" · ")}</p>
++              <p className="mt-1 truncate text-xs text-muted-foreground">{meta.join(", ")}</p>
+             )}
+           </div>
+ 
+@@ -126,7 +146,7 @@ export function CostumeCard({
+               />
+             )}
+             <Link
+-              href={`/costumes/${costume.id}`}
++              href={href}
+               tabIndex={-1}
+               aria-hidden="true"
+               className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground"
+@@ -139,87 +159,66 @@ export function CostumeCard({
+     );
+   }
+ 
++  const figure = mainImage?.cutout_url;
++
+   return (
+-    <article className="group flex flex-col">
+-      <div
+-        className={cn(
+-          "costume-card-frame relative w-full overflow-hidden bg-muted",
+-          compact ? "aspect-[4/5] rounded-lg" : "aspect-[3/4]"
+-        )}
+-      >
+-        <Link
+-          href={`/costumes/${costume.id}`}
+-          id={`costume-card-${costume.id}`}
+-          tabIndex={-1}
+-          aria-hidden="true"
+-          className="block h-full w-full"
+-        >
+-          {img ? (
++    <article className="group flex min-w-0 flex-col">
++      <div className="relative aspect-[4/5]">
++        {/* The name below is the real link. This one only makes the picture clickable. */}
++        <Link href={href} tabIndex={-1} aria-hidden="true" className="absolute inset-0 block">
++          {figure ? (
++            <>
++              <span className={cn("absolute inset-0 rounded-2xl", costumeField(costume.id))} />
++              <img src={resolveApiAsset(figure)} alt="" loading="lazy" className="costume-figure" />
++            </>
++          ) : img ? (
+             <img
+               src={resolveApiAsset(img)}
+               alt=""
+               loading="lazy"
+-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
++              className="size-full rounded-2xl bg-muted object-cover object-[50%_20%]"
+             />
+           ) : (
+-            <div className="flex h-full w-full items-center justify-center text-muted-foreground/20">
+-              <ImageIcon className={compact ? "size-8" : "size-12"} />
+-            </div>
++            <span className="flex size-full items-center justify-center rounded-2xl bg-muted text-muted-foreground/40">
++              <ImageIcon className="size-10" />
++            </span>
+           )}
+         </Link>
+ 
+         {statusOverlay}
+ 
+         {showListingBadge ? (
+-          <Badge
+-            variant="goldSoft"
+-            className={cn(
+-              "pointer-events-none absolute rounded-md font-medium backdrop-blur-sm",
+-              compact ? "right-2 top-2 text-[9px]" : "right-3 top-3 text-[10px]"
+-            )}
+-          >
++          <Badge variant="goldSoft" className="pointer-events-none absolute right-2.5 top-2.5 rounded-md font-medium">
+             Your listing
+           </Badge>
+         ) : (
+-          <div className={compact ? "absolute right-1.5 top-1.5" : "absolute right-3 top-3"}>
++          <div className="absolute right-2 top-2">
+             <WishlistButton
+               costumeId={costume.id}
+               ownerId={costume.owner_id}
+               initialSaved={initialSaved}
+-              size={compact ? "sm" : "md"}
+               onSavedChange={(saved) => onWishlistChange?.(costume.id, saved)}
++              className="size-11 rounded-full border-0 bg-background text-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+             />
+           </div>
+         )}
+-
+-        {!compact ? (
+-          <span
+-            aria-hidden="true"
+-            className="pointer-events-none absolute bottom-3 right-3 flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md"
+-          >
+-            <ArrowRightIcon className="size-4" />
+-          </span>
+-        ) : null}
+       </div>
+ 
+-      <div className={compact ? "mt-2 space-y-0.5" : "mt-3 space-y-1"}>
+-        <p className={cn("costume-card-price font-display text-primary", compact ? "text-sm" : "text-lg")}>
+-          {formatPeso(pricingSummary.amount)}
+-          <span className="ml-1 text-[10px] font-normal text-muted-foreground">{pricingSummary.label}</span>
++      <div className="mt-3 flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
++        <div className="min-w-0">
++          <h3 className={cn("text-pretty leading-tight", compact ? "text-lg" : "text-lg sm:text-xl")}>
++            <Link href={href} className="rounded-sm underline-offset-4 hover:underline">
++              {costume.name}
++            </Link>
++          </h3>
++          {meta.length > 0 ? <p className="mt-0.5 text-sm text-muted-foreground">{meta.join(", ")}</p> : null}
++        </div>
++        <p className="shrink-0 whitespace-nowrap font-display text-lg font-bold leading-tight sm:text-right">
++          {formatPeso(price.amount)}
++          <span className="ml-1.5 font-sans text-sm font-normal text-muted-foreground sm:ml-0 sm:block">
++            {price.label}
++          </span>
+         </p>
+-        <Link href={`/costumes/${costume.id}`} className="block rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+-          <p
+-            className={cn(
+-              "line-clamp-2 text-balance font-display leading-snug text-foreground transition-colors group-hover:text-primary",
+-              compact ? "text-sm" : "text-base"
+-            )}
+-          >
+-            {costume.name}
+-          </p>
+-        </Link>
+-        {meta.length > 0 && (
+-          <p className="truncate text-[11px] text-muted-foreground">{meta.join(" · ")}</p>
+-        )}
+       </div>
+     </article>
+   );
+@@ -249,20 +248,10 @@ export function CostumeCardSkeleton({ variant = "grid" }: { variant?: "grid" | "
+   }
+ 
+   return (
+-    <article className="flex flex-col" aria-hidden="true">
+-      <div className="costume-card-frame relative aspect-[3/4] w-full overflow-hidden bg-muted">
+-        <div className="costume-loading-shimmer absolute inset-0" />
+-        <Skeleton className="absolute right-3 top-3 size-9 rounded-sm bg-secondary" />
+-        <Skeleton className="absolute bottom-3 right-3 size-9 rounded-full bg-primary/80" />
+-      </div>
+-      <div className="mt-3 space-y-1">
+-        <div className="costume-card-price flex items-baseline gap-1">
+-          <Skeleton className="h-[1.375rem] w-14" />
+-          <Skeleton className="h-2.5 w-14" />
+-        </div>
+-        <Skeleton className="h-5 w-[90%]" />
+-        <Skeleton className="h-[11px] w-[70%]" />
+-      </div>
+-    </article>
++    <div className="flex flex-col" aria-hidden="true">
++      <Skeleton className="aspect-[4/5] w-full rounded-2xl" />
++      <Skeleton className="mt-3 h-6 w-3/4" />
++      <Skeleton className="mt-1.5 h-4 w-1/2" />
++    </div>
+   );
+ }
+diff --git a/apps/web/src/lib/costumeField.ts b/apps/web/src/lib/costumeField.ts
+new file mode 100644
+index 0000000..34a17a5
+--- /dev/null
++++ b/apps/web/src/lib/costumeField.ts
+@@ -0,0 +1,6 @@
++/** Flat colour a cut-out stands on. Steady per costume, so a card never changes colour. */
++const FIELDS = ["bg-brand-gold", "bg-brand-coral", "bg-brand-coral-soft", "bg-brand-field-ink"] as const;
++
++export function costumeField(costumeId: number): (typeof FIELDS)[number] {
++  return FIELDS[Math.abs(costumeId) % FIELDS.length];
++}
+diff --git a/apps/web/src/lib/costumes.ts b/apps/web/src/lib/costumes.ts
+index a7c3253..ba691a0 100644
+--- a/apps/web/src/lib/costumes.ts
++++ b/apps/web/src/lib/costumes.ts
+@@ -7,6 +7,8 @@ export type CostumeImage = {
+   costume_id: number;
+   image_url: string;
+   is_primary: boolean;
++  /** Same photo with the background removed, when there is one. */
++  cutout_url?: string | null;
+ };
+ 
+ export type Costume = {
+@@ -59,8 +61,17 @@ export type CostumeListQuery = Partial<{
+   pageSize: number;
+   priceMin: number;
+   priceMax: number;
++  startDate: string;
++  endDate: string;
+ }>;
+ 
++export type LineUpCostume = {
++  id: number;
++  name: string;
++  category: string | null;
++  cutout_url: string;
++};
++
+ export type CostumeBrowseMeta = {
+   sizes: string[];
+   genders: string[];
+@@ -114,6 +125,10 @@ export function listCostumeBrowseMeta(
+   return apiFetch<CostumeBrowseMeta>(`/api/costumes/meta${toQueryString(query)}`);
+ }
+ 
++export function listLineUp() {
++  return apiFetch<LineUpCostume[]>("/api/costumes/line-up");
++}
++
+ export function getCostume(id: number) {
+   return apiFetch<CostumeDetailResponse>(`/api/costumes/${id}`);
+ }
+diff --git a/apps/web/src/lib/wearDate.test.ts b/apps/web/src/lib/wearDate.test.ts
+new file mode 100644
+index 0000000..37c2d6a
+--- /dev/null
++++ b/apps/web/src/lib/wearDate.test.ts
+@@ -0,0 +1,40 @@
++import { describe, expect, it } from "vitest";
++import {
++  addDays,
++  earliestWearDate,
++  formatWearDate,
++  fromIsoDay,
++  parseWearDate,
++  rentalWindow,
++  toIsoDay,
++} from "./wearDate";
++
++describe("wearDate", () => {
++  it("accepts only real calendar days", () => {
++    expect(parseWearDate("2027-02-13")).toBe("2027-02-13");
++    expect(parseWearDate("2027-02-31")).toBeUndefined();
++    expect(parseWearDate("13/02/2027")).toBeUndefined();
++    expect(parseWearDate(null)).toBeUndefined();
++  });
++
++  it("books the day before through the day after", () => {
++    expect(rentalWindow("2027-03-01")).toEqual({ startDate: "2027-02-28", endDate: "2027-03-02" });
++  });
++
++  it("crosses year ends", () => {
++    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
++  });
++
++  it("starts from tomorrow", () => {
++    expect(earliestWearDate(new Date(2026, 11, 31, 23, 30))).toBe("2027-01-01");
++  });
++
++  it("round-trips a local day", () => {
++    expect(toIsoDay(fromIsoDay("2027-02-13"))).toBe("2027-02-13");
++  });
++
++  it("formats for headings and fields", () => {
++    expect(formatWearDate("2027-02-13")).toBe("Saturday, 13 February");
++    expect(formatWearDate("2027-02-13", "short")).toBe("Sat, 13 Feb");
++  });
++});
+diff --git a/apps/web/src/lib/wearDate.ts b/apps/web/src/lib/wearDate.ts
+new file mode 100644
+index 0000000..db8c6b8
+--- /dev/null
++++ b/apps/web/src/lib/wearDate.ts
+@@ -0,0 +1,47 @@
++/** A rental is three days: it arrives the day before, you wear it, it goes back the day after. */
++export const RENTAL_DAYS = 3;
++
++export type RentalWindow = { startDate: string; endDate: string };
++
++/** Returns the day unchanged when it is a real calendar day written YYYY-MM-DD, else undefined. */
++export function parseWearDate(value: string | null | undefined): string | undefined {
++  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
++  const parsed = new Date(`${value}T00:00:00Z`);
++  if (Number.isNaN(parsed.getTime())) return undefined;
++  return parsed.toISOString().slice(0, 10) === value ? value : undefined;
++}
++
++export function addDays(iso: string, days: number): string {
++  const date = new Date(`${iso}T00:00:00Z`);
++  date.setUTCDate(date.getUTCDate() + days);
++  return date.toISOString().slice(0, 10);
++}
++
++export function rentalWindow(wear: string): RentalWindow {
++  return { startDate: addDays(wear, -1), endDate: addDays(wear, 1) };
++}
++
++/** Calendar day in the visitor's own time zone. */
++export function toIsoDay(date: Date): string {
++  const month = String(date.getMonth() + 1).padStart(2, "0");
++  const day = String(date.getDate()).padStart(2, "0");
++  return `${date.getFullYear()}-${month}-${day}`;
++}
++
++export function fromIsoDay(iso: string): Date {
++  const [year, month, day] = iso.split("-").map(Number);
++  return new Date(year, month - 1, day);
++}
++
++/** Tomorrow: the costume has to arrive the day before it is worn. */
++export function earliestWearDate(today: Date): string {
++  return addDays(toIsoDay(today), 1);
++}
++
++export function formatWearDate(iso: string, style: "long" | "short" = "long"): string {
++  const date = new Date(`${iso}T00:00:00Z`);
++  const part = (options: Intl.DateTimeFormatOptions) =>
++    new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" }).format(date);
++  const width = style;
++  return `${part({ weekday: width })}, ${date.getUTCDate()} ${part({ month: width })}`;
++}

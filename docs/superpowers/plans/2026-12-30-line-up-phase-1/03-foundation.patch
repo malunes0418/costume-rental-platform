@@ -1,0 +1,842 @@
+diff --git a/apps/web/src/app/admin/layout.tsx b/apps/web/src/app/admin/layout.tsx
+index 03e63d6..b26ffd9 100644
+--- a/apps/web/src/app/admin/layout.tsx
++++ b/apps/web/src/app/admin/layout.tsx
+@@ -78,7 +78,7 @@ function AdminSidebar({
+         <div className="space-y-2">
+           <BrandLogo
+             size="md"
+-            className="[&_.text-foreground]:text-[oklch(0.94_0.012_60)]"
++            tone="dark"
+           />
+           <p className="pl-1 text-[9px] font-semibold uppercase tracking-[0.28em] text-primary">
+             Ops console
+diff --git a/apps/web/src/app/globals.css b/apps/web/src/app/globals.css
+index 905dd8d..e905b10 100644
+--- a/apps/web/src/app/globals.css
++++ b/apps/web/src/app/globals.css
+@@ -27,6 +27,8 @@
+   --color-brand-gold: var(--brand-gold);
+   --color-brand-gold-soft: var(--brand-gold-soft);
+   --color-brand-ink: var(--brand-ink);
++  --color-brand-cream: var(--brand-cream);
++  --color-brand-field-ink: var(--brand-field-ink);
+ 
+   --font-sans: var(--font-sans);
+   --font-display: var(--font-display);
+@@ -41,6 +43,10 @@
+     --brand-gold: oklch(0.80 0.12 80);
+     --brand-gold-soft: oklch(0.95 0.05 85);
+     --brand-ink: oklch(0.17 0.02 30);
++    /* Text on coral and ink fields. Same cream in both themes. */
++    --brand-cream: oklch(0.98 0.012 60);
++    /* Ink as a field colour. Lifted in .dark so it still shows on the page. */
++    --brand-field-ink: var(--brand-ink);
+ 
+     /* Light mode — Warm Canvas */
+     --background: oklch(0.98 0.012 60);
+@@ -83,6 +89,7 @@
+     /* Dark mode — Dark Stage */
+     --brand-coral-soft: oklch(0.28 0.04 28);
+     --brand-gold-soft: oklch(0.26 0.04 85);
++    --brand-field-ink: oklch(0.25 0.02 30);
+     --background: oklch(0.16 0.015 30);
+     --foreground: oklch(0.94 0.012 60);
+ 
+@@ -147,8 +154,8 @@
+ /* ─── Typography ─── */
+ .font-display {
+   font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+-  font-weight: 600;
+-  letter-spacing: -0.03em;
++  font-weight: 700;
++  letter-spacing: -0.015em;
+ }
+ 
+ h1,
+@@ -156,9 +163,9 @@ h2,
+ h3,
+ h4 {
+   font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+-  font-weight: 600;
+-  line-height: 1.12;
+-  letter-spacing: -0.03em;
++  font-weight: 700;
++  line-height: 1.08;
++  letter-spacing: -0.015em;
+ }
+ 
+ /* Scrollbar */
+@@ -515,12 +522,6 @@ h4 {
+   position: sticky;
+   top: 0;
+   z-index: 50;
+-  background:
+-    linear-gradient(
+-      180deg,
+-      color-mix(in oklch, var(--card) 92%, var(--background)) 0%,
+-      var(--background) 100%
+-    );
+   transition:
+     box-shadow var(--dur-slow) var(--ease-out-expo),
+     border-color var(--dur-slow) var(--ease-out-expo),
+@@ -551,24 +552,6 @@ h4 {
+   }
+ }
+ 
+-.navbar-stage-line {
+-  position: absolute;
+-  bottom: 0;
+-  left: 50%;
+-  width: min(88%, 56rem);
+-  height: 2px;
+-  transform: translateX(-50%);
+-  pointer-events: none;
+-  background: linear-gradient(
+-    90deg,
+-    transparent,
+-    oklch(0.68 0.16 28 / 0.45) 18%,
+-    oklch(0.80 0.12 80 / 0.6) 50%,
+-    oklch(0.68 0.16 28 / 0.45) 82%,
+-    transparent
+-  );
+-}
+-
+ .navbar-search-rail {
+   background: color-mix(in oklch, var(--muted) 55%, var(--card));
+   border: 1px solid color-mix(in oklch, var(--border) 90%, var(--primary) 8%);
+@@ -585,7 +568,6 @@ h4 {
+ }
+ 
+ .navbar-category-rail {
+-  background: color-mix(in oklch, var(--muted) 35%, var(--background));
+   scrollbar-width: none;
+   mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent);
+ }
+@@ -656,6 +638,20 @@ h4 {
+   transform: scale(0.96);
+ }
+ 
++.navbar-link {
++  display: inline-flex;
++  min-height: 2.75rem;
++  align-items: center;
++  font-weight: 600;
++  text-underline-offset: 0.35em;
++}
++
++.navbar-link:hover {
++  text-decoration: underline;
++  text-decoration-color: var(--primary);
++  text-decoration-thickness: 3px;
++}
++
+ .navbar-category-pill {
+   display: inline-flex;
+   align-items: center;
+@@ -664,10 +660,8 @@ h4 {
+   white-space: nowrap;
+   border-radius: 9999px;
+   padding: 0.375rem 0.875rem;
+-  font-size: 0.6875rem;
++  font-size: 0.875rem;
+   font-weight: 600;
+-  letter-spacing: 0.14em;
+-  text-transform: uppercase;
+   transition:
+     color var(--dur-slow) var(--ease-out-expo),
+     background var(--dur-slow) var(--ease-out-expo),
+@@ -705,6 +699,60 @@ h4 {
+   }
+ }
+ 
++/* ─── Home page ─── */
++.home-section {
++  @apply mx-auto w-full max-w-[1400px] px-4 py-16 md:px-6 md:py-20;
++}
++
++.home-heading {
++  font-size: clamp(2.125rem, 3.6vw, 3.25rem);
++  font-weight: 800;
++  line-height: 1.02;
++}
++
++.line-up-stage {
++  display: flex;
++  height: clamp(14rem, 34vw, 31rem);
++  align-items: flex-end;
++  justify-content: center;
++  overflow: hidden;
++  padding-bottom: 1.4%;
++  background: linear-gradient(to top, var(--brand-gold) 13%, transparent 13%);
++}
++
++.line-up-figure {
++  width: auto;
++  min-width: 0;
++  flex: 0 1 auto;
++  margin-inline: -0.8%;
++  object-fit: contain;
++  object-position: bottom;
++  animation: fadeUp var(--dur-slow) var(--ease-out-expo) both;
++}
++
++/* Everyone fits on a wide screen. Narrower ones drop figures so the rest stay big. */
++@media (max-width: 1023px) {
++  .line-up-figure:nth-child(n + 6) {
++    display: none;
++  }
++}
++
++@media (max-width: 639px) {
++  .line-up-figure:nth-child(n + 5) {
++    display: none;
++  }
++}
++
++@media (prefers-reduced-motion: reduce) {
++  .line-up-figure {
++    animation: none;
++  }
++
++  .costume-figure {
++    transition: none;
++  }
++}
++
+ /* ─── Marketplace shell ─── */
+ :root {
+   --surface-page: var(--muted);
+@@ -715,10 +763,7 @@ h4 {
+ .marketplace-shell {
+   --navbar-height: 7.5rem;
+   min-height: 100vh;
+-  background:
+-    radial-gradient(ellipse 70% 45% at 100% 0%, oklch(0.68 0.16 28 / 0.06), transparent 55%),
+-    radial-gradient(ellipse 55% 40% at 0% 100%, oklch(0.80 0.12 80 / 0.05), transparent 50%),
+-    color-mix(in oklch, var(--muted) 40%, var(--background));
++  background: var(--background);
+ }
+ 
+ .marketplace-hero-glow {
+@@ -769,74 +814,47 @@ h4 {
+   box-shadow: 0 2px 8px oklch(0.68 0.16 28 / 0.22);
+ }
+ 
+-.marketplace-card-grid > * {
+-  animation: fadeUp var(--dur-slow) var(--ease-out-expo) both;
+-}
+-
+-.marketplace-card-grid > *:nth-child(1) { animation-delay: 0ms; }
+-.marketplace-card-grid > *:nth-child(2) { animation-delay: 40ms; }
+-.marketplace-card-grid > *:nth-child(3) { animation-delay: 80ms; }
+-.marketplace-card-grid > *:nth-child(4) { animation-delay: 120ms; }
+-.marketplace-card-grid > *:nth-child(5) { animation-delay: 160ms; }
+-.marketplace-card-grid > *:nth-child(6) { animation-delay: 200ms; }
+-.marketplace-card-grid > *:nth-child(n+7) { animation-delay: 240ms; }
+-
+-.costume-card-frame {
+-  position: relative;
+-  overflow: hidden;
+-  border-radius: 0.75rem;
+-  border: 1px solid var(--border);
+-  background: color-mix(in oklch, var(--muted) 60%, var(--card));
+-  transition:
+-    box-shadow var(--dur-slow) var(--ease-out-expo),
+-    border-color var(--dur-slow) var(--ease-out-expo),
+-    transform var(--dur-slow) var(--ease-out-expo);
++.costume-grid {
++  display: grid;
++  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr));
++  gap: 2.75rem 0.875rem;
+ }
+ 
+-.costume-card-frame::after {
+-  content: "";
+-  position: absolute;
+-  bottom: 0;
+-  left: 50%;
+-  width: 72%;
+-  height: 2px;
+-  transform: translateX(-50%) scaleX(0.6);
+-  opacity: 0;
+-  pointer-events: none;
+-  background: linear-gradient(
+-    90deg,
+-    transparent,
+-    oklch(0.68 0.16 28 / 0.5) 30%,
+-    oklch(0.80 0.12 80 / 0.55) 50%,
+-    oklch(0.68 0.16 28 / 0.5) 70%,
+-    transparent
+-  );
+-  transition:
+-    opacity var(--dur-slow) var(--ease-out-expo),
+-    transform var(--dur-slow) var(--ease-out-expo);
++@media (min-width: 640px) {
++  .costume-grid {
++    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
++    gap: 4rem 1.5rem;
++  }
+ }
+ 
+-.group:hover .costume-card-frame {
+-  border-color: color-mix(in oklch, var(--primary) 22%, var(--border));
+-  box-shadow: var(--shadow-coral);
+-  transform: translateY(-2px);
++/* Eight cards: two or four across, so the last row is always full. */
++.costume-grid--home {
++  grid-template-columns: repeat(2, minmax(0, 1fr));
+ }
+ 
+-.group:hover .costume-card-frame::after {
+-  opacity: 1;
+-  transform: translateX(-50%) scaleX(1);
++@media (min-width: 1024px) {
++  .costume-grid--home {
++    grid-template-columns: repeat(4, minmax(0, 1fr));
++  }
+ }
+ 
+-.costume-card-price {
+-  display: inline-flex;
+-  align-items: baseline;
+-  gap: 0.25rem;
+-  border-radius: 0.5rem;
+-  padding: 0.125rem 0.375rem 0.125rem 0;
++/* The figure stands taller than its field, so its head breaks the top edge. */
++.costume-figure {
++  position: absolute;
++  bottom: 0;
++  left: 50%;
++  height: 106%;
++  width: auto;
++  max-width: 114%;
++  object-fit: contain;
++  object-position: bottom;
++  transform: translateX(-50%);
++  transform-origin: bottom center;
++  transition: transform 260ms var(--ease-out-expo);
+ }
+ 
+-.group:hover .costume-card-price {
+-  background: color-mix(in oklch, var(--brand-coral-soft) 65%, transparent);
++.group:hover .costume-figure {
++  transform: translateX(-50%) scale(1.035);
+ }
+ 
+ .marketplace-empty-stage {
+@@ -901,7 +919,6 @@ h4 {
+ }
+ 
+ @media (prefers-reduced-motion: reduce) {
+-  .marketplace-card-grid > *,
+   .animate-fade-up,
+   .animate-fade-up-delay-1,
+   .animate-fade-up-delay-2,
+@@ -925,10 +942,6 @@ h4 {
+     opacity: 0.35;
+     transform: none;
+   }
+-
+-  .group:hover .costume-card-frame {
+-    transform: none;
+-  }
+ }
+ 
+ .page-bg {
+diff --git a/apps/web/src/app/layout.tsx b/apps/web/src/app/layout.tsx
+index a3799ad..111e592 100644
+--- a/apps/web/src/app/layout.tsx
++++ b/apps/web/src/app/layout.tsx
+@@ -1,7 +1,8 @@
+ import type { Metadata } from "next";
+-import { Host_Grotesk, Source_Sans_3 } from "next/font/google";
++import { Figtree, Gabarito } from "next/font/google";
+ 
+ import { Toaster } from "@/components/ui/sonner";
++import { SiteFooter } from "../components/SiteFooter";
+ import { ConditionalNavbar } from "../components/ConditionalNavbar";
+ import { ThemeProvider } from "../components/theme-provider";
+ import { MessengerDock } from "../components/chat/MessengerDock";
+@@ -10,13 +11,13 @@ import { MessengerProvider } from "../lib/MessengerContext";
+ import { AuthProvider } from "../lib/auth";
+ import "./globals.css";
+ 
+-const sourceSans = Source_Sans_3({
++const figtree = Figtree({
+   variable: "--font-sans",
+   subsets: ["latin"],
+   weight: ["400", "500", "600", "700"],
+ });
+ 
+-const hostGrotesk = Host_Grotesk({
++const gabarito = Gabarito({
+   variable: "--font-display",
+   subsets: ["latin"],
+   weight: ["500", "600", "700", "800"],
+@@ -24,11 +25,11 @@ const hostGrotesk = Host_Grotesk({
+ 
+ export const metadata: Metadata = {
+   title: {
+-    default: "SnapCos - Premium Costume Rentals",
++    default: "SnapCos | Costume rentals",
+     template: "%s | SnapCos",
+   },
+   description:
+-    "Snap into character. Browse looks by size, theme, and budget, then book with the house that owns them.",
++    "Rent costumes from independent shops across Metro Manila. Search by character, size and the day you need it.",
+   keywords: ["costume rental", "cosplay", "party costumes", "theatrical costumes"],
+   icons: {
+     icon: "/icon.png",
+@@ -36,15 +37,15 @@ export const metadata: Metadata = {
+     shortcut: "/icon.png",
+   },
+   openGraph: {
+-    title: "SnapCos - Premium Costume Rentals",
+-    description: "Snap into character. Browse looks by size, theme, and budget.",
++    title: "SnapCos | Costume rentals",
++    description: "Rent costumes for the day you need them.",
+     type: "website",
+     images: ["/brand/snapcos-lockup.png"],
+   },
+   twitter: {
+     card: "summary_large_image",
+-    title: "SnapCos - Premium Costume Rentals",
+-    description: "Snap into character. Browse looks by size, theme, and budget.",
++    title: "SnapCos | Costume rentals",
++    description: "Rent costumes for the day you need them.",
+     images: ["/brand/snapcos-lockup.png"],
+   },
+ };
+@@ -55,7 +56,7 @@ export default function RootLayout({
+   return (
+     <html
+       lang="en"
+-      className={`${sourceSans.variable} ${hostGrotesk.variable} h-full`}
++      className={`${figtree.variable} ${gabarito.variable} h-full`}
+       suppressHydrationWarning
+     >
+       <body className="min-h-full flex flex-col bg-background text-foreground">
+@@ -70,21 +71,8 @@ export default function RootLayout({
+               <CartProvider>
+                 <ConditionalNavbar />
+                 <div className="flex flex-1 flex-col">{children}</div>
++                <SiteFooter />
+                 <Toaster position="top-right" />
+-                <div
+-                  aria-hidden="true"
+-                  style={{
+-                    position: "fixed",
+-                    inset: 0,
+-                    pointerEvents: "none",
+-                    zIndex: 9999,
+-                    opacity: 0.025,
+-                    backgroundImage:
+-                      "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E\")",
+-                    backgroundRepeat: "repeat",
+-                    backgroundSize: "128px",
+-                  }}
+-                />
+                 <MessengerDock />
+               </CartProvider>
+             </MessengerProvider>
+diff --git a/apps/web/src/components/ConditionalNavbar.tsx b/apps/web/src/components/ConditionalNavbar.tsx
+index 5434529..cceb11e 100644
+--- a/apps/web/src/components/ConditionalNavbar.tsx
++++ b/apps/web/src/components/ConditionalNavbar.tsx
+@@ -2,24 +2,13 @@
+ 
+ import { Suspense } from "react";
+ import { usePathname } from "next/navigation";
++import { hasStorefrontChrome } from "@/lib/storefrontPaths";
+ import { Navbar } from "./Navbar";
+ 
+-function isVendorConsolePath(pathname: string) {
+-  return pathname === "/vendor" || pathname.startsWith("/vendor/");
+-}
+-
+ function ConditionalNavbarInner() {
+   const pathname = usePathname();
+ 
+-  if (
+-    pathname.startsWith("/admin") ||
+-    pathname.startsWith("/oauth") ||
+-    pathname === "/login" ||
+-    pathname === "/register" ||
+-    isVendorConsolePath(pathname)
+-  ) {
+-    return null;
+-  }
++  if (!hasStorefrontChrome(pathname)) return null;
+ 
+   return <Navbar />;
+ }
+diff --git a/apps/web/src/components/SiteFooter.tsx b/apps/web/src/components/SiteFooter.tsx
+new file mode 100644
+index 0000000..4a7755c
+--- /dev/null
++++ b/apps/web/src/components/SiteFooter.tsx
+@@ -0,0 +1,58 @@
++"use client";
++
++import Link from "next/link";
++import { usePathname } from "next/navigation";
++import { BrandLogo } from "@/components/brand/BrandLogo";
++import { BROWSE_ALL_HREF } from "@/lib/browseView";
++import { hasStorefrontChrome } from "@/lib/storefrontPaths";
++
++const GROUPS = [
++  {
++    title: "Rent",
++    links: [
++      { href: BROWSE_ALL_HREF, label: "Browse costumes" },
++      { href: "/reservations", label: "My bookings" },
++      { href: "/wishlist", label: "Wishlist" },
++    ],
++  },
++  {
++    title: "Shops",
++    links: [
++      { href: "/vendor", label: "Rent out your costumes" },
++      { href: "/vendor/subscription", label: "Shop plan" },
++    ],
++  },
++] as const;
++
++export function SiteFooter() {
++  const pathname = usePathname();
++  // Messages fills the screen below the header, so a footer would push it out of view.
++  if (!hasStorefrontChrome(pathname) || pathname.startsWith("/messages")) return null;
++
++  return (
++    <footer className="bg-brand-field-ink text-brand-cream">
++      <div className="mx-auto flex max-w-[1400px] flex-wrap gap-x-16 gap-y-10 px-4 py-14 md:px-6">
++        <div className="flex-[1_1_16rem]">
++          <BrandLogo size="lg" tone="dark" />
++          <p className="mt-4 max-w-[32ch] opacity-85">
++            Costumes from independent shops, booked for the day you need them.
++          </p>
++        </div>
++        {GROUPS.map((group) => (
++          <nav key={group.title} aria-label={group.title} className="min-w-36">
++            <p className="font-bold text-brand-gold">{group.title}</p>
++            <ul className="mt-2">
++              {group.links.map((link) => (
++                <li key={link.href}>
++                  <Link href={link.href} className="inline-block py-1.5 underline-offset-4 hover:underline">
++                    {link.label}
++                  </Link>
++                </li>
++              ))}
++            </ul>
++          </nav>
++        ))}
++      </div>
++    </footer>
++  );
++}
+diff --git a/apps/web/src/components/brand/BrandLogo.tsx b/apps/web/src/components/brand/BrandLogo.tsx
+index 57e9876..06c43f4 100644
+--- a/apps/web/src/components/brand/BrandLogo.tsx
++++ b/apps/web/src/components/brand/BrandLogo.tsx
+@@ -1,7 +1,6 @@
+ import Image from "next/image";
+ import Link from "next/link";
+ 
+-import { BrandWordmark } from "@/components/brand/BrandWordmark";
+ import { cn } from "@/lib/utils";
+ 
+ type BrandLogoVariant = "full" | "mark";
+@@ -13,25 +12,27 @@ type BrandLogoProps = {
+   priority?: boolean;
+   size?: BrandLogoSize;
+   variant?: BrandLogoVariant;
++  /** "auto" follows the theme. "dark" is for surfaces that are dark in both themes. */
++  tone?: "auto" | "dark";
+ };
+ 
++const LOCKUP_IMAGE = {
++  light: "/brand/snapcos-lockup-light.png",
++  dark: "/brand/snapcos-lockup-dark.png",
++  width: 1520,
++  height: 555,
++} as const;
++
+ const MARK_IMAGE = {
+   light: "/brand/snapcos-mark.png",
+-  dark: "/brand/snapcos-mark-dark.png",
+   width: 445,
+   height: 555,
+ } as const;
+ 
+ const LOCKUP_CLASSES: Record<BrandLogoSize, string> = {
+-  sm: "h-8 gap-1.5",
+-  md: "h-9 gap-2",
+-  lg: "h-11 gap-2.5",
+-};
+-
+-const LOCKUP_MARK_CLASSES: Record<BrandLogoSize, string> = {
+-  sm: "h-[1.65rem] w-auto",
+-  md: "h-[1.85rem] w-auto",
+-  lg: "h-[2.25rem] w-auto",
++  sm: "h-9",
++  md: "h-10 md:h-12",
++  lg: "h-16",
+ };
+ 
+ const MARK_BOX_CLASSES: Record<BrandLogoSize, string> = {
+@@ -46,83 +47,49 @@ const MARK_IMAGE_CLASSES: Record<BrandLogoSize, string> = {
+   lg: "size-7",
+ };
+ 
+-function BrandMarkGraphic({
+-  priority = false,
+-  className,
+-  onDarkBackground = false,
+-}: {
+-  priority?: boolean;
+-  className?: string;
+-  /** When true, swaps to a light-toned mark on dark surfaces (e.g. navbar lockup). */
+-  onDarkBackground?: boolean;
+-}) {
+-  const imageProps = {
+-    alt: "",
+-    "aria-hidden": true as const,
+-    height: MARK_IMAGE.height,
+-    priority,
+-    width: MARK_IMAGE.width,
+-  };
+-
+-  if (!onDarkBackground) {
+-    return (
+-      <Image
+-        {...imageProps}
+-        className={cn("shrink-0 object-contain", className)}
+-        src={MARK_IMAGE.light}
+-      />
+-    );
+-  }
+-
+-  return (
+-    <span className={cn("inline-flex shrink-0 items-center", className)}>
+-      <span className="inline-flex h-full dark:hidden">
+-        <Image
+-          {...imageProps}
+-          className="h-full w-auto object-contain"
+-          src={MARK_IMAGE.light}
+-        />
+-      </span>
+-      <span className="hidden h-full dark:inline-flex">
+-        <Image
+-          {...imageProps}
+-          className="h-full w-auto object-contain"
+-          src={MARK_IMAGE.dark}
+-        />
+-      </span>
+-    </span>
+-  );
+-}
+-
+ function BrandMark({ priority = false, size = "md" }: Pick<BrandLogoProps, "priority" | "size">) {
+   return (
+     <span
+       className={cn(
+-        "inline-flex shrink-0 items-center justify-center border border-black/5 bg-[oklch(0.97_0.01_30)] shadow-[0_1px_0_rgba(15,23,42,0.05),0_8px_20px_rgba(15,23,42,0.08)] dark:border-white/10 dark:bg-[oklch(0.92_0.01_30)] dark:shadow-[0_1px_0_rgba(255,255,255,0.04),0_10px_22px_rgba(0,0,0,0.32)]",
++        "inline-flex shrink-0 items-center justify-center border border-black/5 bg-[oklch(0.97_0.01_30)] dark:border-white/10 dark:bg-[oklch(0.92_0.01_30)]",
+         MARK_BOX_CLASSES[size]
+       )}
+     >
+-      <BrandMarkGraphic
+-        className={MARK_IMAGE_CLASSES[size]}
+-        priority={priority}
++      <Image
++        alt="SnapCos"
++        className={cn("shrink-0 object-contain", MARK_IMAGE_CLASSES[size])}
++        height={MARK_IMAGE.height}
++        preload={priority}
++        src={MARK_IMAGE.light}
++        width={MARK_IMAGE.width}
+       />
+     </span>
+   );
+ }
+ 
+-function BrandLockup({ priority = false, size = "md" }: Pick<BrandLogoProps, "priority" | "size">) {
++/** The real artwork. The hidden half has display:none, so screen readers hear the name once. */
++function BrandLockup({
++  priority = false,
++  size = "md",
++  tone = "auto",
++}: Pick<BrandLogoProps, "priority" | "size" | "tone">) {
++  const shared = {
++    alt: "SnapCos",
++    height: LOCKUP_IMAGE.height,
++    loading: priority ? ("eager" as const) : ("lazy" as const),
++    sizes: "180px",
++    width: LOCKUP_IMAGE.width,
++  };
++  const imageClass = cn("w-auto max-w-none", LOCKUP_CLASSES[size]);
++
++  if (tone === "dark") {
++    return <Image {...shared} className={imageClass} src={LOCKUP_IMAGE.dark} />;
++  }
+   return (
+-    <span
+-      aria-label="SnapCos"
+-      className={cn("inline-flex items-center select-none", LOCKUP_CLASSES[size])}
+-    >
+-      <BrandMarkGraphic
+-        className={LOCKUP_MARK_CLASSES[size]}
+-        onDarkBackground
+-        priority={priority}
+-      />
+-      <BrandWordmark size={size} />
+-    </span>
++    <>
++      <Image {...shared} className={cn(imageClass, "dark:hidden")} src={LOCKUP_IMAGE.light} />
++      <Image {...shared} className={cn(imageClass, "hidden dark:block")} src={LOCKUP_IMAGE.dark} />
++    </>
+   );
+ }
+ 
+@@ -132,12 +99,13 @@ export function BrandLogo({
+   priority = false,
+   size = "md",
+   variant = "full",
++  tone = "auto",
+ }: BrandLogoProps) {
+   const mark =
+     variant === "mark" ? (
+       <BrandMark priority={priority} size={size} />
+     ) : (
+-      <BrandLockup priority={priority} size={size} />
++      <BrandLockup priority={priority} size={size} tone={tone} />
+     );
+   if (!href) {
+     return <span className={cn("inline-flex items-center", className)}>{mark}</span>;
+@@ -145,7 +113,7 @@ export function BrandLogo({
+   return (
+     <Link
+       href={href}
+-      aria-label="SnapCos, back to the catalog"
++      aria-label="SnapCos home"
+       className={cn(
+         "inline-flex items-center rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+         className
+diff --git a/apps/web/src/components/brand/BrandWordmark.tsx b/apps/web/src/components/brand/BrandWordmark.tsx
+deleted file mode 100644
+index 07e9aa0..0000000
+--- a/apps/web/src/components/brand/BrandWordmark.tsx
++++ /dev/null
+@@ -1,62 +0,0 @@
+-import { Sparkle } from "@/components/brand/Sparkle";
+-import { cn } from "@/lib/utils";
+-
+-type BrandWordmarkSize = "sm" | "md" | "lg";
+-
+-const WORDMARK_CLASSES: Record<BrandWordmarkSize, string> = {
+-  sm: "text-[1.125rem] leading-none",
+-  md: "text-[1.25rem] leading-none",
+-  lg: "text-[1.5rem] leading-none",
+-};
+-
+-function SnapA({ className }: { className?: string }) {
+-  return (
+-    <span
+-      className={cn(
+-        "relative mx-[0.02em] inline-flex w-[0.52em] flex-col items-center justify-end align-baseline",
+-        className
+-      )}
+-      aria-hidden="true"
+-    >
+-      <svg viewBox="0 0 12 10" className="h-[0.7em] w-full text-current">
+-        <path
+-          d="M1.25 8.75 6 1.75 10.75 8.75"
+-          fill="none"
+-          stroke="currentColor"
+-          strokeLinecap="round"
+-          strokeLinejoin="round"
+-          strokeWidth="1.85"
+-        />
+-      </svg>
+-      <Sparkle
+-        animated={false}
+-        className="absolute -bottom-[0.42em] left-1/2 size-[0.42em] -translate-x-1/2"
+-        size="sm"
+-      />
+-    </span>
+-  );
+-}
+-
+-type BrandWordmarkProps = {
+-  className?: string;
+-  size?: BrandWordmarkSize;
+-};
+-
+-/** Text lockup — uses site sans so it stays in sync with typography changes. */
+-export function BrandWordmark({ className, size = "md" }: BrandWordmarkProps) {
+-  return (
+-    <span
+-      className={cn(
+-        "inline-flex items-baseline font-sans font-bold tracking-tight",
+-        WORDMARK_CLASSES[size],
+-        className
+-      )}
+-      style={{ fontFamily: "var(--font-sans), system-ui, sans-serif" }}
+-    >
+-      <span className="text-foreground">Sn</span>
+-      <SnapA className="text-foreground" />
+-      <span className="text-foreground">p</span>
+-      <span className="text-primary">Cos</span>
+-    </span>
+-  );
+-}
+diff --git a/apps/web/src/lib/browseView.test.ts b/apps/web/src/lib/browseView.test.ts
+new file mode 100644
+index 0000000..0b37fba
+--- /dev/null
++++ b/apps/web/src/lib/browseView.test.ts
+@@ -0,0 +1,17 @@
++import { describe, expect, it } from "vitest";
++import { BROWSE_ALL_HREF, isLandingView } from "./browseView";
++
++describe("isLandingView", () => {
++  it("is the home page with nothing chosen", () => {
++    expect(isLandingView("/", new URLSearchParams())).toBe(true);
++  });
++
++  it("gives way to results once anything is chosen", () => {
++    expect(isLandingView("/", new URLSearchParams("wear=2027-02-13"))).toBe(false);
++    expect(isLandingView("/", new URLSearchParams(BROWSE_ALL_HREF.slice(2)))).toBe(false);
++  });
++
++  it("is never true on other pages", () => {
++    expect(isLandingView("/wishlist", new URLSearchParams())).toBe(false);
++  });
++});
+diff --git a/apps/web/src/lib/browseView.ts b/apps/web/src/lib/browseView.ts
+new file mode 100644
+index 0000000..391f3c0
+--- /dev/null
++++ b/apps/web/src/lib/browseView.ts
+@@ -0,0 +1,8 @@
++type ReadableParams = { toString(): string };
++
++/** The home page shows until the visitor searches, filters or asks for everything. */
++export function isLandingView(pathname: string, params: ReadableParams): boolean {
++  return pathname === "/" && params.toString() === "";
++}
++
++export const BROWSE_ALL_HREF = "/?browse=all";
+diff --git a/apps/web/src/lib/storefrontPaths.ts b/apps/web/src/lib/storefrontPaths.ts
+new file mode 100644
+index 0000000..a6b9624
+--- /dev/null
++++ b/apps/web/src/lib/storefrontPaths.ts
+@@ -0,0 +1,6 @@
++/** Pages that carry the renter header and footer. Admin, shop console and sign-in have their own. */
++export function hasStorefrontChrome(pathname: string): boolean {
++  if (pathname === "/vendor" || pathname.startsWith("/vendor/")) return false;
++  if (pathname === "/login" || pathname === "/register") return false;
++  return !pathname.startsWith("/admin") && !pathname.startsWith("/oauth");
++}

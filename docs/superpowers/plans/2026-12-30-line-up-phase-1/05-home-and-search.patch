@@ -1,0 +1,2159 @@
+diff --git a/apps/web/e2e/specs/browse.spec.ts b/apps/web/e2e/specs/browse.spec.ts
+index d9ef43d..c4c415a 100644
+--- a/apps/web/e2e/specs/browse.spec.ts
++++ b/apps/web/e2e/specs/browse.spec.ts
+@@ -5,7 +5,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
+ 
+ test("browse search opens a costume detail", async ({ page }) => {
+   await page.goto("/");
+-  const search = page.getByLabel("Search costumes").first();
++  const search = page.getByRole("textbox", { name: "Who do you want to be?" });
+   await search.fill("a");
+   await search.press("Enter");
+   await expect(page).toHaveURL(/q=/);
+@@ -29,3 +29,31 @@ test("guest reserve goes to login", async ({ page }) => {
+ 
+   await expect(page).toHaveURL(/\/login/);
+ });
++
++test("a day picked on the home page follows through to booking", async ({ page }) => {
++  await page.goto("/");
++  await page.getByRole("button", { name: /Day you’ll wear it/ }).click();
++  const calendar = page.locator("[data-slot=calendar]");
++  await calendar.getByRole("button", { name: /next month/i }).click();
++  await calendar.getByRole("button", { name: /\b15(th|,)/ }).click();
++  await page.getByRole("button", { name: "Show what’s free" }).click();
++
++  await expect(page).toHaveURL(/wear=\d{4}-\d{2}-15/);
++  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Free on .+, 15 /);
++
++  const card = page.locator('a[href^="/costumes/"]').first();
++  await expect(card).toHaveAttribute("href", /startDate=\d{4}-\d{2}-14&endDate=\d{4}-\d{2}-16/);
++  await card.click();
++  await expect(page.getByRole("button", { name: /14, \d{4}/ })).toBeVisible();
++  await expect(page.getByRole("button", { name: /16, \d{4}/ })).toBeVisible();
++});
++
++test("the home page offers the full list and a category", async ({ page }) => {
++  await page.goto("/");
++  await expect(page.getByRole("heading", { level: 1, name: "Snap into character" })).toBeVisible();
++  await page.getByRole("link", { name: /^See all/ }).click();
++  await expect(page.getByRole("heading", { level: 1, name: "All costumes" })).toBeVisible();
++  await page.goBack();
++  await page.getByRole("link", { name: "Superheroes" }).click();
++  await expect(page.getByRole("heading", { level: 1, name: "Superheroes" })).toBeVisible();
++});
+diff --git a/apps/web/src/app/page.tsx b/apps/web/src/app/page.tsx
+index 2be385d..1a7a848 100644
+--- a/apps/web/src/app/page.tsx
++++ b/apps/web/src/app/page.tsx
+@@ -1,463 +1,54 @@
+ "use client";
+ 
++import { Suspense, useEffect, useState } from "react";
+ import { useRouter, useSearchParams } from "next/navigation";
+-import { useCallback, useEffect, useMemo, useState, Suspense } from "react";
+-import { ApiError } from "../lib/api";
+-import { CostumeCard, CostumeCardSkeleton } from "../components/CostumeCard";
+-import { listCostumeBrowseMeta, listCostumes, type Costume, type CostumeBrowseMeta, type CostumeListQuery } from "../lib/costumes";
+-import { myWishlist } from "../lib/account";
+-import { useAuth } from "../lib/auth";
+-import { Button } from "@/components/ui/button";
+-import { LoadFailure } from "@/components/feedback/LoadFailure";
+-import {
+-  ChevronLeftIcon as ChevronLeft,
+-  ChevronRightIcon as ChevronRight,
+-} from "@radix-ui/react-icons";
+-import { cn } from "@/lib/utils";
+-import { FilterSidebar, type MarketplaceFilters } from "@/components/marketplace/FilterSidebar";
+-import { MobileFilters } from "@/components/marketplace/MobileFilters";
+-import { FilterChips } from "@/components/marketplace/FilterChips";
+-import { ResultsToolbar, type ViewMode } from "@/components/marketplace/ResultsToolbar";
+-import { MarketplaceHero } from "@/components/marketplace/MarketplaceHero";
++import { toast } from "sonner";
++import { HomeLanding } from "@/components/home/HomeLanding";
++import { CatalogResults } from "@/components/marketplace/CatalogResults";
+ import { MarketplaceLoadingStage } from "@/components/marketplace/MarketplaceLoadingStage";
++import { myWishlist } from "@/lib/account";
++import { useAuth } from "@/lib/auth";
++import { isLandingView } from "@/lib/browseView";
+ 
+-const PAGE_SIZE = 12;
+-
+-function parseNumber(value: string | null): number | undefined {
+-  if (!value) return undefined;
+-  const n = Number(value);
+-  return Number.isFinite(n) ? n : undefined;
+-}
+-
+-function MarketplacePageInner() {
+-  const { user, isLoading: isAuthLoading } = useAuth();
++function HomePage() {
++  const { user, isLoading } = useAuth();
+   const router = useRouter();
+   const searchParams = useSearchParams();
+-
+-  const q = searchParams.get("q") || undefined;
+-  const category = searchParams.get("category") || undefined;
+-  const size = searchParams.get("size") || undefined;
+-  const gender = searchParams.get("gender") || undefined;
+-  const theme = searchParams.get("theme") || undefined;
+-  const sort = searchParams.get("sort") || undefined;
+-  const view = (searchParams.get("view") as ViewMode) || "grid";
+-  const page = Math.max(1, parseNumber(searchParams.get("page")) ?? 1);
+-  const priceMin = parseNumber(searchParams.get("priceMin"));
+-  const priceMax = parseNumber(searchParams.get("priceMax"));
+-
+-  const [items, setItems] = useState<Costume[]>([]);
+-  const [total, setTotal] = useState(0);
+-  const [isLoading, setIsLoading] = useState(true);
+-  const [error, setError] = useState<string | null>(null);
+   const [savedIds, setSavedIds] = useState<Set<number>>(new Set());
+-  const [browseMeta, setBrowseMeta] = useState<CostumeBrowseMeta | null>(null);
+-  const [metaLoading, setMetaLoading] = useState(true);
+-  const [reloadKey, setReloadKey] = useState(0);
+-  const [wishlistNote, setWishlistNote] = useState<string | null>(null);
+-
+-  const isApprovedVendor = user?.vendor_status === "APPROVED";
+-  const ownerScope = isApprovedVendor && searchParams.get("owner") === "mine" ? "mine" : "all";
+-
+-  const serverQuery = useMemo<CostumeListQuery>(() => {
+-    const query: CostumeListQuery = {
+-      page,
+-      pageSize: PAGE_SIZE,
+-      q,
+-      category,
+-      size,
+-      gender,
+-      theme,
+-      priceMin,
+-      priceMax,
+-      sort: sort === "price_asc" || sort === "price_desc" ? sort : undefined,
+-    };
+-    if (isApprovedVendor && ownerScope === "mine" && user) {
+-      query.ownerId = user.id;
+-    }
+-    return query;
+-  }, [page, q, category, size, gender, theme, priceMin, priceMax, sort, isApprovedVendor, ownerScope, user]);
+-
+-  const metaQuery = useMemo(() => {
+-    const query: Pick<CostumeListQuery, "q" | "category" | "ownerId"> = { q, category };
+-    if (isApprovedVendor && ownerScope === "mine" && user) query.ownerId = user.id;
+-    return query;
+-  }, [q, category, isApprovedVendor, ownerScope, user]);
+-
+-  const updateParams = useCallback(
+-    (updates: Record<string, string | undefined | null>, resetPage = true) => {
+-      const params = new URLSearchParams(searchParams.toString());
+-      for (const [key, val] of Object.entries(updates)) {
+-        if (val === undefined || val === null || val === "") {
+-          params.delete(key);
+-        } else {
+-          params.set(key, val);
+-        }
+-      }
+-      if (resetPage) params.delete("page");
+-      const qs = params.toString();
+-      router.replace(qs ? `/?${qs}` : "/");
+-    },
+-    [router, searchParams]
+-  );
+-
+-  const filters: MarketplaceFilters = useMemo(
+-    () => ({ category, size, gender, theme, priceMin, priceMax }),
+-    [category, size, gender, theme, priceMin, priceMax]
+-  );
+-
+-  const priceBounds = browseMeta
+-    ? { min: browseMeta.priceMin, max: browseMeta.priceMax }
+-    : { min: 0, max: 10000 };
+-
+-  const facets = browseMeta
+-    ? { sizes: browseMeta.sizes, genders: browseMeta.genders, themes: browseMeta.themes }
+-    : { sizes: [], genders: [], themes: [] };
+-
+-  const hasActiveFilters = Boolean(
+-    q || category || size || gender || theme || priceMin !== undefined || priceMax !== undefined
+-  );
+ 
+   useEffect(() => {
+-    if (isAuthLoading) return;
+-    if (user?.role === "ADMIN") router.replace("/admin");
+-  }, [user, isAuthLoading, router]);
++    if (!isLoading && user?.role === "ADMIN") router.replace("/admin");
++  }, [user, isLoading, router]);
+ 
+   useEffect(() => {
+-    if (!user) {
++    if (!user || user.role === "ADMIN") {
+       setSavedIds(new Set());
+       return;
+     }
+     myWishlist()
+-      .then((list) => {
+-        setSavedIds(new Set(list.map((i) => i.costume_id)));
+-        setWishlistNote(null);
+-      })
+-      .catch(() => {
+-        setWishlistNote("Saved looks could not be loaded. Hearts on these cards may be out of date.");
+-      });
++      .then((list) => setSavedIds(new Set(list.map((item) => item.costume_id))))
++      .catch(() => toast.error("Your wishlist did not load, so some hearts may be out of date."));
+   }, [user]);
+ 
+-  useEffect(() => {
+-    let cancelled = false;
+-    setMetaLoading(true);
+-    listCostumeBrowseMeta(metaQuery)
+-      .then((meta) => {
+-        if (!cancelled) setBrowseMeta(meta);
+-      })
+-      .catch(() => {
+-        if (!cancelled) setBrowseMeta(null);
+-      })
+-      .finally(() => {
+-        if (!cancelled) setMetaLoading(false);
+-      });
+-    return () => {
+-      cancelled = true;
+-    };
+-  }, [metaQuery, reloadKey]);
+-
+-  useEffect(() => {
+-    let cancelled = false;
+-    setIsLoading(true);
+-    setError(null);
+-    listCostumes(serverQuery)
+-      .then((res) => {
+-        if (cancelled) return;
+-        setItems(res.data);
+-        setTotal(res.total);
+-      })
+-      .catch((e: unknown) => {
+-        if (cancelled) return;
+-        setItems([]);
+-        setTotal(0);
+-        setError(e instanceof ApiError ? e.message : "Failed to load costumes");
+-      })
+-      .finally(() => {
+-        if (!cancelled) setIsLoading(false);
+-      });
+-    return () => {
+-      cancelled = true;
+-    };
+-  }, [serverQuery, reloadKey]);
+-
+-  const canPrev = page > 1;
+-  const canNext = page * PAGE_SIZE < total;
+-
+-  function handleFilterChange(next: Partial<MarketplaceFilters>) {
+-    const updates: Record<string, string | null> = {};
+-    const keys = ["category", "size", "gender", "theme"] as const;
+-    for (const key of keys) {
+-      if (key in next) {
+-        updates[key] = next[key] || null;
+-      }
+-    }
+-    if ("priceMin" in next) {
+-      updates.priceMin = next.priceMin !== undefined ? String(next.priceMin) : null;
+-    }
+-    if ("priceMax" in next) {
+-      updates.priceMax = next.priceMax !== undefined ? String(next.priceMax) : null;
+-    }
+-    updateParams(updates);
+-  }
+-
+-  function handleRemoveFilter(key: keyof MarketplaceFilters | "q") {
+-    if (key === "q") {
+-      updateParams({ q: null });
+-      return;
+-    }
+-    if (key === "priceMin" || key === "priceMax") {
+-      updateParams({ priceMin: null, priceMax: null });
+-      return;
+-    }
+-    updateParams({ [key]: null });
+-  }
+-
+-  function handleClearAll() {
+-    router.replace("/");
+-  }
+-
+-  function handleClearFacets() {
+-    updateParams({
+-      size: null,
+-      gender: null,
+-      theme: null,
+-      priceMin: null,
+-      priceMax: null,
+-    });
+-  }
+-
+   if (user?.role === "ADMIN") {
+     return (
+       <p role="status" className="px-6 py-16 font-display text-2xl text-foreground">
+-        Opening Housekeeping
++        Opening admin
+       </p>
+     );
+   }
+ 
+-  function listingStatus(costume: Costume) {
+-    if (ownerScope !== "mine") return null;
+-    if (costume.status === "DRAFT") return { label: "Draft", tone: "draft" as const };
+-    if (costume.status === "HIDDEN") return { label: "Hidden", tone: "hidden" as const };
+-    if (costume.status === "FLAGGED") return { label: "Flagged", tone: "flagged" as const };
+-    if (costume.status === "ACTIVE") return { label: "Live", tone: "live" as const };
+-    return null;
+-  }
+-
+-  return (
+-    <div className="marketplace-shell flex flex-1 flex-col">
+-      <MarketplaceHero
+-        variant="browse"
+-        total={total}
+-        query={q}
+-        category={category}
+-        filtered={hasActiveFilters}
+-      />
+-
+-      <div
+-        id="marketplace"
+-        className="marketplace-content scroll-mt-[calc(var(--navbar-height)+1rem)]"
+-      >
+-        {isApprovedVendor && user && (
+-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
+-            <div className="marketplace-segment" role="group" aria-label="Catalog scope">
+-              {(["all", "mine"] as const).map((scope) => (
+-                <button
+-                  key={scope}
+-                  type="button"
+-                  onClick={() => updateParams({ owner: scope === "mine" ? "mine" : null })}
+-                  className={cn(
+-                    "marketplace-segment-btn text-muted-foreground",
+-                    ownerScope === scope && "marketplace-segment-btn--active"
+-                  )}
+-                >
+-                  {scope === "all" ? "Full catalog" : "My house"}
+-                </button>
+-              ))}
+-            </div>
+-            <p className="text-xs text-muted-foreground">
+-              {ownerScope === "mine" ? "Looks on your floor" : "Every house on the floor"}
+-            </p>
+-          </div>
+-        )}
+-
+-        <div className="flex gap-6 lg:gap-8">
+-          <FilterSidebar
+-            filters={filters}
+-            facets={facets}
+-            priceBounds={priceBounds}
+-            onChange={handleFilterChange}
+-            loading={metaLoading}
+-            className="hidden lg:block"
+-          />
+-
+-          <div className="min-w-0 flex-1 space-y-4">
+-            <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+-              <MobileFilters
+-                filters={filters}
+-                facets={facets}
+-                priceBounds={priceBounds}
+-                onChange={handleFilterChange}
+-                onClearFacets={handleClearFacets}
+-                loading={metaLoading}
+-              />
+-              <ResultsToolbar
+-                total={total}
+-                sort={sort || "_newest"}
+-                view={view}
+-                onSortChange={(val) =>
+-                  updateParams({ sort: val === "_newest" ? null : val })
+-                }
+-                onViewChange={(v) => updateParams({ view: v === "grid" ? null : v })}
+-                className="min-w-0 flex-1"
+-              />
+-            </div>
+-
+-            <FilterChips
+-              filters={filters}
+-              query={q}
+-              priceBounds={priceBounds}
+-              onRemove={handleRemoveFilter}
+-              onClearAll={handleClearAll}
+-            />
+-
+-            {wishlistNote ? (
+-              <p role="status" className="max-w-[62ch] text-sm leading-relaxed text-muted-foreground">
+-                {wishlistNote}
+-              </p>
+-            ) : null}
+-
+-            {error && !isLoading ? (
+-              <LoadFailure
+-                title="The catalog did not load"
+-                message={error}
+-                onRetry={() => setReloadKey((key) => key + 1)}
+-              />
+-            ) : view === "grid" ? (
+-              <div
+-                className="marketplace-card-grid grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5"
+-                aria-busy={isLoading}
+-              >
+-                {isLoading ? (
+-                  <>
+-                    <p className="sr-only" role="status">Updating the catalog</p>
+-                    {Array.from({ length: PAGE_SIZE }).map((_, i) => <CostumeCardSkeleton key={i} />)}
+-                  </>
+-                ) : items.length ? (
+-                  items.map((c) => {
+-                    const status = listingStatus(c);
+-                    return (
+-                      <CostumeCard
+-                        key={c.id}
+-                        costume={c}
+-                        savedIds={savedIds}
+-                        variant="grid"
+-                        statusLabel={status?.label}
+-                        statusTone={status?.tone}
+-                      />
+-                    );
+-                  })
+-                ) : (
+-                  <EmptyState scope={ownerScope} hasFilters={hasActiveFilters} onClear={handleClearAll} />
+-                )}
+-              </div>
+-            ) : (
+-              <div className="space-y-3" aria-busy={isLoading}>
+-                {isLoading ? (
+-                  <>
+-                    <p className="sr-only" role="status">Updating the catalog</p>
+-                    {Array.from({ length: PAGE_SIZE }).map((_, i) => (
+-                      <CostumeCardSkeleton key={i} variant="list" />
+-                    ))}
+-                  </>
+-                ) : items.length ? (
+-                  items.map((c) => {
+-                    const status = listingStatus(c);
+-                    return (
+-                      <CostumeCard
+-                        key={c.id}
+-                        costume={c}
+-                        savedIds={savedIds}
+-                        variant="list"
+-                        statusLabel={status?.label}
+-                        statusTone={status?.tone}
+-                      />
+-                    );
+-                  })
+-                ) : (
+-                  <EmptyState scope={ownerScope} hasFilters={hasActiveFilters} onClear={handleClearAll} />
+-                )}
+-              </div>
+-            )}
+-
+-            {!error && (canPrev || canNext) && (
+-              <div className="flex items-center justify-center gap-4 pt-6">
+-                <Button
+-                  type="button"
+-                  variant="outline"
+-                  disabled={!canPrev || isLoading}
+-                  onClick={() => updateParams({ page: String(page - 1) }, false)}
+-                  className="rounded-xl"
+-                >
+-                  <ChevronLeft className="mr-1 size-4" />
+-                  Previous
+-                </Button>
+-                <span className="text-sm text-muted-foreground">
+-                  Page {page}
+-                  {total > 0 && ` of ${Math.ceil(total / PAGE_SIZE)}`}
+-                </span>
+-                <Button
+-                  type="button"
+-                  disabled={!canNext || isLoading}
+-                  onClick={() => updateParams({ page: String(page + 1) }, false)}
+-                  className="rounded-xl"
+-                >
+-                  Next
+-                  <ChevronRight className="ml-1 size-4" />
+-                </Button>
+-              </div>
+-            )}
+-          </div>
+-        </div>
+-      </div>
+-    </div>
+-  );
+-}
+-
+-function EmptyState({
+-  scope,
+-  hasFilters,
+-  onClear,
+-}: {
+-  scope: "all" | "mine";
+-  hasFilters: boolean;
+-  onClear: () => void;
+-}) {
+-  const title = scope === "mine"
+-    ? "Nothing from your house matches"
+-    : hasFilters
+-      ? "No looks match this search"
+-      : "The floor is empty";
+-  const body = scope === "mine"
+-    ? "Widen the search, or clear the filters to see every look you have on the floor."
+-    : hasFilters
+-      ? "Clear the filters to see the full catalog."
+-      : "Published looks show up here. Check back when a house opens a collection.";
+-  return (
+-    <div className="marketplace-empty-stage col-span-full flex flex-col items-start gap-3 rounded-2xl border border-border px-6 py-12">
+-      <p className="font-display text-2xl text-foreground text-balance md:text-3xl">{title}</p>
+-      <p className="max-w-[52ch] text-pretty text-sm leading-relaxed text-muted-foreground">{body}</p>
+-      {hasFilters ? (
+-        <Button type="button" onClick={onClear} className="mt-2">
+-          Clear all filters
+-        </Button>
+-      ) : null}
+-    </div>
++  return isLandingView("/", searchParams) ? (
++    <HomeLanding savedIds={savedIds} />
++  ) : (
++    <CatalogResults savedIds={savedIds} />
+   );
+ }
+ 
+ export default function Home() {
+   return (
+     <Suspense fallback={<MarketplaceLoadingStage />}>
+-      <MarketplacePageInner />
++      <HomePage />
+     </Suspense>
+   );
+ }
+diff --git a/apps/web/src/components/Navbar.tsx b/apps/web/src/components/Navbar.tsx
+index f002e44..28de736 100644
+--- a/apps/web/src/components/Navbar.tsx
++++ b/apps/web/src/components/Navbar.tsx
+@@ -37,13 +37,14 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+ import { categoryFilters } from "@/components/marketplace/constants";
+ import { resolveApiAsset } from "@/lib/assets";
+ import { CostumeSearch } from "@/components/search/CostumeSearch";
++import { BROWSE_ALL_HREF, isLandingView } from "@/lib/browseView";
+ 
+ function CategoryNav() {
+   const pathname = usePathname();
+   const searchParams = useSearchParams();
+   const activeCategory = pathname === "/" ? searchParams.get("category") || "" : "";
+ 
+-  if (pathname !== "/") return null;
++  if (pathname !== "/" || isLandingView(pathname, searchParams)) return null;
+ 
+   return (
+     <nav
+@@ -86,6 +87,7 @@ function NavbarInner() {
+   const { openCart, cartCount } = useCart();
+   const router = useRouter();
+   const pathname = usePathname();
++  const onCatalogue = pathname === "/";
+   const [scrolled, setScrolled] = useState(false);
+   const [menuOpen, setMenuOpen] = useState(false);
+   const [mounted, setMounted] = useState(false);
+@@ -158,9 +160,26 @@ function NavbarInner() {
+             <BrandLogo priority size="md" />
+           </Link>
+ 
+-          <Suspense fallback={<div className="hidden flex-1 md:block" />}>
+-            <CostumeSearch variant="desktop" />
+-          </Suspense>
++          <nav
++            aria-label="Main"
++            className={cn("hidden shrink-0 items-center gap-6", onCatalogue ? "sm:flex" : "lg:flex")}
++          >
++            <Link href={BROWSE_ALL_HREF} className="navbar-link">
++              Costumes
++            </Link>
++            {user?.role !== "ADMIN" ? (
++              <Link href="/reservations" className="navbar-link">
++                My bookings
++              </Link>
++            ) : null}
++          </nav>
++
++          {/* The catalogue page has its own search, with size and day. */}
++          {onCatalogue ? null : (
++            <Suspense fallback={<div className="hidden flex-1 md:block" />}>
++              <CostumeSearch variant="desktop" />
++            </Suspense>
++          )}
+ 
+           <div className="ml-auto flex items-center gap-1.5 md:gap-2">
+             {user && user.role !== "ADMIN" && <MessageCenterButton />}
+@@ -187,13 +206,13 @@ function NavbarInner() {
+               <div className="hidden items-center gap-2 sm:flex">
+                 <Link
+                   href="/login"
+-                  className="rounded-full px-3 py-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
++                  className="rounded-full px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
+                 >
+                   Log in
+                 </Link>
+                 <Link
+                   href="/register"
+-                  className="inline-flex h-9 items-center rounded-full bg-primary px-5 text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-[0_2px_12px_oklch(0.68_0.16_28/0.28)] transition-[transform,background,box-shadow] hover:bg-primary/92 hover:shadow-[0_4px_16px_oklch(0.68_0.16_28/0.34)] hover-snap"
++                  className="inline-flex h-9 items-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+                 >
+                   Sign up
+                 </Link>
+@@ -206,7 +225,7 @@ function NavbarInner() {
+                     className="group hidden items-center gap-2 rounded-full border border-transparent px-2 py-1 transition-colors hover:border-border/60 hover:bg-muted/60 focus:outline-none sm:flex"
+                   >
+                     {userAvatar}
+-                    <span className="max-w-[7rem] truncate text-xs font-semibold uppercase tracking-widest text-foreground">
++                    <span className="max-w-[7rem] truncate text-sm font-semibold text-foreground">
+                       {user?.name?.split(" ")[0] || "Account"}
+                     </span>
+                     <ChevronDown className="size-3 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
+@@ -228,19 +247,19 @@ function NavbarInner() {
+                   {user?.role !== "ADMIN" && (
+                     <>
+                       <div className="py-1.5">
+-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
++                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-sm font-semibold">
+                           <Link href="/account/settings">
+                             <Settings className="size-3.5 shrink-0 text-primary/80" />
+                             Settings
+                           </Link>
+                         </DropdownMenuItem>
+-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
++                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-sm font-semibold">
+                           <Link href="/reservations">
+                             <CalendarDays className="size-3.5 shrink-0 text-primary/80" />
+-                            Pay by house
++                            My bookings
+                           </Link>
+                         </DropdownMenuItem>
+-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
++                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-sm font-semibold">
+                           <Link href="/messages">
+                             <ChatBubbleIcon className="size-3.5 shrink-0 text-primary/80" />
+                             Messages
+@@ -251,7 +270,7 @@ function NavbarInner() {
+                             ) : null}
+                           </Link>
+                         </DropdownMenuItem>
+-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
++                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-sm font-semibold">
+                           <Link href="/wishlist">
+                             <Heart className="size-3.5 shrink-0 text-primary/80" />
+                             Wishlist
+@@ -265,10 +284,10 @@ function NavbarInner() {
+                   {user?.role === "ADMIN" && (
+                     <>
+                       <div className="py-1.5">
+-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
++                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-sm font-semibold">
+                           <Link href="/admin">
+                             <Shield className="size-3.5 shrink-0 text-primary/80" />
+-                            Housekeeping
++                            Admin
+                           </Link>
+                         </DropdownMenuItem>
+                       </div>
+@@ -279,13 +298,13 @@ function NavbarInner() {
+                   {user?.role !== "ADMIN" && (
+                     <>
+                       <div className="py-1.5">
+-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
++                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-sm font-semibold">
+                           <Link href="/vendor">
+                             <Store className="size-3.5 shrink-0 text-primary/80" />
+-                            Front of house
++                            My shop
+                           </Link>
+                         </DropdownMenuItem>
+-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
++                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-sm font-semibold">
+                           <Link href="/vendor/subscription">
+                             <CreditCard className="size-3.5 shrink-0 text-primary/80" />
+                             Subscription
+@@ -299,7 +318,7 @@ function NavbarInner() {
+                   <div className="py-1.5">
+                     <DropdownMenuItem
+                       onClick={() => void handleLogout()}
+-                      className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest text-destructive focus:text-destructive"
++                      className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-sm font-semibold text-destructive focus:text-destructive"
+                     >
+                       <LogOut className="size-3.5 shrink-0" />
+                       Log out
+@@ -325,7 +344,6 @@ function NavbarInner() {
+           <CategoryNav />
+         </Suspense>
+ 
+-        <div className="navbar-stage-line" aria-hidden="true" />
+       </header>
+ 
+       {menuOpen &&
+@@ -333,9 +351,11 @@ function NavbarInner() {
+         createPortal(
+           <div className="navbar-mobile-drawer fixed inset-0 top-14 z-50 bg-background">
+             <div className="flex h-full flex-col overflow-y-auto px-6 pb-12 pt-6">
+-              <Suspense fallback={null}>
+-                <CostumeSearch variant="mobile" onNavigate={() => setMenuOpen(false)} />
+-              </Suspense>
++              {onCatalogue ? null : (
++                <Suspense fallback={null}>
++                  <CostumeSearch variant="mobile" onNavigate={() => setMenuOpen(false)} />
++                </Suspense>
++              )}
+ 
+               {pathname === "/" && (
+                 <Suspense fallback={null}>
+@@ -369,12 +389,12 @@ function NavbarInner() {
+               <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
+                 {(
+                   [
+-                    { href: "/", label: "Browse" },
++                    { href: BROWSE_ALL_HREF, label: "Costumes" },
+                     ...(user
+                       ? [
+                           ...(user?.role !== "ADMIN"
+                             ? [
+-                                { href: "/reservations", label: "Pay by house" },
++                                { href: "/reservations", label: "My bookings" },
+                                 {
+                                   href: "/messages",
+                                   label: "Messages",
+@@ -385,9 +405,9 @@ function NavbarInner() {
+                               ]
+                             : []),
+                           ...(user?.role === "ADMIN"
+-                            ? [{ href: "/admin", label: "Housekeeping" }]
++                            ? [{ href: "/admin", label: "Admin" }]
+                             : [
+-                                { href: "/vendor", label: "Front of house" },
++                                { href: "/vendor", label: "My shop" },
+                                 { href: "/vendor/subscription", label: "Subscription" },
+                               ]),
+                         ]
+@@ -398,7 +418,7 @@ function NavbarInner() {
+                     key={href}
+                     href={href}
+                     onClick={() => setMenuOpen(false)}
+-                    className="flex items-center border-b border-border/50 py-4 text-sm font-semibold uppercase tracking-widest text-muted-foreground transition-colors last:border-0 hover:text-primary"
++                    className="flex items-center border-b border-border/50 py-4 text-base font-semibold text-muted-foreground transition-colors last:border-0 hover:text-primary"
+                   >
+                     <span>{label}</span>
+                     {badge != null && badge > 0 ? (
+@@ -412,7 +432,7 @@ function NavbarInner() {
+ 
+               <div className="mt-auto flex flex-col gap-3 pt-8">
+                 <div className="mb-2 flex items-center justify-between">
+-                  <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
++                  <span className="text-sm font-semibold text-muted-foreground">
+                     Theme
+                   </span>
+                   <ThemeToggle />
+@@ -423,14 +443,14 @@ function NavbarInner() {
+                     <Link
+                       href="/login"
+                       onClick={() => setMenuOpen(false)}
+-                      className="flex h-12 w-full items-center justify-center rounded-xl border border-border text-xs font-semibold uppercase tracking-widest"
++                      className="flex h-12 w-full items-center justify-center rounded-xl border border-border text-sm font-semibold"
+                     >
+                       Log in
+                     </Link>
+                     <Link
+                       href="/register"
+                       onClick={() => setMenuOpen(false)}
+-                      className="flex h-12 w-full items-center justify-center rounded-xl bg-primary text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-[0_2px_12px_oklch(0.68_0.16_28/0.28)]"
++                      className="flex h-12 w-full items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground shadow-[0_2px_12px_oklch(0.68_0.16_28/0.28)]"
+                     >
+                       Sign up
+                     </Link>
+@@ -439,7 +459,7 @@ function NavbarInner() {
+                   <button
+                     type="button"
+                     onClick={() => void handleLogout()}
+-                    className="flex h-12 w-full items-center justify-center rounded-xl border border-border text-xs font-semibold uppercase tracking-widest text-destructive"
++                    className="flex h-12 w-full items-center justify-center rounded-xl border border-border text-sm font-semibold text-destructive"
+                   >
+                     <LogOut className="mr-2.5 size-3.5" />
+                     Log out
+@@ -462,7 +482,7 @@ function MobileCategoryNav({ onNavigate }: { onNavigate: () => void }) {
+ 
+   return (
+     <div className="mt-4">
+-      <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
++      <p className="mb-2 text-sm font-semibold text-muted-foreground">
+         Categories
+       </p>
+       <div className="flex flex-wrap gap-2">
+diff --git a/apps/web/src/components/home/CategoryBlocks.tsx b/apps/web/src/components/home/CategoryBlocks.tsx
+new file mode 100644
+index 0000000..8196ce3
+--- /dev/null
++++ b/apps/web/src/components/home/CategoryBlocks.tsx
+@@ -0,0 +1,101 @@
++import Link from "next/link";
++import { resolveApiAsset } from "@/lib/assets";
++import type { LineUpCostume } from "@/lib/costumes";
++import { cn } from "@/lib/utils";
++import { HERO_FIGURES } from "./LineUpHero";
++
++const BLOCKS = [
++  { value: "Superheroes", label: "Superheroes", className: "bg-brand-field-ink text-brand-cream" },
++  { value: "Anime & Gaming", label: "Anime and games", className: "bg-brand-gold text-accent-foreground" },
++  { value: "Horror & Halloween", label: "Halloween", className: "bg-brand-coral text-brand-cream" },
++  { value: "Movies & TV", label: "Movies and TV", className: "bg-brand-gold text-accent-foreground" },
++  { value: "Historical & Fantasy", label: "History and fantasy", className: "bg-brand-field-ink text-brand-cream" },
++  { value: "Sci-Fi", label: "Sci-fi", className: "bg-brand-coral text-brand-cream" },
++  { value: "Theatrical", label: "Stage", className: "bg-card text-foreground" },
++  { value: "Other", label: "Everything else", className: "bg-brand-gold text-accent-foreground" },
++] as const;
++
++const categoryHref = (value: string) => `/?category=${encodeURIComponent(value)}`;
++
++/** Wide-screen rows by number of blocks, so a row never ends with a gap or one stretched block. */
++const ROWS: Record<number, number[]> = { 1: [1], 2: [2], 3: [3], 4: [4], 5: [2, 3], 6: [3, 3], 7: [3, 4], 8: [4, 4] };
++const SPANS: Record<number, string> = {
++  1: "lg:col-span-12",
++  2: "lg:col-span-6",
++  3: "lg:col-span-4",
++  4: "lg:col-span-3",
++};
++
++export function blockSpans(count: number): string[] {
++  return (ROWS[count] ?? []).flatMap((size) => Array.from({ length: size }, () => SPANS[size]));
++}
++
++/** One figure per category, preferring costumes the hero is not already showing. */
++export function pickCategoryFigures(costumes: LineUpCostume[], heroCount: number): Map<string, LineUpCostume> {
++  const picked = new Map<string, LineUpCostume>();
++  for (const costume of [...costumes.slice(heroCount), ...costumes.slice(0, heroCount)]) {
++    if (costume.category && !picked.has(costume.category)) picked.set(costume.category, costume);
++  }
++  return picked;
++}
++
++export function CategoryBlocks({ costumes }: { costumes: LineUpCostume[] }) {
++  const figures = pickCategoryFigures(costumes, HERO_FIGURES);
++  // A colour block with nobody in it looks broken, so those categories become plain links.
++  const empty = BLOCKS.filter((block) => !figures.has(block.value));
++  const shown = BLOCKS.filter((block) => figures.has(block.value));
++  const spans = blockSpans(shown.length);
++
++  return (
++    <section className="bg-brand-coral-soft">
++      <div className="home-section">
++        <h2 className="home-heading">Pick a world</h2>
++        <ul className="mt-8 grid grid-cols-2 gap-3 empty:hidden sm:gap-4 lg:grid-cols-12">
++          {shown.map((block, index) => {
++            const figure = figures.get(block.value);
++            if (!figure) return null;
++            return (
++              <li
++                key={block.value}
++                className={cn(
++                  "overflow-hidden rounded-2xl",
++                  // Two across on phones: an odd count starts with one full-width block.
++                  shown.length % 2 === 1 && index === 0 && "col-span-2",
++                  spans[index],
++                  block.className
++                )}
++              >
++                <Link href={categoryHref(block.value)} className="group relative block h-48 rounded-2xl sm:h-72">
++                  <span className="relative z-10 block max-w-[10ch] p-4 font-display text-xl font-bold leading-[1.05] sm:p-5 sm:text-3xl">
++                    {block.label}
++                  </span>
++                  {/* eslint-disable-next-line @next/next/no-img-element */}
++                  <img
++                    src={resolveApiAsset(figure.cutout_url)}
++                    alt=""
++                    loading="lazy"
++                    className="absolute right-[2%] top-[44%] h-[125%] w-auto max-w-none transition-transform duration-300 ease-out group-hover:-translate-y-2 motion-reduce:transition-none sm:top-[18%] sm:h-[150%]"
++                  />
++                </Link>
++              </li>
++            );
++          })}
++        </ul>
++        {empty.length > 0 ? (
++          <ul className="mt-6 flex flex-wrap gap-x-7">
++            {empty.map((block) => (
++              <li key={block.value}>
++                <Link
++                  href={categoryHref(block.value)}
++                  className="inline-block py-2 text-lg font-bold underline-offset-4 hover:underline"
++                >
++                  {block.label}
++                </Link>
++              </li>
++            ))}
++          </ul>
++        ) : null}
++      </div>
++    </section>
++  );
++}
+diff --git a/apps/web/src/components/home/CostumeFinder.tsx b/apps/web/src/components/home/CostumeFinder.tsx
+new file mode 100644
+index 0000000..4158c5a
+--- /dev/null
++++ b/apps/web/src/components/home/CostumeFinder.tsx
+@@ -0,0 +1,132 @@
++"use client";
++
++import { useEffect, useState, type FormEvent, type ReactNode } from "react";
++import { useRouter } from "next/navigation";
++import { Button } from "@/components/ui/button";
++import { Calendar } from "@/components/ui/calendar";
++import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
++import { BROWSE_ALL_HREF } from "@/lib/browseView";
++import { cn } from "@/lib/utils";
++import { earliestWearDate, formatWearDate, fromIsoDay, toIsoDay } from "@/lib/wearDate";
++
++type FinderValues = { q?: string; size?: string; wear?: string };
++
++interface CostumeFinderProps {
++  sizes: string[];
++  initial?: FinderValues;
++  /** Current results query. Kept on submit, so searching again does not drop filters. */
++  currentParams?: string;
++  className?: string;
++}
++
++const CONTROL =
++  "h-8 w-full border-0 bg-transparent p-0 text-left text-lg font-bold text-foreground outline-none placeholder:text-foreground";
++
++function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
++  return (
++    <div
++      className={cn(
++        "flex min-w-0 flex-col gap-0.5 rounded-xl px-4 py-2.5 focus-within:bg-muted focus-within:outline-2 focus-within:outline-ring",
++        className
++      )}
++    >
++      {children}
++      <span className="order-first text-sm text-muted-foreground" aria-hidden="true">
++        {label}
++      </span>
++    </div>
++  );
++}
++
++export function CostumeFinder({ sizes, initial = {}, currentParams = "", className }: CostumeFinderProps) {
++  const router = useRouter();
++  const [q, setQ] = useState(initial.q ?? "");
++  const [size, setSize] = useState(initial.size ?? "");
++  const [wear, setWear] = useState(initial.wear ?? "");
++  const [calendarOpen, setCalendarOpen] = useState(false);
++
++  useEffect(() => setQ(initial.q ?? ""), [initial.q]);
++  useEffect(() => setSize(initial.size ?? ""), [initial.size]);
++  useEffect(() => setWear(initial.wear ?? ""), [initial.wear]);
++
++  function submit(event: FormEvent) {
++    event.preventDefault();
++    const params = new URLSearchParams(currentParams);
++    for (const [key, value] of Object.entries({ q: q.trim(), size, wear })) {
++      if (value) params.set(key, value);
++      else params.delete(key);
++    }
++    params.delete("page");
++    const query = params.toString();
++    router.push(query ? `/?${query}` : BROWSE_ALL_HREF);
++  }
++
++  // A stored size can be missing from the current facets, for example after a search.
++  const sizeOptions = size && !sizes.includes(size) ? [size, ...sizes] : sizes;
++
++  return (
++    <form
++      onSubmit={submit}
++      role="search"
++      aria-label="Find a costume"
++      className={cn(
++        "mx-auto grid w-full max-w-[1120px] grid-cols-2 gap-1 rounded-2xl bg-card p-2 lg:grid-cols-[2fr_1fr_1.4fr_auto]",
++        className
++      )}
++    >
++      <Field label="Who do you want to be?" className="col-span-2 lg:col-span-1">
++        <input
++          className={CONTROL}
++          value={q}
++          onChange={(event) => setQ(event.target.value)}
++          placeholder="Any character"
++          aria-label="Who do you want to be?"
++          autoComplete="off"
++        />
++      </Field>
++      <Field label="Your size">
++        <select
++          className={cn(CONTROL, "-ml-1 cursor-pointer")}
++          value={size}
++          onChange={(event) => setSize(event.target.value)}
++          aria-label="Your size"
++        >
++          <option value="">Any size</option>
++          {sizeOptions.map((option) => (
++            <option key={option} value={option}>
++              {option}
++            </option>
++          ))}
++        </select>
++      </Field>
++      <Field label="Day you’ll wear it">
++        <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
++          <PopoverTrigger asChild>
++            <button
++              type="button"
++              className={cn(CONTROL, "cursor-pointer")}
++              aria-label={`Day you’ll wear it: ${wear ? formatWearDate(wear) : "Any day"}`}
++            >
++              {wear ? formatWearDate(wear, "short") : "Any day"}
++            </button>
++          </PopoverTrigger>
++          <PopoverContent className="w-auto p-2" align="start">
++            <Calendar
++              mode="single"
++              selected={wear ? fromIsoDay(wear) : undefined}
++              defaultMonth={wear ? fromIsoDay(wear) : undefined}
++              disabled={(date) => toIsoDay(date) < earliestWearDate(new Date())}
++              onSelect={(date) => {
++                setWear(date ? toIsoDay(date) : "");
++                setCalendarOpen(false);
++              }}
++            />
++          </PopoverContent>
++        </Popover>
++      </Field>
++      <Button type="submit" className="h-auto min-h-14 rounded-xl px-7 text-base font-bold col-span-2 lg:col-span-1">
++        Show what’s free
++      </Button>
++    </form>
++  );
++}
+diff --git a/apps/web/src/components/home/HomeLanding.tsx b/apps/web/src/components/home/HomeLanding.tsx
+new file mode 100644
+index 0000000..d25b841
+--- /dev/null
++++ b/apps/web/src/components/home/HomeLanding.tsx
+@@ -0,0 +1,94 @@
++"use client";
++
++import Link from "next/link";
++import { useEffect, useState } from "react";
++import { CostumeCard, CostumeCardSkeleton } from "@/components/CostumeCard";
++import { LoadFailure } from "@/components/feedback/LoadFailure";
++import { BROWSE_ALL_HREF } from "@/lib/browseView";
++import {
++  listCostumeBrowseMeta,
++  listCostumes,
++  listLineUp,
++  type Costume,
++  type LineUpCostume,
++} from "@/lib/costumes";
++import { CategoryBlocks } from "./CategoryBlocks";
++import { CostumeFinder } from "./CostumeFinder";
++import { LineUpHero } from "./LineUpHero";
++import { RentalSteps } from "./RentalSteps";
++
++const NEWEST_COUNT = 8;
++
++type Newest = { costumes: Costume[]; total: number };
++
++export function HomeLanding({ savedIds }: { savedIds: Set<number> }) {
++  const [lineUp, setLineUp] = useState<LineUpCostume[] | null>(null);
++  const [sizes, setSizes] = useState<string[]>([]);
++  const [newest, setNewest] = useState<Newest | null>(null);
++  const [failed, setFailed] = useState(false);
++  const [reloadKey, setReloadKey] = useState(0);
++
++  useEffect(() => {
++    let cancelled = false;
++    // Without these two the page still works: a plain headline and "Any size".
++    listLineUp()
++      .then((costumes) => !cancelled && setLineUp(costumes))
++      .catch(() => !cancelled && setLineUp([]));
++    listCostumeBrowseMeta({})
++      .then((meta) => !cancelled && setSizes(meta.sizes))
++      .catch(() => {});
++    return () => {
++      cancelled = true;
++    };
++  }, []);
++
++  useEffect(() => {
++    let cancelled = false;
++    setFailed(false);
++    listCostumes({ pageSize: NEWEST_COUNT })
++      .then((result) => !cancelled && setNewest({ costumes: result.data, total: result.total }))
++      .catch(() => !cancelled && setFailed(true));
++    return () => {
++      cancelled = true;
++    };
++  }, [reloadKey]);
++
++  return (
++    <main className="flex flex-1 flex-col">
++      <LineUpHero costumes={lineUp} />
++      <div className="-mt-px bg-brand-gold px-4 pb-8 pt-2 md:px-6">
++        <CostumeFinder sizes={sizes} />
++      </div>
++
++      <section className="home-section">
++        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
++          <h2 className="home-heading">New on SnapCos</h2>
++          <Link
++            href={BROWSE_ALL_HREF}
++            className="py-2 font-bold text-primary underline-offset-4 hover:underline"
++          >
++            {newest && newest.total > NEWEST_COUNT ? `See all ${newest.total} costumes` : "See all costumes"}
++          </Link>
++        </div>
++        {failed ? (
++          <LoadFailure
++            title="The costumes did not load"
++            message="Check your connection and try again."
++            onRetry={() => setReloadKey((key) => key + 1)}
++          />
++        ) : (
++          <div className="costume-grid costume-grid--home mt-14" aria-busy={newest === null}>
++            {newest
++              ? newest.costumes.map((costume) => (
++                  <CostumeCard key={costume.id} costume={costume} savedIds={savedIds} />
++                ))
++              : Array.from({ length: NEWEST_COUNT }, (_, index) => <CostumeCardSkeleton key={index} />)}
++          </div>
++        )}
++      </section>
++
++      <CategoryBlocks costumes={lineUp ?? []} />
++      <RentalSteps />
++    </main>
++  );
++}
+diff --git a/apps/web/src/components/home/LineUpHero.tsx b/apps/web/src/components/home/LineUpHero.tsx
+new file mode 100644
+index 0000000..d13dc9d
+--- /dev/null
++++ b/apps/web/src/components/home/LineUpHero.tsx
+@@ -0,0 +1,42 @@
++import { resolveApiAsset } from "@/lib/assets";
++import type { LineUpCostume } from "@/lib/costumes";
++import { cn } from "@/lib/utils";
++
++/** Slightly different heights, so the row reads as people and not as a fence. */
++const HEIGHTS = ["94%", "88%", "97%", "91%", "100%", "90%", "95%"];
++export const HERO_FIGURES = HEIGHTS.length;
++/** Fewer than this looks like a mistake, so the hero drops to the headline alone. */
++const MIN_FIGURES = 4;
++
++export function LineUpHero({ costumes }: { costumes: LineUpCostume[] | null }) {
++  const figures = costumes?.slice(0, HERO_FIGURES) ?? [];
++  const showStage = costumes === null || figures.length >= MIN_FIGURES;
++
++  return (
++    <section className="line-up-hero bg-brand-coral text-brand-cream">
++      <h1
++        className={cn(
++          "px-4 pt-8 text-center text-[clamp(2.75rem,9.6vw,9.5rem)] font-extrabold leading-[0.95] tracking-[-0.035em]",
++          !showStage && "pb-12"
++        )}
++      >
++        Snap into character
++      </h1>
++      {showStage ? (
++        <div className="line-up-stage" aria-hidden="true">
++          {figures.map((costume, index) => (
++            // Decorative: every costume here is also a card with a link further down or in results.
++            // eslint-disable-next-line @next/next/no-img-element
++            <img
++              key={costume.id}
++              src={resolveApiAsset(costume.cutout_url)}
++              alt=""
++              className="line-up-figure"
++              style={{ height: HEIGHTS[index], animationDelay: `${index * 60}ms` }}
++            />
++          ))}
++        </div>
++      ) : null}
++    </section>
++  );
++}
+diff --git a/apps/web/src/components/home/RentalSteps.tsx b/apps/web/src/components/home/RentalSteps.tsx
+new file mode 100644
+index 0000000..3827d6a
+--- /dev/null
++++ b/apps/web/src/components/home/RentalSteps.tsx
+@@ -0,0 +1,23 @@
++const STEPS = [
++  { day: "Today", title: "Book your day", body: "Pay online or send a receipt. The shop confirms your dates.", className: "bg-brand-gold-soft text-foreground" },
++  { day: "Fri", title: "It arrives", body: "A rider brings it to your door.", className: "bg-brand-gold text-accent-foreground" },
++  { day: "Sat", title: "You wear it", body: "Message the shop any time if something doesn’t fit.", className: "bg-brand-coral text-brand-cream" },
++  { day: "Sun", title: "It goes back", body: "Hand it to the rider. The shop checks it in.", className: "bg-brand-field-ink text-brand-cream" },
++] as const;
++
++export function RentalSteps() {
++  return (
++    <section className="home-section">
++      <h2 className="home-heading">Wear it Saturday, send it back Sunday</h2>
++      <ol className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
++        {STEPS.map((step) => (
++          <li key={step.day} className={`rounded-2xl p-6 ${step.className}`}>
++            <p className="font-display text-5xl font-extrabold leading-none">{step.day}</p>
++            <h3 className="mt-5 text-2xl font-bold">{step.title}</h3>
++            <p className="mt-1.5 max-w-[34ch] text-pretty">{step.body}</p>
++          </li>
++        ))}
++      </ol>
++    </section>
++  );
++}
+diff --git a/apps/web/src/components/home/categoryBlocks.test.ts b/apps/web/src/components/home/categoryBlocks.test.ts
+new file mode 100644
+index 0000000..66cd029
+--- /dev/null
++++ b/apps/web/src/components/home/categoryBlocks.test.ts
+@@ -0,0 +1,22 @@
++import { describe, expect, it } from "vitest";
++import { blockSpans, pickCategoryFigures } from "./CategoryBlocks";
++
++const costume = (id: number, category: string | null) => ({ id, name: `Costume ${id}`, category, cutout_url: `/c/${id}` });
++
++describe("pickCategoryFigures", () => {
++  it("prefers costumes the hero is not showing, and falls back to the hero's", () => {
++    const picked = pickCategoryFigures([costume(1, "Sci-Fi"), costume(2, "Superheroes"), costume(3, "Superheroes")], 2);
++    expect(picked.get("Superheroes")?.id).toBe(3);
++    expect(picked.get("Sci-Fi")?.id).toBe(1);
++  });
++});
++
++describe("blockSpans", () => {
++  it("fills every row of the twelve columns", () => {
++    for (let count = 1; count <= 8; count += 1) {
++      const spans = blockSpans(count).map((name) => Number(name.replace("lg:col-span-", "")));
++      expect(spans).toHaveLength(count);
++      expect(spans.reduce((sum, span) => sum + span, 0) % 12).toBe(0);
++    }
++  });
++});
+diff --git a/apps/web/src/components/marketplace/CatalogResults.tsx b/apps/web/src/components/marketplace/CatalogResults.tsx
+new file mode 100644
+index 0000000..4bb6d4f
+--- /dev/null
++++ b/apps/web/src/components/marketplace/CatalogResults.tsx
+@@ -0,0 +1,435 @@
++"use client";
++
++import { useRouter, useSearchParams } from "next/navigation";
++import { useCallback, useEffect, useMemo, useState } from "react";
++import { ApiError } from "@/lib/api";
++import { CostumeCard, CostumeCardSkeleton } from "@/components/CostumeCard";
++import { listCostumeBrowseMeta, listCostumes, type Costume, type CostumeBrowseMeta, type CostumeListQuery } from "@/lib/costumes";
++import { useAuth } from "@/lib/auth";
++import { Button } from "@/components/ui/button";
++import { LoadFailure } from "@/components/feedback/LoadFailure";
++import {
++  ChevronLeftIcon as ChevronLeft,
++  ChevronRightIcon as ChevronRight,
++} from "@radix-ui/react-icons";
++import { cn } from "@/lib/utils";
++import { FilterSidebar, type MarketplaceFilters } from "@/components/marketplace/FilterSidebar";
++import { MobileFilters } from "@/components/marketplace/MobileFilters";
++import { FilterChips } from "@/components/marketplace/FilterChips";
++import { ResultsToolbar, type ViewMode } from "@/components/marketplace/ResultsToolbar";
++import { CostumeFinder } from "@/components/home/CostumeFinder";
++import { categoryLabel } from "@/components/marketplace/constants";
++import { BROWSE_ALL_HREF } from "@/lib/browseView";
++import { formatWearDate, parseWearDate, rentalWindow } from "@/lib/wearDate";
++
++const PAGE_SIZE = 12;
++
++function parseNumber(value: string | null): number | undefined {
++  if (!value) return undefined;
++  const n = Number(value);
++  return Number.isFinite(n) ? n : undefined;
++}
++
++export function CatalogResults({ savedIds }: { savedIds: Set<number> }) {
++  const { user } = useAuth();
++  const router = useRouter();
++  const searchParams = useSearchParams();
++
++  const q = searchParams.get("q") || undefined;
++  const category = searchParams.get("category") || undefined;
++  const size = searchParams.get("size") || undefined;
++  const gender = searchParams.get("gender") || undefined;
++  const theme = searchParams.get("theme") || undefined;
++  const sort = searchParams.get("sort") || undefined;
++  const wear = parseWearDate(searchParams.get("wear"));
++  const view = (searchParams.get("view") as ViewMode) || "grid";
++  const page = Math.max(1, parseNumber(searchParams.get("page")) ?? 1);
++  const priceMin = parseNumber(searchParams.get("priceMin"));
++  const priceMax = parseNumber(searchParams.get("priceMax"));
++
++  const [items, setItems] = useState<Costume[]>([]);
++  const [total, setTotal] = useState(0);
++  const [isLoading, setIsLoading] = useState(true);
++  const [error, setError] = useState<string | null>(null);
++  const [browseMeta, setBrowseMeta] = useState<CostumeBrowseMeta | null>(null);
++  const [metaLoading, setMetaLoading] = useState(true);
++  const [reloadKey, setReloadKey] = useState(0);
++
++  const isApprovedVendor = user?.vendor_status === "APPROVED";
++  const ownerScope = isApprovedVendor && searchParams.get("owner") === "mine" ? "mine" : "all";
++
++  const serverQuery = useMemo<CostumeListQuery>(() => {
++    const query: CostumeListQuery = {
++      page,
++      pageSize: PAGE_SIZE,
++      q,
++      category,
++      size,
++      gender,
++      theme,
++      priceMin,
++      priceMax,
++      sort: sort === "price_asc" || sort === "price_desc" ? sort : undefined,
++      ...(wear ? rentalWindow(wear) : {}),
++    };
++    if (isApprovedVendor && ownerScope === "mine" && user) {
++      query.ownerId = user.id;
++    }
++    return query;
++  }, [page, q, category, size, gender, theme, priceMin, priceMax, sort, wear, isApprovedVendor, ownerScope, user]);
++
++  const metaQuery = useMemo(() => {
++    const query: Pick<CostumeListQuery, "q" | "category" | "ownerId"> = { q, category };
++    if (isApprovedVendor && ownerScope === "mine" && user) query.ownerId = user.id;
++    return query;
++  }, [q, category, isApprovedVendor, ownerScope, user]);
++
++  const updateParams = useCallback(
++    (updates: Record<string, string | undefined | null>, resetPage = true) => {
++      const params = new URLSearchParams(searchParams.toString());
++      for (const [key, val] of Object.entries(updates)) {
++        if (val === undefined || val === null || val === "") {
++          params.delete(key);
++        } else {
++          params.set(key, val);
++        }
++      }
++      if (resetPage) params.delete("page");
++      const qs = params.toString();
++      router.replace(qs ? `/?${qs}` : BROWSE_ALL_HREF);
++    },
++    [router, searchParams]
++  );
++
++  const filters: MarketplaceFilters = useMemo(
++    () => ({ category, size, gender, theme, priceMin, priceMax }),
++    [category, size, gender, theme, priceMin, priceMax]
++  );
++
++  const priceBounds = browseMeta
++    ? { min: browseMeta.priceMin, max: browseMeta.priceMax }
++    : { min: 0, max: 10000 };
++
++  const facets = browseMeta
++    ? { sizes: browseMeta.sizes, genders: browseMeta.genders, themes: browseMeta.themes }
++    : { sizes: [], genders: [], themes: [] };
++
++  const hasActiveFilters = Boolean(
++    q || wear || category || size || gender || theme || priceMin !== undefined || priceMax !== undefined
++  );
++
++  useEffect(() => {
++    let cancelled = false;
++    setMetaLoading(true);
++    listCostumeBrowseMeta(metaQuery)
++      .then((meta) => {
++        if (!cancelled) setBrowseMeta(meta);
++      })
++      .catch(() => {
++        if (!cancelled) setBrowseMeta(null);
++      })
++      .finally(() => {
++        if (!cancelled) setMetaLoading(false);
++      });
++    return () => {
++      cancelled = true;
++    };
++  }, [metaQuery, reloadKey]);
++
++  useEffect(() => {
++    let cancelled = false;
++    setIsLoading(true);
++    setError(null);
++    listCostumes(serverQuery)
++      .then((res) => {
++        if (cancelled) return;
++        setItems(res.data);
++        setTotal(res.total);
++      })
++      .catch((e: unknown) => {
++        if (cancelled) return;
++        setItems([]);
++        setTotal(0);
++        setError(e instanceof ApiError ? e.message : "Failed to load costumes");
++      })
++      .finally(() => {
++        if (!cancelled) setIsLoading(false);
++      });
++    return () => {
++      cancelled = true;
++    };
++  }, [serverQuery, reloadKey]);
++
++  const canPrev = page > 1;
++  const canNext = page * PAGE_SIZE < total;
++
++  function handleFilterChange(next: Partial<MarketplaceFilters>) {
++    const updates: Record<string, string | null> = {};
++    const keys = ["category", "size", "gender", "theme"] as const;
++    for (const key of keys) {
++      if (key in next) {
++        updates[key] = next[key] || null;
++      }
++    }
++    if ("priceMin" in next) {
++      updates.priceMin = next.priceMin !== undefined ? String(next.priceMin) : null;
++    }
++    if ("priceMax" in next) {
++      updates.priceMax = next.priceMax !== undefined ? String(next.priceMax) : null;
++    }
++    updateParams(updates);
++  }
++
++  function handleRemoveFilter(key: keyof MarketplaceFilters | "q" | "wear") {
++    if (key === "q" || key === "wear") {
++      updateParams({ [key]: null });
++      return;
++    }
++    if (key === "priceMin" || key === "priceMax") {
++      updateParams({ priceMin: null, priceMax: null });
++      return;
++    }
++    updateParams({ [key]: null });
++  }
++
++  function handleClearAll() {
++    router.replace(BROWSE_ALL_HREF);
++  }
++
++  function handleClearFacets() {
++    updateParams({
++      size: null,
++      gender: null,
++      theme: null,
++      priceMin: null,
++      priceMax: null,
++    });
++  }
++
++  function listingStatus(costume: Costume) {
++    if (ownerScope !== "mine") return null;
++    if (costume.status === "DRAFT") return { label: "Draft", tone: "draft" as const };
++    if (costume.status === "HIDDEN") return { label: "Hidden", tone: "hidden" as const };
++    if (costume.status === "FLAGGED") return { label: "Flagged", tone: "flagged" as const };
++    if (costume.status === "ACTIVE") return { label: "Live", tone: "live" as const };
++    return null;
++  }
++
++  return (
++    <div className="marketplace-shell flex flex-1 flex-col">
++      <header className="mx-auto w-full max-w-[1400px] space-y-5 px-4 pt-6 md:px-6 md:pt-8">
++        <CostumeFinder
++          sizes={facets.sizes}
++          initial={{ q, size, wear }}
++          currentParams={searchParams.toString()}
++          className="mx-0 max-w-none bg-brand-gold-soft"
++        />
++        <h1 className="home-heading text-balance">
++          {resultsTitle({ q, category, wear })}
++        </h1>
++      </header>
++
++      <div
++        id="marketplace"
++        className="marketplace-content scroll-mt-[calc(var(--navbar-height)+1rem)]"
++      >
++        {isApprovedVendor && user && (
++          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
++            <div className="marketplace-segment" role="group" aria-label="Catalog scope">
++              {(["all", "mine"] as const).map((scope) => (
++                <button
++                  key={scope}
++                  type="button"
++                  onClick={() => updateParams({ owner: scope === "mine" ? "mine" : null })}
++                  className={cn(
++                    "marketplace-segment-btn text-muted-foreground",
++                    ownerScope === scope && "marketplace-segment-btn--active"
++                  )}
++                >
++                  {scope === "all" ? "All shops" : "My shop"}
++                </button>
++              ))}
++            </div>
++            <p className="text-xs text-muted-foreground">
++              {ownerScope === "mine" ? "Costumes you rent out" : "Costumes from every shop"}
++            </p>
++          </div>
++        )}
++
++        <div className="flex gap-6 lg:gap-8">
++          <FilterSidebar
++            filters={filters}
++            facets={facets}
++            priceBounds={priceBounds}
++            onChange={handleFilterChange}
++            loading={metaLoading}
++            className="hidden lg:block"
++          />
++
++          <div className="min-w-0 flex-1 space-y-4">
++            <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
++              <MobileFilters
++                filters={filters}
++                facets={facets}
++                priceBounds={priceBounds}
++                onChange={handleFilterChange}
++                onClearFacets={handleClearFacets}
++                loading={metaLoading}
++              />
++              <ResultsToolbar
++                total={total}
++                sort={sort || "_newest"}
++                view={view}
++                onSortChange={(val) =>
++                  updateParams({ sort: val === "_newest" ? null : val })
++                }
++                onViewChange={(v) => updateParams({ view: v === "grid" ? null : v })}
++                className="min-w-0 flex-1"
++              />
++            </div>
++
++            <FilterChips
++              filters={filters}
++              query={q}
++              wear={wear}
++              priceBounds={priceBounds}
++              onRemove={handleRemoveFilter}
++              onClearAll={handleClearAll}
++            />
++
++            {error && !isLoading ? (
++              <LoadFailure
++                title="The costumes did not load"
++                message={error}
++                onRetry={() => setReloadKey((key) => key + 1)}
++              />
++            ) : view === "grid" ? (
++              <div
++                className="costume-grid pt-6"
++                aria-busy={isLoading}
++              >
++                {isLoading ? (
++                  <>
++                    <p className="sr-only" role="status">Loading costumes</p>
++                    {Array.from({ length: PAGE_SIZE }).map((_, i) => <CostumeCardSkeleton key={i} />)}
++                  </>
++                ) : items.length ? (
++                  items.map((c) => {
++                    const status = listingStatus(c);
++                    return (
++                      <CostumeCard
++                        key={c.id}
++                        costume={c}
++                        savedIds={savedIds}
++                        wear={wear}
++                        variant="grid"
++                        statusLabel={status?.label}
++                        statusTone={status?.tone}
++                      />
++                    );
++                  })
++                ) : (
++                  <EmptyState scope={ownerScope} hasFilters={hasActiveFilters} onClear={handleClearAll} />
++                )}
++              </div>
++            ) : (
++              <div className="space-y-3" aria-busy={isLoading}>
++                {isLoading ? (
++                  <>
++                    <p className="sr-only" role="status">Loading costumes</p>
++                    {Array.from({ length: PAGE_SIZE }).map((_, i) => (
++                      <CostumeCardSkeleton key={i} variant="list" />
++                    ))}
++                  </>
++                ) : items.length ? (
++                  items.map((c) => {
++                    const status = listingStatus(c);
++                    return (
++                      <CostumeCard
++                        key={c.id}
++                        costume={c}
++                        savedIds={savedIds}
++                        wear={wear}
++                        variant="list"
++                        statusLabel={status?.label}
++                        statusTone={status?.tone}
++                      />
++                    );
++                  })
++                ) : (
++                  <EmptyState scope={ownerScope} hasFilters={hasActiveFilters} onClear={handleClearAll} />
++                )}
++              </div>
++            )}
++
++            {!error && (canPrev || canNext) && (
++              <div className="flex items-center justify-center gap-4 pt-6">
++                <Button
++                  type="button"
++                  variant="outline"
++                  disabled={!canPrev || isLoading}
++                  onClick={() => updateParams({ page: String(page - 1) }, false)}
++                  className="rounded-xl"
++                >
++                  <ChevronLeft className="mr-1 size-4" />
++                  Previous
++                </Button>
++                <span className="text-sm text-muted-foreground">
++                  Page {page}
++                  {total > 0 && ` of ${Math.ceil(total / PAGE_SIZE)}`}
++                </span>
++                <Button
++                  type="button"
++                  disabled={!canNext || isLoading}
++                  onClick={() => updateParams({ page: String(page + 1) }, false)}
++                  className="rounded-xl"
++                >
++                  Next
++                  <ChevronRight className="ml-1 size-4" />
++                </Button>
++              </div>
++            )}
++          </div>
++        </div>
++      </div>
++    </div>
++  );
++}
++
++function resultsTitle({ q, category, wear }: { q?: string; category?: string; wear?: string }): string {
++  const what = q ? `“${q}”` : category ? categoryLabel(category) : null;
++  if (wear) return what ? `${what}, free on ${formatWearDate(wear)}` : `Free on ${formatWearDate(wear)}`;
++  return what ?? "All costumes";
++}
++
++function EmptyState({
++  scope,
++  hasFilters,
++  onClear,
++}: {
++  scope: "all" | "mine";
++  hasFilters: boolean;
++  onClear: () => void;
++}) {
++  const title = scope === "mine"
++    ? "None of your costumes match"
++    : hasFilters
++      ? "No costumes match this search"
++      : "No costumes yet";
++  const body = scope === "mine"
++    ? "Clear the filters to see everything you rent out."
++    : hasFilters
++      ? "Try another day or size, or clear the filters to see everything."
++      : "Costumes show up here as soon as a shop publishes them.";
++  return (
++    <div className="marketplace-empty-stage col-span-full flex flex-col items-start gap-3 rounded-2xl border border-border px-6 py-12">
++      <p className="font-display text-2xl text-foreground text-balance md:text-3xl">{title}</p>
++      <p className="max-w-[52ch] text-pretty text-sm leading-relaxed text-muted-foreground">{body}</p>
++      {hasFilters ? (
++        <Button type="button" onClick={onClear} className="mt-2">
++          Clear all filters
++        </Button>
++      ) : null}
++    </div>
++  );
++}
+diff --git a/apps/web/src/components/marketplace/FilterChips.tsx b/apps/web/src/components/marketplace/FilterChips.tsx
+index d1b0633..2ad6617 100644
+--- a/apps/web/src/components/marketplace/FilterChips.tsx
++++ b/apps/web/src/components/marketplace/FilterChips.tsx
+@@ -4,21 +4,24 @@ import { Cross2Icon } from "@radix-ui/react-icons";
+ import { cn } from "@/lib/utils";
+ import { categoryLabel } from "./constants";
+ import type { MarketplaceFilters } from "./FilterSidebar";
++import { formatWearDate } from "@/lib/wearDate";
+ 
+ interface FilterChipsProps {
+   filters: MarketplaceFilters;
+   query?: string;
++  wear?: string;
+   priceBounds: { min: number; max: number };
+-  onRemove: (key: keyof MarketplaceFilters | "q") => void;
++  onRemove: (key: keyof MarketplaceFilters | "q" | "wear") => void;
+   onClearAll: () => void;
+   className?: string;
+ }
+ 
+-type Chip = { key: keyof MarketplaceFilters | "q"; label: string };
++type Chip = { key: keyof MarketplaceFilters | "q" | "wear"; label: string };
+ 
+ function buildChips(
+   filters: MarketplaceFilters,
+   query: string | undefined,
++  wear: string | undefined,
+   priceBounds: { min: number; max: number }
+ ): Chip[] {
+   const chips: Chip[] = [];
+@@ -26,6 +29,9 @@ function buildChips(
+   if (query?.trim()) {
+     chips.push({ key: "q", label: `"${query.trim()}"` });
+   }
++  if (wear) {
++    chips.push({ key: "wear", label: formatWearDate(wear, "short") });
++  }
+   if (filters.category) {
+     chips.push({ key: "category", label: categoryLabel(filters.category) });
+   }
+@@ -53,12 +59,13 @@ function buildChips(
+ export function FilterChips({
+   filters,
+   query,
++  wear,
+   priceBounds,
+   onRemove,
+   onClearAll,
+   className,
+ }: FilterChipsProps) {
+-  const chips = buildChips(filters, query, priceBounds);
++  const chips = buildChips(filters, query, wear, priceBounds);
+ 
+   if (chips.length === 0) return null;
+ 
+@@ -79,6 +86,7 @@ export function FilterChips({
+           className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-primary/25 bg-brand-coral-soft px-3 py-1.5 text-xs font-semibold text-primary transition-[background,transform] hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.98] motion-reduce:active:scale-100"
+         >
+           {chip.label}
++          <span className="sr-only">, remove filter</span>
+           <Cross2Icon className="size-3" />
+         </button>
+       ))}
+diff --git a/apps/web/src/components/marketplace/FilterSidebar.tsx b/apps/web/src/components/marketplace/FilterSidebar.tsx
+index 84d4543..406baa9 100644
+--- a/apps/web/src/components/marketplace/FilterSidebar.tsx
++++ b/apps/web/src/components/marketplace/FilterSidebar.tsx
+@@ -43,7 +43,7 @@ interface FilterFieldsProps {
+ function FilterSection({ title, children }: { title: string; children: React.ReactNode }) {
+   return (
+     <div className="border-b border-border pb-5 last:border-0 last:pb-0">
+-      <h3 className="mb-3 text-xs font-semibold uppercase tracking-widest text-foreground">{title}</h3>
++      <h3 className="mb-3 text-sm font-semibold text-foreground">{title}</h3>
+       {children}
+     </div>
+   );
+@@ -219,7 +219,7 @@ export function MarketplaceFilterFields({
+               />
+             </div>
+             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+-              ₱{priceMin.toLocaleString()} – ₱{priceMax.toLocaleString()}. Per day, or the package price when the look is sold as a set.
++              ₱{priceMin.toLocaleString()} – ₱{priceMax.toLocaleString()}. Per day, or per package.
+             </p>
+           </FilterSection>
+         );
+@@ -263,14 +263,14 @@ export function FilterSidebar({
+       <div className="mb-5 flex items-center justify-between gap-2">
+         <h2 className="font-display text-lg font-semibold text-foreground">Filters</h2>
+         {hasApplied ? (
+-          <span className="inline-flex items-center gap-1 rounded-full bg-brand-coral-soft px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest text-primary">
++          <span className="inline-flex items-center gap-1 rounded-full bg-brand-coral-soft px-2.5 py-1 text-xs font-semibold text-primary">
+             <CheckIcon className="size-3" aria-hidden="true" />
+             Applied
+           </span>
+         ) : null}
+       </div>
+       <p className="mb-5 max-w-[28ch] text-xs leading-relaxed text-muted-foreground">
+-        Category stays in the top rail. Size, gender, and theme each keep one value.
++        Pick one of each.
+       </p>
+ 
+       <MarketplaceFilterFields
+diff --git a/apps/web/src/components/marketplace/MarketplaceHero.tsx b/apps/web/src/components/marketplace/MarketplaceHero.tsx
+deleted file mode 100644
+index f58e86a..0000000
+--- a/apps/web/src/components/marketplace/MarketplaceHero.tsx
++++ /dev/null
+@@ -1,104 +0,0 @@
+-"use client";
+-
+-import { cn } from "@/lib/utils";
+-import { categoryLabel } from "./constants";
+-
+-interface StatChipProps {
+-  label: string;
+-  value: number;
+-  tone?: "default" | "coral" | "gold";
+-}
+-
+-function StatChip({ label, value, tone = "default" }: StatChipProps) {
+-  return (
+-    <div
+-      className={cn(
+-        "flex min-w-[6.5rem] flex-col gap-0.5 rounded-xl border px-4 py-3",
+-        tone === "coral" && "border-primary/25 bg-brand-coral-soft",
+-        tone === "gold" && "border-accent/30 bg-brand-gold-soft",
+-        tone === "default" && "border-border bg-card"
+-      )}
+-    >
+-      <span className="font-display text-2xl font-semibold tabular-nums text-foreground">{value}</span>
+-      <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{label}</span>
+-    </div>
+-  );
+-}
+-
+-interface MarketplaceHeroProps {
+-  variant: "section" | "browse";
+-  total: number;
+-  filteredCount?: number;
+-  query?: string;
+-  category?: string;
+-  filtered?: boolean;
+-}
+-
+-export function MarketplaceHero({ variant, total, filteredCount, query, category, filtered }: MarketplaceHeroProps) {
+-  const hasFilters = filtered ?? Boolean(query || category);
+-  const matchingCount = filteredCount ?? total;
+-  const showMatching = hasFilters && matchingCount !== total;
+-  const browseTitle = query
+-    ? `Results for “${query}”`
+-    : category
+-      ? categoryLabel(category)
+-      : "Snap Into Character";
+-
+-  if (variant === "section") {
+-    return (
+-      <header className="relative mb-8 overflow-hidden rounded-2xl border border-border bg-card px-6 py-7 sm:px-8 sm:py-8">
+-        <div className="pointer-events-none absolute inset-0 marketplace-hero-glow" aria-hidden="true" />
+-        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+-          <div className="max-w-lg space-y-2">
+-            <p className="animate-fade-up text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
+-              The catalog · Front of house
+-            </p>
+-            <h2 className="animate-fade-up-delay-1 font-display text-3xl font-semibold tracking-tight text-foreground md:text-4xl">
+-              Marketplace
+-            </h2>
+-            <p className="animate-fade-up-delay-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+-              Filter by character, size, and budget — then snap into the look that fits the scene.
+-            </p>
+-          </div>
+-          {total > 0 && (
+-            <div className="animate-fade-up-delay-3 flex flex-wrap gap-3" role="list" aria-label="Catalog summary">
+-              <StatChip label="Available" value={total} tone="coral" />
+-              {showMatching ? (
+-                <StatChip label="Matching" value={matchingCount} tone="gold" />
+-              ) : null}
+-            </div>
+-          )}
+-        </div>
+-      </header>
+-    );
+-  }
+-
+-  return (
+-    <header className="relative overflow-hidden border-b border-border bg-card">
+-      <div className="pointer-events-none absolute inset-0 marketplace-hero-glow" aria-hidden="true" />
+-      <div className="marketplace-content relative py-6 sm:py-8">
+-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+-          <div className="max-w-2xl space-y-2">
+-            <p className="animate-fade-up text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
+-              THE CATALOG · FRONT OF HOUSE
+-            </p>
+-            <h1
+-              className={cn(
+-                "animate-fade-up-delay-1 text-balance font-display font-semibold tracking-tight text-foreground",
+-                hasFilters ? "text-2xl md:text-3xl lg:text-4xl" : "text-3xl md:text-4xl lg:text-5xl"
+-              )}
+-            >
+-              {browseTitle}
+-            </h1>
+-            <p className="animate-fade-up-delay-2 max-w-[62ch] text-pretty text-sm leading-relaxed text-muted-foreground md:text-base">
+-              {hasFilters
+-                ? "Size, gender, theme, and budget narrow this floor. The count under the hero is the number of matching looks."
+-                : "Filter by size, gender, theme, and budget — then snap into the look that fits the scene."}
+-            </p>
+-          </div>
+-        </div>
+-      </div>
+-      <div className="navbar-stage-line" aria-hidden="true" />
+-    </header>
+-  );
+-}
+diff --git a/apps/web/src/components/marketplace/MarketplaceLoadingStage.tsx b/apps/web/src/components/marketplace/MarketplaceLoadingStage.tsx
+index b8b5cae..de666fe 100644
+--- a/apps/web/src/components/marketplace/MarketplaceLoadingStage.tsx
++++ b/apps/web/src/components/marketplace/MarketplaceLoadingStage.tsx
+@@ -12,7 +12,7 @@ export function MarketplaceLoadingStage({ className }: MarketplaceLoadingStagePr
+       role="status"
+       aria-live="polite"
+       aria-busy="true"
+-      aria-label="Loading marketplace"
++      aria-label="Loading costumes"
+     >
+       <div className="marketplace-content flex flex-1 gap-6 lg:gap-8">
+         <div
+@@ -29,7 +29,7 @@ export function MarketplaceLoadingStage({ className }: MarketplaceLoadingStagePr
+ 
+         <div className="min-w-0 flex-1 space-y-4">
+           <div className="h-12 rounded-xl border border-border bg-card" aria-hidden="true" />
+-          <div className="marketplace-card-grid grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5">
++          <div className="costume-grid pt-6">
+             {Array.from({ length: 8 }).map((_, i) => (
+               <CostumeCardSkeleton key={i} />
+             ))}
+@@ -37,7 +37,7 @@ export function MarketplaceLoadingStage({ className }: MarketplaceLoadingStagePr
+         </div>
+       </div>
+ 
+-      <p className="sr-only">Loading marketplace</p>
++      <p className="sr-only">Loading costumes</p>
+     </div>
+   );
+ }
+diff --git a/apps/web/src/components/marketplace/ResultsToolbar.tsx b/apps/web/src/components/marketplace/ResultsToolbar.tsx
+index e98aa80..3c1bb13 100644
+--- a/apps/web/src/components/marketplace/ResultsToolbar.tsx
++++ b/apps/web/src/components/marketplace/ResultsToolbar.tsx
+@@ -38,7 +38,7 @@ export function ResultsToolbar({
+   return (
+     <div
+       className={cn(
+-        "marketplace-results-bar flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border px-4 py-3",
++        "flex flex-wrap items-center justify-between gap-4",
+         className
+       )}
+     >
+@@ -47,9 +47,7 @@ export function ResultsToolbar({
+         {total !== displayCount ? (
+           <span className="text-muted-foreground"> of {total}</span>
+         ) : null}{" "}
+-        <span className="text-xs font-semibold uppercase tracking-widest">
+-          look{displayCount === 1 ? "" : "s"}
+-        </span>
++        costume{displayCount === 1 ? "" : "s"}
+       </p>
+ 
+       <div className="flex items-center gap-3">
+diff --git a/apps/web/src/components/search/CostumeSearch.tsx b/apps/web/src/components/search/CostumeSearch.tsx
+index 70d5997..a9656bb 100644
+--- a/apps/web/src/components/search/CostumeSearch.tsx
++++ b/apps/web/src/components/search/CostumeSearch.tsx
+@@ -1,11 +1,12 @@
+ "use client";
+ 
+ import { useCallback, useEffect, useId, useRef, useState } from "react";
+-import { usePathname, useRouter, useSearchParams } from "next/navigation";
++import { useRouter } from "next/navigation";
+ import { MagnifyingGlassIcon as Search } from "@radix-ui/react-icons";
+ import { Button } from "@/components/ui/button";
+ import { Input } from "@/components/ui/input";
+ import { cn } from "@/lib/utils";
++import { BROWSE_ALL_HREF } from "@/lib/browseView";
+ import { listCostumes, type Costume } from "@/lib/costumes";
+ import { SearchSuggestions } from "./SearchSuggestions";
+ 
+@@ -19,17 +20,12 @@ type CostumeSearchProps = {
+ 
+ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
+   const router = useRouter();
+-  const pathname = usePathname();
+-  const searchParams = useSearchParams();
+   const listboxId = useId();
+   const wrapRef = useRef<HTMLDivElement>(null);
+-  const inputRef = useRef<HTMLInputElement>(null);
+   const requestIdRef = useRef(0);
+   const debounceRef = useRef<number | null>(null);
+ 
+-  const isMarketplace = pathname === "/";
+-  const urlQuery = searchParams.get("q") || "";
+-  const [q, setQ] = useState(urlQuery);
++  const [q, setQ] = useState("");
+   const [items, setItems] = useState<Costume[]>([]);
+   const [isLoading, setIsLoading] = useState(false);
+   const [error, setError] = useState<string | null>(null);
+@@ -39,11 +35,6 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
+     null
+   );
+ 
+-  useEffect(() => {
+-    if (inputRef.current && document.activeElement === inputRef.current) return;
+-    setQ(urlQuery);
+-  }, [urlQuery]);
+-
+   const updateMenuBox = useCallback(() => {
+     const el = wrapRef.current;
+     if (!el) return;
+@@ -51,31 +42,13 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
+     setMenuBox({ top: rect.bottom + 6, left: rect.left, width: rect.width });
+   }, []);
+ 
+-  const applyMarketplaceQuery = useCallback(
+-    (value: string, replace: boolean) => {
+-      const params = new URLSearchParams(searchParams.toString());
+-      const trimmed = value.trim();
+-      if (trimmed) params.set("q", trimmed);
+-      else params.delete("q");
+-      params.delete("page");
+-      const href = params.toString() ? `/?${params.toString()}` : "/";
+-      if (replace) router.replace(href);
+-      else router.push(href);
+-    },
+-    [router, searchParams]
+-  );
+-
+-  const goMarketplace = useCallback(
++  const showResults = useCallback(
+     (value: string) => {
+-      if (isMarketplace) {
+-        applyMarketplaceQuery(value, false);
+-      } else {
+-        const trimmed = value.trim();
+-        router.push(trimmed ? `/?q=${encodeURIComponent(trimmed)}` : "/");
+-      }
++      const trimmed = value.trim();
++      router.push(trimmed ? `/?q=${encodeURIComponent(trimmed)}` : BROWSE_ALL_HREF);
+       onNavigate?.();
+     },
+-    [applyMarketplaceQuery, isMarketplace, onNavigate, router]
++    [onNavigate, router]
+   );
+ 
+   const fetchSuggestions = useCallback(
+@@ -110,8 +83,7 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
+   );
+ 
+   useEffect(() => {
+-    if (isMarketplace && q.trim() === urlQuery.trim()) return;
+-    if (!isMarketplace && !q.trim()) {
++    if (!q.trim()) {
+       setOpen(false);
+       setItems([]);
+       setError(null);
+@@ -120,29 +92,25 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
+ 
+     if (debounceRef.current) window.clearTimeout(debounceRef.current);
+     debounceRef.current = window.setTimeout(() => {
+-      if (isMarketplace) {
+-        applyMarketplaceQuery(q, true);
+-        return;
+-      }
+       void fetchSuggestions(q);
+     }, DEBOUNCE_MS);
+ 
+     return () => {
+       if (debounceRef.current) window.clearTimeout(debounceRef.current);
+     };
+-  }, [q, isMarketplace, urlQuery, applyMarketplaceQuery, fetchSuggestions]);
++  }, [q, fetchSuggestions]);
+ 
+   function handleSubmit(event: React.FormEvent) {
+     event.preventDefault();
+     if (debounceRef.current) window.clearTimeout(debounceRef.current);
+-    if (!isMarketplace && activeIndex >= 0 && items[activeIndex]) {
++    if (activeIndex >= 0 && items[activeIndex]) {
+       requestIdRef.current += 1;
+       router.push(`/costumes/${items[activeIndex].id}`);
+       setOpen(false);
+       onNavigate?.();
+       return;
+     }
+-    goMarketplace(q);
++    showResults(q);
+     setOpen(false);
+   }
+ 
+@@ -152,7 +120,7 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
+       setActiveIndex(-1);
+       return;
+     }
+-    if (isMarketplace || !open || items.length === 0) return;
++    if (!open || items.length === 0) return;
+     if (event.key === "ArrowDown") {
+       event.preventDefault();
+       setActiveIndex((current) => (current < items.length - 1 ? current + 1 : 0));
+@@ -194,7 +162,6 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
+       >
+         <Search className="size-4 shrink-0 text-primary/70" />
+         <Input
+-          ref={inputRef}
+           value={q}
+           onChange={(event) => {
+             setQ(event.target.value);
+@@ -205,7 +172,7 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
+           }}
+           onKeyDown={handleKeyDown}
+           onFocus={() => {
+-            if (!isMarketplace && q.trim()) {
++            if (q.trim()) {
+               setOpen(true);
+               updateMenuBox();
+             }
+@@ -217,34 +184,32 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
+             variant === "desktop" ? "Search costumes, themes, characters…" : "Search costumes…"
+           }
+           aria-label="Search costumes"
+-          role={isMarketplace ? "searchbox" : "combobox"}
+-          aria-expanded={isMarketplace ? undefined : open}
+-          aria-controls={isMarketplace ? undefined : listboxId}
+-          aria-autocomplete={isMarketplace ? undefined : "list"}
++          role="combobox"
++          aria-expanded={open}
++          aria-controls={listboxId}
++          aria-autocomplete="list"
+           autoComplete="off"
+           className="h-10 flex-1 border-0 bg-transparent px-2 shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-0"
+         />
+         {variant === "desktop" ? searchButton : null}
+       </div>
+       {variant === "mobile" ? searchButton : null}
+-      {!isMarketplace ? (
+-        <SearchSuggestions
+-          open={open}
+-          query={q.trim()}
+-          items={items}
+-          isLoading={isLoading}
+-          error={error}
+-          activeIndex={activeIndex}
+-          listboxId={listboxId}
+-          menuBox={menuBox}
+-          onHighlight={setActiveIndex}
+-          onSelect={(costume) => {
+-            router.push(`/costumes/${costume.id}`);
+-            setOpen(false);
+-            onNavigate?.();
+-          }}
+-        />
+-      ) : null}
++      <SearchSuggestions
++        open={open}
++        query={q.trim()}
++        items={items}
++        isLoading={isLoading}
++        error={error}
++        activeIndex={activeIndex}
++        listboxId={listboxId}
++        menuBox={menuBox}
++        onHighlight={setActiveIndex}
++        onSelect={(costume) => {
++          router.push(`/costumes/${costume.id}`);
++          setOpen(false);
++          onNavigate?.();
++        }}
++      />
+     </form>
+   );
+ }

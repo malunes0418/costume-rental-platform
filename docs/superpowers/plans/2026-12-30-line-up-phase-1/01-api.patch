@@ -1,0 +1,618 @@
+diff --git a/apps/backend/migrations/20261230000000-add-costume-image-cutout.js b/apps/backend/migrations/20261230000000-add-costume-image-cutout.js
+new file mode 100644
+index 0000000..c949445
+--- /dev/null
++++ b/apps/backend/migrations/20261230000000-add-costume-image-cutout.js
+@@ -0,0 +1,15 @@
++"use strict";
++
++/** @type {import('sequelize-cli').Migration} */
++module.exports = {
++  async up(queryInterface, Sequelize) {
++    await queryInterface.addColumn("costume_images", "cutout_url", {
++      type: Sequelize.TEXT("long"),
++      allowNull: true
++    });
++  },
++
++  async down(queryInterface) {
++    await queryInterface.removeColumn("costume_images", "cutout_url");
++  }
++};
+diff --git a/apps/backend/src/controllers/CostumeController.ts b/apps/backend/src/controllers/CostumeController.ts
+index f5fd37d..ef903c4 100644
+--- a/apps/backend/src/controllers/CostumeController.ts
++++ b/apps/backend/src/controllers/CostumeController.ts
+@@ -1,5 +1,6 @@
+ import { Request, Response } from "express";
+ import { CostumeService } from "../services/CostumeService";
++import { resolveStoredImage } from "../domain/costumeImageLinks";
+ import { ReservationService } from "../services/ReservationService";
+ import {
+   ApiResponse,
+@@ -30,6 +31,34 @@ export class CostumeController {
+     }
+   }
+ 
++  async lineUp(_req: Request, res: Response) {
++    try {
++      ApiResponse.ok(res, await costumeService.lineUp());
++    } catch (e: unknown) {
++      ApiResponse.failFromError(res, e);
++    }
++  }
++
++  async image(req: Request, res: Response) {
++    try {
++      const variant = req.params.variant === "cutout" ? "cutout" : "photo";
++      const source = await costumeService.imageSource(Number(req.params.imageId), variant);
++      const resolved = source ? resolveStoredImage(source) : null;
++      if (!resolved) {
++        res.status(404).end();
++        return;
++      }
++      res.setHeader("Cache-Control", "public, max-age=86400");
++      if ("redirect" in resolved) {
++        res.redirect(302, resolved.redirect);
++        return;
++      }
++      res.type(resolved.type).send(resolved.body);
++    } catch (e: unknown) {
++      ApiResponse.failFromError(res, e);
++    }
++  }
++
+   async getById(req: Request, res: Response) {
+     try {
+       const result = await costumeService.getByIdFromParams(req.params);
+diff --git a/apps/backend/src/domain/costumeImageLinks.test.ts b/apps/backend/src/domain/costumeImageLinks.test.ts
+new file mode 100644
+index 0000000..8ddfdd5
+--- /dev/null
++++ b/apps/backend/src/domain/costumeImageLinks.test.ts
+@@ -0,0 +1,40 @@
++import { describe, expect, it } from "vitest";
++import { resolveStoredImage, toImageLink } from "./costumeImageLinks";
++
++describe("toImageLink", () => {
++  it("replaces image data with links", () => {
++    expect(toImageLink({ id: 40, costume_id: 7, is_primary: true, has_cutout: 1 })).toEqual({
++      id: 40,
++      costume_id: 7,
++      is_primary: true,
++      image_url: "/api/costumes/images/40/photo",
++      cutout_url: "/api/costumes/images/40/cutout"
++    });
++    expect(toImageLink({ id: 41, costume_id: 7, is_primary: false, has_cutout: 0 }).cutout_url).toBeNull();
++  });
++});
++
++describe("resolveStoredImage", () => {
++  it("decodes data URLs", () => {
++    expect(resolveStoredImage(`data:image/webp;base64,${Buffer.from("hi").toString("base64")}`)).toEqual({
++      type: "image/webp",
++      body: Buffer.from("hi")
++    });
++  });
++
++  it("treats bare base64 as JPEG", () => {
++    const body = Buffer.alloc(60, 1);
++    expect(resolveStoredImage(body.toString("base64"))).toEqual({ type: "image/jpeg", body });
++  });
++
++  it("redirects to uploads and web addresses", () => {
++    expect(resolveStoredImage("/uploads/a.png")).toEqual({ redirect: "/uploads/a.png" });
++    expect(resolveStoredImage("https://cdn.test/a.png")).toEqual({ redirect: "https://cdn.test/a.png" });
++  });
++
++  it("refuses anything that could run as a page", () => {
++    expect(resolveStoredImage("data:text/html;base64,PGI+")).toBeNull();
++    expect(resolveStoredImage("data:image/svg+xml;base64,PHN2Zz4=")).toBeNull();
++    expect(resolveStoredImage("javascript:alert(1)")).toBeNull();
++  });
++});
+diff --git a/apps/backend/src/domain/costumeImageLinks.ts b/apps/backend/src/domain/costumeImageLinks.ts
+new file mode 100644
+index 0000000..047adb2
+--- /dev/null
++++ b/apps/backend/src/domain/costumeImageLinks.ts
+@@ -0,0 +1,48 @@
++import { literal, type FindAttributeOptions } from "sequelize";
++import type { CostumeWithImages } from "../dto";
++
++export type CostumeImageVariant = "photo" | "cutout";
++
++/** Everything about an image except its bytes, which can be megabytes of base64. */
++export const COSTUME_IMAGE_LIST_ATTRIBUTES: FindAttributeOptions = [
++  "id",
++  "costume_id",
++  "is_primary",
++  [literal("`CostumeImages`.`cutout_url` IS NOT NULL"), "has_cutout"]
++];
++
++export function costumeImagePath(imageId: number, variant: CostumeImageVariant): string {
++  return `/api/costumes/images/${imageId}/${variant}`;
++}
++
++type ImageRow = { id: number; costume_id: number; is_primary: boolean; has_cutout?: number | boolean };
++
++export function toImageLink(image: ImageRow) {
++  return {
++    id: image.id,
++    costume_id: image.costume_id,
++    is_primary: Boolean(image.is_primary),
++    image_url: costumeImagePath(image.id, "photo"),
++    cutout_url: image.has_cutout ? costumeImagePath(image.id, "cutout") : null
++  };
++}
++
++/** Plain costume whose images are links to the image route instead of inline data. */
++export function withImageLinks(costume: { toJSON(): object }): CostumeWithImages {
++  const json = costume.toJSON() as Record<string, unknown> & { CostumeImages?: ImageRow[] };
++  return { ...json, CostumeImages: (json.CostumeImages ?? []).map(toImageLink) } as unknown as CostumeWithImages;
++}
++
++const INLINE_IMAGE = /^data:(image\/(?:jpeg|png|webp|gif|avif));base64,(.+)$/s;
++const BARE_BASE64 = /^[A-Za-z0-9+/]{40,}={0,2}$/;
++
++export type ResolvedImage = { type: string; body: Buffer } | { redirect: string };
++
++/** Turns a stored image value into bytes, or a redirect for files and web addresses. */
++export function resolveStoredImage(source: string): ResolvedImage | null {
++  const inline = INLINE_IMAGE.exec(source);
++  if (inline) return { type: inline[1], body: Buffer.from(inline[2], "base64") };
++  if (source.startsWith("/uploads/") || /^https?:\/\//.test(source)) return { redirect: source };
++  if (BARE_BASE64.test(source)) return { type: "image/jpeg", body: Buffer.from(source, "base64") };
++  return null;
++}
+diff --git a/apps/backend/src/dto/costume.dto.ts b/apps/backend/src/dto/costume.dto.ts
+index 56bec14..348a198 100644
+--- a/apps/backend/src/dto/costume.dto.ts
++++ b/apps/backend/src/dto/costume.dto.ts
+@@ -17,6 +17,17 @@ export interface CostumeListQuery {
+   pageSize?: number;
+   priceMin?: number;
+   priceMax?: number;
++  /** Both or neither, as YYYY-MM-DD. Keeps only costumes free for every day in the range. */
++  startDate?: string;
++  endDate?: string;
++}
++
++/** One costume in the home page line-up. */
++export interface LineUpCostume {
++  id: number;
++  name: string;
++  category: string | null;
++  cutout_url: string;
+ }
+ 
+ /** Query for `GET /costumes/:id/availability`. */
+diff --git a/apps/backend/src/models/CostumeImage.ts b/apps/backend/src/models/CostumeImage.ts
+index 9381f0d..8ab211d 100644
+--- a/apps/backend/src/models/CostumeImage.ts
++++ b/apps/backend/src/models/CostumeImage.ts
+@@ -6,6 +6,7 @@ export interface CostumeImageAttributes {
+   costume_id: number;
+   image_url: string;
+   is_primary: boolean;
++  cutout_url?: string | null;
+ }
+ 
+ export interface CostumeImageCreationAttributes extends Optional<CostumeImageAttributes, "id" | "is_primary"> {}
+@@ -15,6 +16,7 @@ export class CostumeImage extends Model<CostumeImageAttributes, CostumeImageCrea
+   public costume_id!: number;
+   public image_url!: string;
+   public is_primary!: boolean;
++  public cutout_url!: string | null;
+ }
+ 
+ CostumeImage.init(
+@@ -22,7 +24,8 @@ CostumeImage.init(
+     id: { type: DataTypes.BIGINT.UNSIGNED, primaryKey: true, autoIncrement: true },
+     costume_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: false },
+     image_url: { type: DataTypes.TEXT("long"), allowNull: false },
+-    is_primary: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false }
++    is_primary: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
++    cutout_url: { type: DataTypes.TEXT("long"), allowNull: true }
+   },
+   {
+     sequelize,
+diff --git a/apps/backend/src/routes/costumeRoutes.ts b/apps/backend/src/routes/costumeRoutes.ts
+index eb36d37..72a7aa0 100644
+--- a/apps/backend/src/routes/costumeRoutes.ts
++++ b/apps/backend/src/routes/costumeRoutes.ts
+@@ -6,6 +6,8 @@ const controller = new CostumeController();
+ 
+ router.get("/", (req, res) => controller.list(req, res));
+ router.get("/meta", (req, res) => controller.browseMeta(req, res));
++router.get("/line-up", (req, res) => controller.lineUp(req, res));
++router.get("/images/:imageId/:variant(photo|cutout)", (req, res) => controller.image(req, res));
+ router.get("/:id", (req, res) => controller.getById(req, res));
+ router.get("/:id/availability", (req, res) => controller.availability(req, res));
+ 
+diff --git a/apps/backend/src/schemas/costume.schema.ts b/apps/backend/src/schemas/costume.schema.ts
+index 356ffc6..f93d9d4 100644
+--- a/apps/backend/src/schemas/costume.schema.ts
++++ b/apps/backend/src/schemas/costume.schema.ts
+@@ -45,6 +45,8 @@ export const CostumeListQuerySchema = registry.register(
+     sort: z.string().optional(),
+     page: z.string().optional(),
+     pageSize: z.string().optional(),
++    startDate: z.string().optional().describe('YYYY-MM-DD. With endDate, keeps only costumes free on every day in the range'),
++    endDate: z.string().optional(),
+   })
+ );
+ 
+@@ -74,6 +76,25 @@ registry.registerPath({
+   },
+ });
+ 
++registry.registerPath({
++  method: 'get',
++  path: '/costumes/line-up',
++  tags: ['Costumes'],
++  summary: 'Newest bookable costumes that have a cut-out picture',
++  responses: { 200: { description: 'Costumes for the home page line-up' } },
++});
++
++registry.registerPath({
++  method: 'get',
++  path: '/costumes/images/{imageId}/{variant}',
++  tags: ['Costumes'],
++  summary: 'Costume picture',
++  request: {
++    params: z.object({ imageId: z.string(), variant: z.enum(['photo', 'cutout']) }),
++  },
++  responses: { 200: { description: 'Image bytes' }, 404: { description: 'No such picture' } },
++});
++
+ registry.registerPath({
+   method: 'get',
+   path: '/costumes/{id}',
+diff --git a/apps/backend/src/services/CostumeService.ts b/apps/backend/src/services/CostumeService.ts
+index 0e37abc..46005dd 100644
+--- a/apps/backend/src/services/CostumeService.ts
++++ b/apps/backend/src/services/CostumeService.ts
+@@ -1,11 +1,18 @@
+ import type { Request } from "express";
+-import { literal } from "sequelize";
+-import type { CostumeListQuery } from "../dto";
++import { Op, literal, type WhereOptions } from "sequelize";
++import type { CostumeListQuery, LineUpCostume } from "../dto";
++import {
++  COSTUME_IMAGE_LIST_ATTRIBUTES,
++  costumeImagePath,
++  withImageLinks,
++  type CostumeImageVariant
++} from "../domain/costumeImageLinks";
+ import { Costume } from "../models/Costume";
+ import { CostumeImage } from "../models/CostumeImage";
+ import { Review } from "../models/Review";
+ import { VendorProfile } from "../models/VendorProfile";
+ import { getPagination } from "../utils/pagination";
++import { sortSizes } from "../utils/sizeOrder";
+ import { FulfillmentService } from "./FulfillmentService";
+ import { buildCostumeListWhere } from "./costumeListWhere";
+ 
+@@ -13,7 +20,7 @@ export class CostumeService {
+   private fulfillmentService = new FulfillmentService();
+ 
+   private costumeListQueryFromRequestQuery(q: Request["query"]): CostumeListQuery {
+-    const { q: search, category, size, gender, theme, ownerId, sort, page, pageSize, priceMin, priceMax } = q;
++    const { q: search, category, size, gender, theme, ownerId, sort, page, pageSize, priceMin, priceMax, startDate, endDate } = q;
+     const str = (v: unknown) => (typeof v === "string" ? v : undefined);
+     const num = (v: unknown) => (v !== undefined && v !== "" && v !== null ? Number(v) : undefined);
+     const finite = (v: unknown) => {
+@@ -31,7 +38,9 @@ export class CostumeService {
+       page: num(page),
+       pageSize: num(pageSize),
+       priceMin: finite(priceMin),
+-      priceMax: finite(priceMax)
++      priceMax: finite(priceMax),
++      startDate: str(startDate),
++      endDate: str(endDate)
+     };
+   }
+ 
+@@ -61,7 +70,7 @@ export class CostumeService {
+     const priceMin = prices.length ? Math.floor(Math.min(...prices)) : 0;
+     const priceMax = prices.length ? Math.ceil(Math.max(...prices)) : 10000;
+     return {
+-      sizes: [...sizes].sort(),
++      sizes: sortSizes(sizes),
+       genders: [...genders].sort(),
+       themes: [...themes].sort(),
+       priceMin,
+@@ -85,12 +94,65 @@ export class CostumeService {
+     else order.push(["created_at", "DESC"]);
+     const { rows, count } = await Costume.findAndCountAll({
+       where,
+-      include: [{ model: CostumeImage }],
++      include: [
++        { model: CostumeImage, attributes: COSTUME_IMAGE_LIST_ATTRIBUTES },
++        {
++          association: "owner",
++          attributes: ["id", "name"],
++          include: [{ model: VendorProfile, attributes: ["business_name"] }]
++        }
++      ],
+       offset,
+       limit,
+       order
+     });
+-    return { data: rows, page, pageSize, total: count };
++    return { data: rows.map(withImageLinks), page, pageSize, total: count };
++  }
++
++  /** Newest bookable costumes that have a cut-out, for the home page line-up. */
++  async lineUp(limit = 24): Promise<LineUpCostume[]> {
++    const rows = await CostumeImage.findAll({
++      where: { cutout_url: { [Op.ne]: null } } as WhereOptions,
++      attributes: ["id", "costume_id"],
++      include: [
++        {
++          model: Costume,
++          required: true,
++          attributes: ["id", "name", "category"],
++          where: { is_active: true, status: "ACTIVE" }
++        }
++      ],
++      order: [["id", "DESC"]]
++    });
++    const seen = new Set<number>();
++    const result: LineUpCostume[] = [];
++    for (const row of rows) {
++      const costume = (row as CostumeImage & { Costume: Costume }).Costume;
++      if (seen.has(costume.id)) continue;
++      seen.add(costume.id);
++      result.push({
++        id: costume.id,
++        name: costume.name,
++        category: costume.category,
++        cutout_url: costumeImagePath(row.id, "cutout")
++      });
++      if (result.length === limit) break;
++    }
++    return result;
++  }
++
++  /** Stored image for a bookable costume. Null when there is none. */
++  async imageSource(imageId: number, variant: CostumeImageVariant): Promise<string | null> {
++    if (!Number.isInteger(imageId) || imageId < 1) return null;
++    const column = variant === "cutout" ? "cutout_url" : "image_url";
++    const image = await CostumeImage.findOne({
++      where: { id: imageId },
++      attributes: ["id", column],
++      include: [
++        { model: Costume, required: true, attributes: ["id"], where: { is_active: true, status: "ACTIVE" } }
++      ]
++    });
++    return image?.[column] ?? null;
+   }
+ 
+   async getByIdFromParams(params: Request["params"]) {
+@@ -101,7 +163,7 @@ export class CostumeService {
+     const costume = await Costume.findOne({
+       where: { id, is_active: true, status: "ACTIVE" },
+       include: [
+-        CostumeImage,
++        { model: CostumeImage, attributes: COSTUME_IMAGE_LIST_ATTRIBUTES },
+         {
+           association: "owner",
+           attributes: ["id", "name"],
+@@ -118,6 +180,6 @@ export class CostumeService {
+     const ratingSum = reviews.reduce((s, r) => s + r.rating, 0);
+     const avgRating = ratingCount > 0 ? ratingSum / ratingCount : null;
+     const effective_fulfillment = await this.fulfillmentService.getEffectiveCostumeFulfillment(costume);
+-    return { costume, ratingCount, avgRating, effective_fulfillment };
++    return { costume: withImageLinks(costume), ratingCount, avgRating, effective_fulfillment };
+   }
+ }
+diff --git a/apps/backend/src/services/costumeListWhere.test.ts b/apps/backend/src/services/costumeListWhere.test.ts
+index a7773a1..32d9b13 100644
+--- a/apps/backend/src/services/costumeListWhere.test.ts
++++ b/apps/backend/src/services/costumeListWhere.test.ts
+@@ -1,6 +1,6 @@
+ import { describe, expect, it } from "vitest";
+ import { Op } from "sequelize";
+-import { buildCostumeListWhere, escapeLike } from "./costumeListWhere";
++import { buildCostumeListWhere, escapeLike, freeBetweenSql } from "./costumeListWhere";
+ 
+ describe("escapeLike", () => {
+   it("escapes percent, underscore, and backslash as literals", () => {
+@@ -77,3 +77,31 @@ describe("buildCostumeListWhere", () => {
+     });
+   });
+ });
++
++describe("raw SQL parts", () => {
++  it("keeps a lone price limit inside Op.and, where Sequelize can read it", () => {
++    const where = buildCostumeListWhere({ priceMin: 1000 });
++    expect(where[Op.and]).toHaveLength(1);
++    expect(where).not.toHaveProperty("comparator");
++  });
++});
++
++describe("freeBetweenSql", () => {
++  it("compares stock with overlapping reservations that hold it", () => {
++    const sql = freeBetweenSql("2027-02-12", "2027-02-14");
++    expect(sql).toContain("r.start_date <= '2027-02-14' AND r.end_date >= '2027-02-12'");
++    expect(sql).toContain("'CONFIRMED'");
++    expect(sql).not.toContain("'CART'");
++    expect(sql).not.toContain("'CANCELLED'");
++  });
++
++  it("refuses anything that is not a real day", () => {
++    expect(() => freeBetweenSql("2027-02-31", "2027-03-01")).toThrow(/valid dates/);
++    expect(() => freeBetweenSql("2027-02-12' OR '1'='1", "2027-02-14")).toThrow(/valid dates/);
++    expect(() => freeBetweenSql("2027-02-14", "2027-02-12")).toThrow(/on or after/);
++  });
++
++  it("needs both dates", () => {
++    expect(() => buildCostumeListWhere({ startDate: "2027-02-12" })).toThrow(/valid dates/);
++  });
++});
+diff --git a/apps/backend/src/services/costumeListWhere.ts b/apps/backend/src/services/costumeListWhere.ts
+index 3f4b4dd..851ef1d 100644
+--- a/apps/backend/src/services/costumeListWhere.ts
++++ b/apps/backend/src/services/costumeListWhere.ts
+@@ -1,14 +1,46 @@
+-import { Op, literal, where as sqlWhere, type WhereOptions } from "sequelize";
++import { Op, Utils, literal, where as sqlWhere, type WhereOptions } from "sequelize";
+ import type { CostumeListQuery } from "../dto";
+ import {
+   KNOWN_BROWSE_CATEGORIES,
+   OTHER_CATEGORY
+ } from "../constants/costumeCategories";
++import { RESERVATION_STATUSES, isBlockingReservationStatus } from "../domain/reservationLifecycle";
++import { parseIsoDate } from "../utils/rentalDates";
++
++const { Literal, Where } = Utils;
+ 
+ export function escapeLike(value: string): string {
+   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+ }
+ 
++/** Raw SQL parts lose their meaning when copied key by key, so they must stay inside Op.and. */
++function isRawSql(part: WhereOptions): boolean {
++  return part instanceof Literal || part instanceof Where;
++}
++
++/**
++ * SQL for "enough stock is left for every day in the range".
++ * Counts the same reservations as ReservationService.getAvailability, so a
++ * costume shown as free here is not refused at booking.
++ * Both dates pass parseIsoDate first, so nothing user-typed reaches the SQL.
++ */
++export function freeBetweenSql(startDate: string, endDate: string): string {
++  const start = parseIsoDate(startDate);
++  const end = parseIsoDate(endDate);
++  if (!start || !end) throw new Error("startDate and endDate must be valid dates");
++  if (end < start) throw new Error("endDate must be on or after startDate");
++  const statuses = RESERVATION_STATUSES.filter(isBlockingReservationStatus)
++    .map((status) => `'${status}'`)
++    .join(", ");
++  return (
++    "`Costume`.`stock` > (SELECT COALESCE(SUM(ri.quantity), 0) FROM reservation_items ri " +
++    "JOIN reservations r ON r.id = ri.reservation_id " +
++    "WHERE ri.costume_id = `Costume`.`id` " +
++    `AND r.status IN (${statuses}) ` +
++    `AND r.start_date <= '${end}' AND r.end_date >= '${start}')`
++  );
++}
++
+ export function buildCostumeListWhere(query: CostumeListQuery): WhereOptions {
+   const where: WhereOptions = { is_active: true, status: "ACTIVE" };
+   const andParts: WhereOptions[] = [];
+@@ -52,9 +84,13 @@ export function buildCostumeListWhere(query: CostumeListQuery): WhereOptions {
+     andParts.push(sqlWhere(priceExpr, { [Op.lte]: query.priceMax }));
+   }
+ 
+-  if (andParts.length === 1) {
++  if (query.startDate || query.endDate) {
++    andParts.push(literal(freeBetweenSql(query.startDate ?? "", query.endDate ?? "")) as unknown as WhereOptions);
++  }
++
++  if (andParts.length === 1 && !isRawSql(andParts[0])) {
+     Object.assign(where, andParts[0]);
+-  } else if (andParts.length > 1) {
++  } else if (andParts.length > 0) {
+     Object.assign(where, { [Op.and]: andParts });
+   }
+ 
+diff --git a/apps/backend/src/utils/rentalDates.ts b/apps/backend/src/utils/rentalDates.ts
+index 79f30fc..0b2950f 100644
+--- a/apps/backend/src/utils/rentalDates.ts
++++ b/apps/backend/src/utils/rentalDates.ts
+@@ -7,3 +7,11 @@ export function assertValidRentalRange(startDate: Date, endDate: Date) {
+     throw new Error("endDate must be on or after startDate");
+   }
+ }
++
++/** Returns the date unchanged when it is a real calendar day written YYYY-MM-DD, else null. */
++export function parseIsoDate(value: string): string | null {
++  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
++  const parsed = new Date(`${value}T00:00:00Z`);
++  if (Number.isNaN(parsed.getTime())) return null;
++  return parsed.toISOString().slice(0, 10) === value ? value : null;
++}
+diff --git a/apps/backend/src/utils/sizeOrder.test.ts b/apps/backend/src/utils/sizeOrder.test.ts
+new file mode 100644
+index 0000000..51fa41d
+--- /dev/null
++++ b/apps/backend/src/utils/sizeOrder.test.ts
+@@ -0,0 +1,10 @@
++import { describe, expect, it } from "vitest";
++import { sortSizes } from "./sizeOrder";
++
++describe("sortSizes", () => {
++  it("runs small to large, then everything else", () => {
++    expect(sortSizes(new Set(["XL", "One size", "M", "120 cm", "S", "90 cm", "L"]))).toEqual([
++      "S", "M", "L", "XL", "90 cm", "120 cm", "One size"
++    ]);
++  });
++});
+diff --git a/apps/backend/src/utils/sizeOrder.ts b/apps/backend/src/utils/sizeOrder.ts
+new file mode 100644
+index 0000000..398ed06
+--- /dev/null
++++ b/apps/backend/src/utils/sizeOrder.ts
+@@ -0,0 +1,10 @@
++const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "XXXL"];
++
++/** Small to large. Sizes we do not know, such as "One size" or "120 cm", follow in A to Z order. */
++export function sortSizes(sizes: Iterable<string>): string[] {
++  const rank = (size: string) => {
++    const index = SIZE_ORDER.indexOf(size.trim().toUpperCase());
++    return index === -1 ? SIZE_ORDER.length : index;
++  };
++  return [...sizes].sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, "en", { numeric: true }));
++}
+diff --git a/apps/web/src/lib/assets.test.ts b/apps/web/src/lib/assets.test.ts
+new file mode 100644
+index 0000000..ac2da6f
+--- /dev/null
++++ b/apps/web/src/lib/assets.test.ts
+@@ -0,0 +1,22 @@
++import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
++import { resolveApiAsset } from "./assets";
++
++describe("resolveApiAsset", () => {
++  beforeEach(() => vi.stubEnv("NEXT_PUBLIC_API_URL", "http://api.test"));
++  afterEach(() => vi.unstubAllEnvs());
++
++  it("sends image links to the API instead of reading them as base64", () => {
++    expect(resolveApiAsset("/api/costumes/images/40/photo")).toBe("http://api.test/api/costumes/images/40/photo");
++    expect(resolveApiAsset("/uploads/look.png")).toBe("http://api.test/uploads/look.png");
++  });
++
++  it("still wraps bare base64, which starts with a slash for JPEG", () => {
++    const jpeg = `/9j/${"A".repeat(60)}`;
++    expect(resolveApiAsset(jpeg)).toBe(`data:image/jpeg;base64,${jpeg}`);
++  });
++
++  it("leaves full addresses and data URLs alone", () => {
++    expect(resolveApiAsset("https://cdn.test/a.jpg")).toBe("https://cdn.test/a.jpg");
++    expect(resolveApiAsset("data:image/png;base64,AAAA")).toBe("data:image/png;base64,AAAA");
++  });
++});
+diff --git a/apps/web/src/lib/assets.ts b/apps/web/src/lib/assets.ts
+index 22e60a3..b87f04e 100644
+--- a/apps/web/src/lib/assets.ts
++++ b/apps/web/src/lib/assets.ts
+@@ -1,3 +1,6 @@
++/** Images the API serves. Checked first: a short path like this also looks like base64. */
++const API_PATH = /^\/(api|uploads)\//;
++
+ export function resolveApiAsset(url: string): string {
+   if (!url) return url;
+   // Already a full URL
+@@ -6,7 +9,7 @@ export function resolveApiAsset(url: string): string {
+   if (url.startsWith("data:")) return url;
+   // Bare base64 — images stored without the data:image/... prefix
+   // Heuristic: if the string contains no slashes and looks like base64 characters
+-  if (/^[A-Za-z0-9+/]+=*$/.test(url.substring(0, 40))) {
++  if (!API_PATH.test(url) && /^[A-Za-z0-9+/]+=*$/.test(url.substring(0, 40))) {
+     return `data:image/jpeg;base64,${url}`;
+   }
+   // Relative path — prefix with API base
