@@ -57,6 +57,10 @@ jobs:
       FRONTEND_BASE_URL: http://localhost:3000
       FILE_UPLOAD_DIR: uploads
       NEXT_PUBLIC_API_URL: http://localhost:4000
+      # The backend starts from the repository root, so it reads these and not apps/backend/.env.
+      PAYMONGO_BASE_URL: http://localhost:4010
+      PAYMONGO_SECRET_KEY: sk_test_local_stand_in
+      PAYMONGO_WEBHOOK_SECRET: whsk_local_stand_in
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
