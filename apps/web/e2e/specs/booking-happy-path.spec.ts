@@ -1,43 +1,18 @@
 import { test, expect } from "../fixtures/auth";
-import {
-  checkoutCartWithProof,
-  completeReservationWizard,
-  pickRentalDates,
-  renterReservations,
-  bookableVendorCostumeIds
-} from "../helpers/seed";
+import { COSTUMES, addToCart, bookingOf, payWithReceipt } from "../helpers/seed";
 
-test("renter books, pays, vendor confirms", async ({ renterPage, vendorPage }) => {
-  test.setTimeout(90_000);
+test("renter pays the shop directly, the shop checks the receipt and says yes", async ({ renterPage, vendorPage }) => {
+  await addToCart(renterPage, COSTUMES.harry, 21);
+  const booking = await payWithReceipt(renterPage, COSTUMES.harry);
 
-  const costumeIds = await bookableVendorCostumeIds(renterPage);
-  await renterPage.goto("/");
-  await renterPage.goto(`/costumes/${costumeIds[0]}`);
-  await expect(renterPage.getByTestId("reserve-cta")).toBeVisible();
-
-  await pickRentalDates(renterPage, 21);
-  await renterPage.getByTestId("reserve-cta").click();
-  await completeReservationWizard(renterPage);
-  await checkoutCartWithProof(renterPage);
-
-  const list = await renterReservations(renterPage);
-  const booking = list.find((row) => ["PENDING_PAYMENT", "PENDING_VENDOR_REVIEW"].includes(row.status));
-  expect(booking, "renter should have a post-checkout reservation").toBeTruthy();
-
-  await vendorPage.goto("/vendor/reservations");
-  await vendorPage.getByRole("button", { name: /^review$/i }).first().click();
+  await vendorPage.goto(`/vendor/reservations/${booking.id}`);
+  await expect(vendorPage.getByRole("heading", { name: `paid for ${COSTUMES.harry.name}` })).toBeVisible();
+  await vendorPage.getByRole("button", { name: "See the receipt" }).click();
   await vendorPage.getByTestId("vendor-review-approve").click();
-  await expect(vendorPage.getByText(/payment verified/i)).toBeVisible();
+  await vendorPage.getByTestId("vendor-reservation-approve").click();
+  await expect(vendorPage.getByRole("heading", { name: `Pack ${COSTUMES.harry.name}` })).toBeVisible();
 
-  const approve = vendorPage.getByTestId("vendor-reservation-approve");
-  await expect(approve).toBeVisible();
-  await approve.scrollIntoViewIfNeeded();
-  await approve.click();
-  await expect(vendorPage.getByText(/reservation approved/i)).toBeVisible();
-
-  const rows = await renterReservations(renterPage);
-  expect(rows.some((row) => row.status === "CONFIRMED")).toBeTruthy();
-
-  await vendorPage.goto("/vendor/reservations");
-  await expect(vendorPage.getByText(/confirmed/i).first()).toBeVisible();
+  expect((await bookingOf(renterPage, COSTUMES.harry)).status).toBe("CONFIRMED");
+  await renterPage.goto(`/reservations/${booking.id}`);
+  await expect(renterPage.getByRole("button", { name: "Cancel this rental" })).toHaveCount(0);
 });

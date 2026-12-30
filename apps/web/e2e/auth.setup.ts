@@ -14,6 +14,11 @@ setup("authenticate vendor", async ({ page }) => {
   await page.context().storageState({ path: path.join(AUTH_DIR, "vendor.json") });
 });
 
+setup("authenticate the shop paid through PayMongo", async ({ page }) => {
+  await loginViaUi(page, ACCOUNTS.paidShop.email, ACCOUNTS.paidShop.password);
+  await page.context().storageState({ path: path.join(AUTH_DIR, "paid-shop.json") });
+});
+
 setup("authenticate admin", async ({ page }) => {
   await loginViaUi(page, ACCOUNTS.admin.email, ACCOUNTS.admin.password);
   await page.context().storageState({ path: path.join(AUTH_DIR, "admin.json") });
