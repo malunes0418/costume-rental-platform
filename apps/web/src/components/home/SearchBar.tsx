@@ -106,7 +106,7 @@ export function SearchBar({ q, wear, size, sizes, onChange, onFind }: SearchBarP
         onSubmit={submit}
         className="hidden grid-cols-[1.5fr_1.2fr_.8fr_auto] items-center rounded-[42px] bg-ink p-2 md:grid"
       >
-        <label htmlFor={`${id}-wide`} className={cn(segment, "cursor-text focus-within:bg-ink-soft")}>
+        <label htmlFor={`${id}-wide`} className={cn(segment, "cursor-text focus-within:bg-ink-soft has-focus-visible:outline-3 has-focus-visible:outline-white")}>
           <span className={heading}>Who do you want to be?</span>
           {nameField(
             `${id}-wide`,
@@ -126,7 +126,7 @@ export function SearchBar({ q, wear, size, sizes, onChange, onFind }: SearchBarP
                 setOpen("");
               }}
             />
-            <p className="m-0 mt-2.5 text-[15px]">It arrives the day before and goes back the day after.</p>
+            <p className="m-0 mt-2.5 text-pretty text-[15px]">It arrives the day before and goes back the day after.</p>
           </PopoverContent>
         </Popover>
         <Popover open={open === "size"} onOpenChange={(next) => setOpen(next ? "size" : "")}>

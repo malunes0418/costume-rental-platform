@@ -15,7 +15,7 @@ Project skills live in `.cursor/skills/` so Cursor Cloud Agents (and local Curso
 
 - **Superpowers:** `using-superpowers`, `brainstorming`, `systematic-debugging`, `writing-plans`, `executing-plans`, `test-driven-development`, and related workflow skills
 - **Engineering team:** role skills for architect/frontend/backend/fullstack/QA/devops/security/cloud/data/ML, plus `code-reviewer`, `tdd-guide`, `tech-stack-evaluator`, `a11y-audit`, etc.
-- **Impeccable:** frontend design craft (`impeccable`) for distinctive UI work. Claude Code has its own copy in `.claude/skills/impeccable`, so update both together
+- **Impeccable:** frontend design craft (`impeccable`) for distinctive UI work. Claude Code has its own copy in `.claude/skills/impeccable`. Update both with `npx impeccable@latest install -y --providers=claude,cursor --scope=project`, not by hand
 
 ### Overview of engineering skills
 

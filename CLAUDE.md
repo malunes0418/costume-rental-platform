@@ -11,7 +11,9 @@
 
 Project skills live in `.cursor/skills/` so Cursor Cloud Agents (and local Cursor) can discover them. Each skill is a folder with a `SKILL.md`.
 
-Claude Code only loads skills from `.claude/skills/`. Impeccable is there too, so use `/impeccable` (or `/impeccable craft`, `teach`, `extract`). It is a copy of `.cursor/skills/impeccable` with a few lines worded for Claude Code, so update both together. The other packs are Cursor only.
+Claude Code only loads skills from `.claude/skills/`. Impeccable is there too, so use `/impeccable <command>`, such as `animate`, `polish`, `critique` or `audit`. The other packs are Cursor only.
+
+Impeccable comes from its own installer, so don't edit its files by hand. To update the Claude Code and Cursor copies together, run `npx impeccable@latest install -y --providers=claude,cursor --scope=project`. Project rules that overrule it belong in `.impeccable.md`.
 
 ### Included packs
 

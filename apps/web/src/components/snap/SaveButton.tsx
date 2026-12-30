@@ -17,6 +17,7 @@ export function SaveButton({ costumeId, name, className, labelled = false }: Sav
   const { isSaved, toggleSaved } = useSaved();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
   const saved = isSaved(costumeId);
 
   if (user?.role === "ADMIN") return null;
@@ -32,6 +33,7 @@ export function SaveButton({ costumeId, name, className, labelled = false }: Sav
     setBusy(true);
     try {
       const nowSaved = await toggleSaved(costumeId);
+      setJustSaved(nowSaved);
       toast(nowSaved ? "Saved to wishlist." : "Removed from wishlist.");
     } catch {
       toast.error("That didn't save. Try again.");
@@ -57,7 +59,8 @@ export function SaveButton({ costumeId, name, className, labelled = false }: Sav
         className={cn(
           "transition-transform duration-300 group-hover/save:rotate-45 group-hover/save:scale-110",
           labelled ? "size-6" : "size-[30px]",
-          saved ? "text-gold" : "text-white"
+          saved ? "text-gold" : "text-white",
+          saved && justSaved && "animate-spark-pop"
         )}
       />
       {labelled ? (saved ? "Saved" : "Save it") : null}

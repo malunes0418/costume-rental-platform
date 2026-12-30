@@ -42,10 +42,19 @@
   --font-sans: var(--font-text), system-ui, sans-serif;
   --font-display: var(--font-tilt), var(--font-text), system-ui, sans-serif;
 
-  --animate-photo-snap: photo-snap 0.45s var(--ease-snap);
   --animate-hand-snap: hand-snap 0.45s var(--ease-snap);
   --animate-spark-pop: spark-pop 0.55s var(--ease-snap);
+  --animate-print-kick-odd: print-kick-odd 0.5s var(--ease-snap);
+  --animate-print-kick-even: print-kick-even 0.5s var(--ease-snap);
+  --animate-spark-out: spark-out 0.7s var(--ease-snap) both;
   --animate-rise: rise 0.3s var(--ease-snap) both;
+}
+
+/* How far the spark has opened, from its middle to its tips. */
+@property --spark-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
 }
 
 @layer base {
@@ -87,6 +96,7 @@
 
     --radius: 1rem;
     --ease-snap: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-open: cubic-bezier(0.45, 0, 0.25, 1);
     --shadow-pop: 0 10px 36px rgb(23 21 26 / 0.24);
 
     color-scheme: light;
@@ -239,6 +249,51 @@
     }
   }
 
+  /* New costumes arrive in reading order. Set --deal to the place in the batch. */
+  .deal {
+    animation: rise 0.3s var(--ease-snap) both;
+    animation-delay: calc(min(var(--deal, 0), 7) * 25ms);
+  }
+
+  /* A new look opens from the fingertips, just inside the top right corner of the print. */
+  .spark-iris {
+    --spark-x: 97%;
+    --spark-y: 14%;
+    --spark-to: 1150px;
+    animation: spark-open 0.6s var(--ease-open) both;
+  }
+
+  /* The photo trails the gold, which leaves a rim like the one on the hem. */
+  .spark-iris-look {
+    animation-delay: 45ms;
+  }
+
+  .name-in {
+    display: inline-block;
+    animation: name-in 0.2s var(--ease-snap) both;
+    animation-delay: calc(120ms + var(--word, 0) * 80ms);
+  }
+
+  /* The first load is a solid coral screen. This lifts it off the costumes. The drop is from the
+     hem's resting place to the bottom of the screen, so it is moving from the first frame. */
+  .curtain {
+    --curtain-drop: max(calc(100svh - 130px), 120px);
+  }
+
+  @media (min-width: 768px) {
+    .curtain {
+      --curtain-drop: max(calc(100svh - 500px), 120px);
+    }
+  }
+
+  .curtain-hem {
+    animation: curtain-hem 0.75s var(--ease-open) both;
+  }
+
+  .curtain-cloth {
+    animation: curtain-cloth 0.75s var(--ease-open) both;
+  }
+
   .no-scrollbar {
     scrollbar-width: none;
   }
@@ -248,15 +303,9 @@
   }
 }
 
-@keyframes photo-snap {
-  0% {
-    transform: scale(0.88) rotate(5deg);
-  }
-}
-
 @keyframes hand-snap {
   0% {
-    transform: rotate(16deg);
+    transform: translateX(var(--wind-shift, 0px)) rotate(var(--wind, 16deg));
   }
 
   50% {
@@ -274,6 +323,240 @@
   }
 }
 
+@keyframes print-kick-odd {
+  0% {
+    transform: scale(0.96) rotate(3deg);
+  }
+}
+
+@keyframes print-kick-even {
+  0% {
+    transform: scale(0.96) rotate(3deg);
+  }
+}
+
+@keyframes spark-open {
+  from {
+    --spark-r: 0px;
+  }
+
+  to {
+    --spark-r: var(--spark-to);
+  }
+}
+
+@keyframes spark-close {
+  from {
+    --spark-r: var(--spark-to);
+  }
+
+  to {
+    --spark-r: 0px;
+  }
+}
+
+/* One spark off the phone's hand, there and gone. */
+@keyframes spark-out {
+  0% {
+    opacity: 1;
+    transform: translate(-10px, 12px) scale(0.2);
+  }
+
+  45% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(3px, -4px) scale(0.5);
+  }
+}
+
+@keyframes name-in {
+  from {
+    clip-path: inset(-0.3em 100% -0.3em -0.1em);
+    transform: translateX(-0.12em);
+  }
+
+  to {
+    clip-path: inset(-0.3em -0.1em);
+  }
+}
+
+@keyframes curtain-hem {
+  from {
+    transform: translateY(var(--curtain-drop));
+  }
+}
+
+@keyframes curtain-cloth {
+  to {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.spark-iris,
+html[data-door]::view-transition-new(snap-rim),
+html[data-door]::view-transition-new(snap-cloth),
+html[data-door]::view-transition-old(snap-rim),
+html[data-door]::view-transition-old(snap-cloth) {
+  clip-path: polygon(
+    calc(var(--spark-x) + var(--spark-r) * 0) calc(var(--spark-y) + var(--spark-r) * -1),
+    calc(var(--spark-x) + var(--spark-r) * 0.016) calc(var(--spark-y) + var(--spark-r) * -0.868),
+    calc(var(--spark-x) + var(--spark-r) * 0.04) calc(var(--spark-y) + var(--spark-r) * -0.746),
+    calc(var(--spark-x) + var(--spark-r) * 0.072) calc(var(--spark-y) + var(--spark-r) * -0.634),
+    calc(var(--spark-x) + var(--spark-r) * 0.112) calc(var(--spark-y) + var(--spark-r) * -0.531),
+    calc(var(--spark-x) + var(--spark-r) * 0.16) calc(var(--spark-y) + var(--spark-r) * -0.439),
+    calc(var(--spark-x) + var(--spark-r) * 0.216) calc(var(--spark-y) + var(--spark-r) * -0.355),
+    calc(var(--spark-x) + var(--spark-r) * 0.281) calc(var(--spark-y) + var(--spark-r) * -0.281),
+    calc(var(--spark-x) + var(--spark-r) * 0.355) calc(var(--spark-y) + var(--spark-r) * -0.216),
+    calc(var(--spark-x) + var(--spark-r) * 0.439) calc(var(--spark-y) + var(--spark-r) * -0.16),
+    calc(var(--spark-x) + var(--spark-r) * 0.531) calc(var(--spark-y) + var(--spark-r) * -0.112),
+    calc(var(--spark-x) + var(--spark-r) * 0.634) calc(var(--spark-y) + var(--spark-r) * -0.072),
+    calc(var(--spark-x) + var(--spark-r) * 0.746) calc(var(--spark-y) + var(--spark-r) * -0.04),
+    calc(var(--spark-x) + var(--spark-r) * 0.868) calc(var(--spark-y) + var(--spark-r) * -0.016),
+    calc(var(--spark-x) + var(--spark-r) * 1) calc(var(--spark-y) + var(--spark-r) * 0),
+    calc(var(--spark-x) + var(--spark-r) * 0.868) calc(var(--spark-y) + var(--spark-r) * 0.016),
+    calc(var(--spark-x) + var(--spark-r) * 0.746) calc(var(--spark-y) + var(--spark-r) * 0.04),
+    calc(var(--spark-x) + var(--spark-r) * 0.634) calc(var(--spark-y) + var(--spark-r) * 0.072),
+    calc(var(--spark-x) + var(--spark-r) * 0.531) calc(var(--spark-y) + var(--spark-r) * 0.112),
+    calc(var(--spark-x) + var(--spark-r) * 0.439) calc(var(--spark-y) + var(--spark-r) * 0.16),
+    calc(var(--spark-x) + var(--spark-r) * 0.355) calc(var(--spark-y) + var(--spark-r) * 0.216),
+    calc(var(--spark-x) + var(--spark-r) * 0.281) calc(var(--spark-y) + var(--spark-r) * 0.281),
+    calc(var(--spark-x) + var(--spark-r) * 0.216) calc(var(--spark-y) + var(--spark-r) * 0.355),
+    calc(var(--spark-x) + var(--spark-r) * 0.16) calc(var(--spark-y) + var(--spark-r) * 0.439),
+    calc(var(--spark-x) + var(--spark-r) * 0.112) calc(var(--spark-y) + var(--spark-r) * 0.531),
+    calc(var(--spark-x) + var(--spark-r) * 0.072) calc(var(--spark-y) + var(--spark-r) * 0.634),
+    calc(var(--spark-x) + var(--spark-r) * 0.04) calc(var(--spark-y) + var(--spark-r) * 0.746),
+    calc(var(--spark-x) + var(--spark-r) * 0.016) calc(var(--spark-y) + var(--spark-r) * 0.868),
+    calc(var(--spark-x) + var(--spark-r) * 0) calc(var(--spark-y) + var(--spark-r) * 1),
+    calc(var(--spark-x) + var(--spark-r) * -0.016) calc(var(--spark-y) + var(--spark-r) * 0.868),
+    calc(var(--spark-x) + var(--spark-r) * -0.04) calc(var(--spark-y) + var(--spark-r) * 0.746),
+    calc(var(--spark-x) + var(--spark-r) * -0.072) calc(var(--spark-y) + var(--spark-r) * 0.634),
+    calc(var(--spark-x) + var(--spark-r) * -0.112) calc(var(--spark-y) + var(--spark-r) * 0.531),
+    calc(var(--spark-x) + var(--spark-r) * -0.16) calc(var(--spark-y) + var(--spark-r) * 0.439),
+    calc(var(--spark-x) + var(--spark-r) * -0.216) calc(var(--spark-y) + var(--spark-r) * 0.355),
+    calc(var(--spark-x) + var(--spark-r) * -0.281) calc(var(--spark-y) + var(--spark-r) * 0.281),
+    calc(var(--spark-x) + var(--spark-r) * -0.355) calc(var(--spark-y) + var(--spark-r) * 0.216),
+    calc(var(--spark-x) + var(--spark-r) * -0.439) calc(var(--spark-y) + var(--spark-r) * 0.16),
+    calc(var(--spark-x) + var(--spark-r) * -0.531) calc(var(--spark-y) + var(--spark-r) * 0.112),
+    calc(var(--spark-x) + var(--spark-r) * -0.634) calc(var(--spark-y) + var(--spark-r) * 0.072),
+    calc(var(--spark-x) + var(--spark-r) * -0.746) calc(var(--spark-y) + var(--spark-r) * 0.04),
+    calc(var(--spark-x) + var(--spark-r) * -0.868) calc(var(--spark-y) + var(--spark-r) * 0.016),
+    calc(var(--spark-x) + var(--spark-r) * -1) calc(var(--spark-y) + var(--spark-r) * 0),
+    calc(var(--spark-x) + var(--spark-r) * -0.868) calc(var(--spark-y) + var(--spark-r) * -0.016),
+    calc(var(--spark-x) + var(--spark-r) * -0.746) calc(var(--spark-y) + var(--spark-r) * -0.04),
+    calc(var(--spark-x) + var(--spark-r) * -0.634) calc(var(--spark-y) + var(--spark-r) * -0.072),
+    calc(var(--spark-x) + var(--spark-r) * -0.531) calc(var(--spark-y) + var(--spark-r) * -0.112),
+    calc(var(--spark-x) + var(--spark-r) * -0.439) calc(var(--spark-y) + var(--spark-r) * -0.16),
+    calc(var(--spark-x) + var(--spark-r) * -0.355) calc(var(--spark-y) + var(--spark-r) * -0.216),
+    calc(var(--spark-x) + var(--spark-r) * -0.281) calc(var(--spark-y) + var(--spark-r) * -0.281),
+    calc(var(--spark-x) + var(--spark-r) * -0.216) calc(var(--spark-y) + var(--spark-r) * -0.355),
+    calc(var(--spark-x) + var(--spark-r) * -0.16) calc(var(--spark-y) + var(--spark-r) * -0.439),
+    calc(var(--spark-x) + var(--spark-r) * -0.112) calc(var(--spark-y) + var(--spark-r) * -0.531),
+    calc(var(--spark-x) + var(--spark-r) * -0.072) calc(var(--spark-y) + var(--spark-r) * -0.634),
+    calc(var(--spark-x) + var(--spark-r) * -0.04) calc(var(--spark-y) + var(--spark-r) * -0.746),
+    calc(var(--spark-x) + var(--spark-r) * -0.016) calc(var(--spark-y) + var(--spark-r) * -0.868)
+  );
+}
+
+/* The snap page opens through a spark from the hand that was tapped, and closes back into it.
+   Its cloth is coral with a gold rim. What is on the page comes in after it and leaves before it. */
+html[data-door]::view-transition-old(root),
+html[data-door]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html[data-door="open"]::view-transition-new(root),
+html[data-door="close"]::view-transition-old(root) {
+  display: none;
+}
+
+html[data-door]::view-transition-new(snap-rim),
+html[data-door]::view-transition-new(snap-cloth) {
+  --spark-to: 260vmax;
+  animation: spark-open 0.65s var(--ease-open) both;
+}
+
+html[data-door]::view-transition-new(snap-cloth) {
+  animation-delay: 45ms;
+}
+
+html[data-door]::view-transition-old(snap-rim),
+html[data-door]::view-transition-old(snap-cloth) {
+  --spark-to: 260vmax;
+  animation: spark-close 0.45s var(--ease-open) both;
+}
+
+html[data-door]::view-transition-old(snap-rim) {
+  animation-delay: 30ms;
+}
+
+html[data-door]::view-transition-new(snap-bar),
+html[data-door]::view-transition-new(snap-words),
+html[data-door]::view-transition-new(snap-print) {
+  animation: rise 0.3s var(--ease-snap) 0.3s both;
+}
+
+html[data-door]::view-transition-new(snap-panel) {
+  animation: panel-up 0.4s var(--ease-snap) 0.25s both;
+}
+
+html[data-door]::view-transition-old(snap-bar),
+html[data-door]::view-transition-old(snap-words),
+html[data-door]::view-transition-old(snap-print) {
+  animation: fade-out 0.1s linear both;
+}
+
+html[data-door]::view-transition-old(snap-panel) {
+  animation: panel-up 0.2s var(--ease-open) reverse both;
+}
+
+/* One hand grows, already wound up. Fading between the two poses would show a ghost of each. */
+html[data-door="open"]::view-transition-old(snap-hand) {
+  display: none;
+}
+
+html[data-door="open"]::view-transition-new(snap-hand) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* The tapped hand is on both pages, so without this the cloth would open over it. */
+html[data-door]::view-transition-group(snap-hand) {
+  z-index: 1;
+  animation-duration: 0.6s;
+  animation-timing-function: var(--ease-open);
+}
+
+html[data-door]::view-transition-group(snap-panel) {
+  z-index: 2;
+}
+
+html[data-door="close"]::view-transition-group(snap-hand) {
+  animation-duration: 0.42s;
+}
+
+@keyframes panel-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
 @keyframes rise {
   from {
     opacity: 0;
@@ -286,8 +569,43 @@
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  /* Nothing travels, but a new look still fades in so the change is seen. */
+  .spark-iris-look {
+    animation: fade-in 0.2s linear both !important;
+    clip-path: none;
+  }
+
+  .name-in {
+    animation: fade-in 0.2s linear both !important;
+  }
+
+  .curtain-cloth {
+    animation: fade-out 0.2s linear both !important;
+  }
+
+  .spark-iris:not(.spark-iris-look),
+  .curtain-hem {
+    animation: none !important;
+  }
+
+  /* One page fades out to plain coral, then the next fades in, so the two never blur together. */
+  ::view-transition {
+    background: var(--color-coral);
+  }
+
+  ::view-transition-old(root) {
+    animation: fade-out 0.1s linear both;
+    mix-blend-mode: normal;
+  }
+
+  ::view-transition-new(root) {
+    animation: fade-in 0.12s linear 0.1s both;
+    mix-blend-mode: normal;
   }
 }

@@ -2,7 +2,17 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef } from "react";
+import {
+  Fragment,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties
+} from "react";
 
 import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { HeroSnap } from "@/components/home/HeroSnap";
@@ -17,13 +27,28 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { categoryFilters } from "@/lib/categories";
 import type { CostumeListQuery } from "@/lib/costumes";
+import { glideTo } from "@/lib/motion";
 import { isBooked, layRack } from "@/lib/rack";
+import { arrive, doorHand, throughSpark } from "@/lib/sparkDoor";
 import { useBrowse, useBrowseMeta } from "@/lib/useBrowse";
 import { useSnap } from "@/lib/useSnap";
+import { cn } from "@/lib/utils";
 import { wearDayFrom, wordyDay } from "@/lib/wearDate";
 
 /** The wide "snap" tile sits here in the first batch. */
 const WIDE_AFTER = 6;
+
+/** How long the curtain in globals.css takes to lift. The first snap waits for it. */
+const CURTAIN_MS = 750;
+let curtainUp = false;
+
+/** Only when the site was opened here, because that is when the screen starts out solid coral. */
+function curtainLifts() {
+  if (typeof window === "undefined") return true;
+  if (curtainUp) return false;
+  const [opened] = performance.getEntriesByType("navigation");
+  return Boolean(opened) && new URL(opened.name).pathname === "/";
+}
 
 function toNumber(value: string) {
   const amount = Number(value);
@@ -31,28 +56,36 @@ function toNumber(value: string) {
 }
 
 function SnapTile({ onSnap, href }: { onSnap: () => void; href: string }) {
+  const router = useRouter();
   const inside = (
     <>
-      <strong className="font-display max-w-[6em] text-[32px] font-normal leading-none sm:text-[38px]">
-        Can&apos;t decide? Snap your fingers.
+      <strong className="font-display max-w-[6em] sm:max-[1099px]:max-w-[9em] text-[32px] font-normal leading-none sm:text-[38px]">
+        Can&apos;t decide? <span className="inline-block">Snap your fingers.</span>
       </strong>
-      <span className="max-w-[13em] pt-3">We&apos;ll pick one that&apos;s free that day.</span>
-      <span className="mt-6 inline-flex min-h-[50px] items-center self-start rounded-full bg-coral px-7 text-lg font-bold text-ink md:mt-auto">
+      <span className="max-w-[13em] text-balance pb-6 pt-3">We&apos;ll pick one that&apos;s free that day.</span>
+      <span className="mt-auto inline-flex min-h-[50px] items-center self-start rounded-full bg-coral px-7 text-lg font-bold text-ink">
         Snap
       </span>
       <Sparkle className="absolute right-[142px] top-[22px] size-[54px] text-gold" />
-      <SnapHand className="absolute -bottom-14 -right-0.5 h-[300px] text-white sm:h-[358px]" />
+      <SnapHand
+        {...doorHand}
+        className="absolute -bottom-14 -right-0.5 h-[300px] origin-[15%_100%] text-white transition-[rotate,translate] duration-300 ease-(--ease-snap) group-hover:-translate-x-9 group-hover:rotate-[7deg] group-active:-rotate-3 group-active:duration-100 sm:h-[358px]"
+      />
     </>
   );
   const look =
-    "relative flex-col items-stretch overflow-hidden rounded-xl border-0 bg-ink p-7 text-left text-white no-underline";
+    "group relative flex-col items-stretch overflow-hidden rounded-xl sm:max-[1099px]:min-h-[340px] border-0 bg-ink p-7 text-left text-white no-underline";
   // Phones have no hero to snap back up to, so the tile opens the full-screen version.
   return (
-    <div className="rack-wide grid">
+    <div className="rack-wide deal grid" style={{ "--deal": WIDE_AFTER } as CSSProperties}>
       <button type="button" onClick={onSnap} className={`${look} hidden md:flex`}>
         {inside}
       </button>
-      <Link href={href} className={`${look} flex md:hidden`}>
+      <Link
+        href={href}
+        onClick={(event) => throughSpark(event, "open", () => router.push(href))}
+        className={`${look} flex md:hidden`}
+      >
         {inside}
       </Link>
     </div>
@@ -64,6 +97,7 @@ function Explore() {
   const params = useSearchParams();
   const { user, isLoading: isAuthLoading } = useAuth();
   const results = useRef<HTMLDivElement>(null);
+  const [lifting] = useState(curtainLifts);
 
   const get = (name: string) => params.get(name)?.trim() ?? "";
   const q = get("q");
@@ -96,7 +130,7 @@ function Explore() {
   );
   const browse = useBrowse(query);
   const meta = useBrowseMeta({ q: query.q, category: query.category });
-  const snap = useSnap({ category: query.category, size: query.size, wearDate: wear });
+  const snap = useSnap({ category: query.category, size: query.size, wearDate: wear }, lifting ? CURTAIN_MS : 0);
 
   const update = useCallback(
     (changes: Record<string, string | undefined>) => {
@@ -111,6 +145,11 @@ function Explore() {
     [params, router]
   );
   const search = useCallback((change: SearchChange) => update(change), [update]);
+
+  useLayoutEffect(() => {
+    curtainUp = true;
+    arrive();
+  }, []);
 
   useEffect(() => {
     if (!isAuthLoading && user?.role === "ADMIN") router.replace("/admin");
@@ -141,16 +180,26 @@ function Explore() {
     <>
       <HeroSnap
         costume={snap.costume}
+        last={snap.last}
         wearDate={wear}
         turn={snap.turn}
         busy={snap.busy}
+        winding={snap.winding}
         nobody={snap.nobody}
+        failed={snap.failed}
         onSnap={snap.snap}
       />
-      <section aria-label="Find a costume" className="bg-coral px-4 pb-1 pt-1 md:hidden">
+      <section aria-label="Find a costume" className="relative z-[6] bg-coral px-4 pb-1 pt-1 md:hidden">
         <SearchBar q={q} wear={wear} size={size} sizes={meta.sizes} onChange={search} onFind={() => undefined} />
       </section>
-      <CurvedHem tone="coral" />
+      <div className="curtain pointer-events-none relative z-[5]">
+        {lifting ? <span className="curtain-cloth absolute inset-x-0 -top-0.5 h-(--curtain-drop) origin-top bg-coral" /> : null}
+        <div className={cn("relative", lifting && "curtain-hem")}>
+          {/* Overlaps the cloth so no seam shows between them on the way up. */}
+          {lifting ? <span className="absolute inset-x-0 bottom-[calc(100%-4px)] h-3 bg-coral" /> : null}
+          <CurvedHem tone="coral" />
+        </div>
+      </div>
 
       <main className="shell shell-narrow pb-14 pt-0">
         <h1 className="sr-only">Rent a costume for the day you need it</h1>
@@ -161,7 +210,10 @@ function Explore() {
             size={size}
             sizes={meta.sizes}
             onChange={search}
-            onFind={() => results.current?.scrollIntoView({ block: "start" })}
+            onFind={() => {
+              const top = results.current?.getBoundingClientRect().top;
+              if (top !== undefined) void glideTo(top + window.scrollY - 16);
+            }}
           />
         </div>
 
@@ -170,7 +222,7 @@ function Explore() {
           options={categoryFilters}
           value={category}
           onChange={(value) => update({ category: value })}
-          className="pt-3 md:pt-8"
+          className="-mx-4 scroll-px-4 px-4 pt-3 sm:-mx-10 sm:scroll-px-10 sm:px-10 md:pt-8"
         />
 
         <div ref={results} className="flex scroll-mt-4 flex-wrap items-center justify-between gap-x-6 gap-y-1 pb-5 pt-4 md:pt-6">
@@ -201,11 +253,13 @@ function Explore() {
           <LoadFailure message={browse.error} onRetry={browse.retry} />
         ) : browse.total === 0 ? (
           <EmptyState
-            title={narrowed ? "Nobody by that name is free" : "Everything is out that day"}
+            title={q ? "Nobody by that name is free" : narrowed ? "Nothing like that is free" : "Everything is out that day"}
             action={
               <>
                 {narrowed ? (
-                  <Button onClick={() => router.replace(`/?wear=${wear}`, { scroll: false })}>Clear the search</Button>
+                  <Button onClick={() => router.replace(`/?wear=${wear}`, { scroll: false })}>
+                    {q ? "Clear the search" : "Clear the filters"}
+                  </Button>
                 ) : null}
                 {booked ? null : (
                   <Button variant={narrowed ? "paper" : "default"} onClick={() => update({ booked: "1" })}>
@@ -215,7 +269,7 @@ function Explore() {
               </>
             }
           >
-            Try another day, or see what else is free on {day}.
+            {narrowed ? `Try another day, or see what else is free on ${day}.` : "Try the day before or after."}
           </EmptyState>
         ) : (
           <>
@@ -230,8 +284,8 @@ function Explore() {
                         <SnapTile
                           href={snapHref}
                           onSnap={() => {
-                            window.scrollTo({ top: 0 });
-                            void snap.snap();
+                            // Get there first, or the snap lands where nobody can see it.
+                            void glideTo(0).then(snap.snap);
                           }}
                         />
                       ) : null}
@@ -241,6 +295,7 @@ function Explore() {
                         big={big}
                         booked={isBooked(costume)}
                         eager={first && index < 4}
+                        deal={index}
                       />
                     </Fragment>
                   )

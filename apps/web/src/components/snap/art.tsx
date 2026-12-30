@@ -11,9 +11,9 @@ const SPARKLE_PATH =
 type ArtProps = { className?: string; style?: CSSProperties };
 
 /** The snapping hand from the SnapCos mark. Size it with a class; it fills with the text colour. */
-export function SnapHand({ className, style }: ArtProps) {
+export function SnapHand({ className, style, ...marks }: ArtProps & { "data-door-hand"?: string }) {
   return (
-    <svg viewBox="0 0 234 427" aria-hidden="true" className={cn("block shrink-0", className)} style={style}>
+    <svg {...marks} viewBox="0 0 234 427" aria-hidden="true" className={cn("block shrink-0", className)} style={style}>
       <path fill="currentColor" fillRule="evenodd" d={HAND_PATH} />
     </svg>
   );
@@ -73,13 +73,14 @@ export function CurvedHem({ tone = "coral", className }: { tone?: "coral" | "ink
 }
 
 /** Hand-cut underline for the chosen tab. */
+/** Always as wide as its word, never wider. */
 export function Swoosh({ className }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 100 12"
       preserveAspectRatio="none"
       aria-hidden="true"
-      className={cn("block h-[9px] w-full", className)}
+      className={cn("block h-[9px] w-0 min-w-full", className)}
     >
       <path d="M0 2C28 12 70 13 100 0C72 8 30 8 0 2Z" fill="var(--coral)" stroke="var(--coral)" />
     </svg>

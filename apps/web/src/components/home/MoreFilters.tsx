@@ -8,6 +8,7 @@ import { Field } from "@/components/ui/field";
 import { Input, fieldClass } from "@/components/ui/input";
 import type { CostumeBrowseMeta } from "@/lib/costumes";
 import { sortOptions } from "@/lib/categories";
+import { cn } from "@/lib/utils";
 
 export type ExtraFilters = { gender: string; theme: string; priceMin: string; priceMax: string; sort: string };
 
@@ -16,6 +17,9 @@ type MoreFiltersProps = {
   meta: CostumeBrowseMeta;
   onApply: (value: ExtraFilters) => void;
 };
+
+/** The see-through border moves the browser's arrow in from the edge. */
+const selectClass = cn(fieldClass, "min-h-14 border-r-[14px] border-transparent pl-[18px]");
 
 export function countFilters(value: ExtraFilters) {
   return [value.gender, value.theme, value.priceMin || value.priceMax, value.sort].filter(Boolean).length;
@@ -51,7 +55,7 @@ export function MoreFilters({ value, meta, onApply }: MoreFiltersProps) {
         </DialogHeader>
         <form onSubmit={submit} className="grid gap-4">
           <Field label="Show" htmlFor="filter-sort">
-            <select id="filter-sort" name="sort" defaultValue={value.sort} className={fieldClass}>
+            <select id="filter-sort" name="sort" defaultValue={value.sort} className={selectClass}>
               {sortOptions.map((option) => (
                 <option key={option.value} value={option.value === "_newest" ? "" : option.value}>
                   {option.label}
@@ -60,7 +64,7 @@ export function MoreFilters({ value, meta, onApply }: MoreFiltersProps) {
             </select>
           </Field>
           <Field label="From" htmlFor="filter-theme">
-            <select id="filter-theme" name="theme" defaultValue={value.theme} className={fieldClass}>
+            <select id="filter-theme" name="theme" defaultValue={value.theme} className={selectClass}>
               <option value="">Any show, game or story</option>
               {meta.themes.map((theme) => (
                 <option key={theme}>{theme}</option>
@@ -68,7 +72,7 @@ export function MoreFilters({ value, meta, onApply }: MoreFiltersProps) {
             </select>
           </Field>
           <Field label="Cut for" htmlFor="filter-gender">
-            <select id="filter-gender" name="gender" defaultValue={value.gender} className={fieldClass}>
+            <select id="filter-gender" name="gender" defaultValue={value.gender} className={selectClass}>
               <option value="">Anyone</option>
               {meta.genders.map((gender) => (
                 <option key={gender}>{gender}</option>

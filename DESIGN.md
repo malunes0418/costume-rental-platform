@@ -116,9 +116,16 @@ Shape rules: buttons and fields that hold one short answer are pills or 16px cor
 
 ## 7. Movement
 
-- The snap: photo, hand and spark move together for half a second when the featured costume changes.
-- Buttons press in slightly. New content rises 8px.
-- With "reduce motion" on, all of it stops.
+The idea: the spark opens a new look.
+
+- **The snap.** The hand winds back when you ask. Once the photo is ready it snaps, and a gold-rimmed spark grows from the fingertips with the next costume inside it. The name follows, word by word. About 0.65 seconds.
+- **The door, on phones.** The hand button in the tab bar opens the same spark across the whole screen and grows into the big hand. Close sends it back into the button, faster than it opened.
+- **The curtain.** On the first load only, the solid coral screen lifts to the gold hem. The first snap waits for it.
+- **Small answers.** Buttons press in slightly. The tab underline draws itself, a saved spark pops, new content rises 8px. On phones the tab bar hand snaps once per visit.
+- Nothing loops, and nothing moves out of the way when a longer name lands: the home page and the phone snap page keep room for a three-line name.
+- With "reduce motion" on, nothing travels. A new look, the curtain and the door change with a short fade.
+
+Only the opening spark uses `clip-path`, and it stays inside the photo except for the door.
 
 ## 8. For everyone
 
