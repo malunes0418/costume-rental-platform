@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 
 import { WearCalendar } from "@/components/snap/WearCalendar";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,8 @@ function SizePicker({ size, sizes, onPick }: { size: string; sizes: readonly str
 }
 
 export function SearchBar({ q, wear, size, sizes, onChange, onFind }: SearchBarProps) {
+  // The phone and wide layouts both render this bar, so a fixed id would be on the page twice.
+  const id = useId();
   const [text, setText] = useState(q);
   const [lastQ, setLastQ] = useState(q);
   const [open, setOpen] = useState<"" | "day" | "size" | "sheet">("");
@@ -69,9 +71,9 @@ export function SearchBar({ q, wear, size, sizes, onChange, onFind }: SearchBarP
     onFind();
   }
 
-  const nameField = (id: string, className?: string) => (
+  const nameField = (fieldId: string, className?: string) => (
     <input
-      id={id}
+      id={fieldId}
       type="search"
       name="q"
       autoComplete="off"
@@ -104,10 +106,10 @@ export function SearchBar({ q, wear, size, sizes, onChange, onFind }: SearchBarP
         onSubmit={submit}
         className="hidden grid-cols-[1.5fr_1.2fr_.8fr_auto] items-center rounded-[42px] bg-ink p-2 md:grid"
       >
-        <label htmlFor="find-name" className={cn(segment, "cursor-text focus-within:bg-ink-soft")}>
+        <label htmlFor={`${id}-wide`} className={cn(segment, "cursor-text focus-within:bg-ink-soft")}>
           <span className={heading}>Who do you want to be?</span>
           {nameField(
-            "find-name",
+            `${id}-wide`,
             "w-full border-0 bg-transparent p-0 text-[17px] text-white outline-none placeholder:text-on-ink [&::-webkit-search-cancel-button]:hidden"
           )}
         </label>
@@ -156,11 +158,11 @@ export function SearchBar({ q, wear, size, sizes, onChange, onFind }: SearchBarP
           </DialogHeader>
           <form role="search" onSubmit={submit} className="grid gap-5">
             <div>
-              <label htmlFor="find-name-phone" className="sr-only">
+              <label htmlFor={`${id}-phone`} className="sr-only">
                 Character or costume
               </label>
               {nameField(
-                "find-name-phone",
+                `${id}-phone`,
                 "min-h-14 w-full rounded-2xl border-0 bg-tile px-[18px] text-[17px] outline-offset-0"
               )}
             </div>

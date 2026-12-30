@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { addWishlist, myWishlist, removeWishlist } from "./account";
 import { useAuth } from "./auth";
@@ -29,15 +29,23 @@ export function SavedProvider({ children }: { children: ReactNode }) {
   const userId = user && user.role !== "ADMIN" ? user.id : null;
   const [saved, setSaved] = useState<{ userId: number; ids: ReadonlySet<number> } | null>(null);
 
+  // Taps made while the list was still loading. They are newer than what the server sends back.
+  const early = useRef(new Map<number, boolean>());
+
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
+    const taps = early.current;
+    taps.clear();
     myWishlist()
       .then((rows) => {
-        if (!cancelled) setSaved({ userId, ids: new Set(rows.map((row) => Number(row.costume_id))) });
+        if (cancelled) return;
+        let ids: ReadonlySet<number> = new Set(rows.map((row) => Number(row.costume_id)));
+        for (const [id, present] of taps) ids = withId(ids, id, present);
+        setSaved({ userId, ids });
       })
       .catch(() => {
-        if (!cancelled) setSaved({ userId, ids: NOTHING });
+        if (!cancelled) setSaved((current) => (current?.userId === userId ? current : { userId, ids: NOTHING }));
       });
     return () => {
       cancelled = true;
@@ -50,11 +58,13 @@ export function SavedProvider({ children }: { children: ReactNode }) {
     async (costumeId: number) => {
       if (!userId) throw new Error("Log in first");
       const next = !savedIds.has(costumeId);
-      const apply = (present: boolean) =>
+      const apply = (present: boolean) => {
+        early.current.set(costumeId, present);
         setSaved((current) => ({
           userId,
           ids: withId(current?.userId === userId ? current.ids : NOTHING, costumeId, present)
         }));
+      };
 
       apply(next);
       try {

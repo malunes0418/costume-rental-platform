@@ -37,13 +37,15 @@ async function readShop(): Promise<ShopData> {
 
 type ShopProviderProps = {
   userId: number;
+  /** Stays in place while the shop loads, so a menu opened early doesn't close. Null until the shop is read. */
+  header: (shop: ShopData | null) => ReactNode;
   loading: ReactNode;
   failed: (retry: () => void) => ReactNode;
   children: ReactNode;
 };
 
 /** The shop, its costumes and its bookings, shared by every shop page. */
-export function ShopProvider({ userId, loading, failed, children }: ShopProviderProps) {
+export function ShopProvider({ userId, header, loading, failed, children }: ShopProviderProps) {
   const [state, setState] = useState<{ userId: number; data: ShopData | null } | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -73,14 +75,17 @@ export function ShopProvider({ userId, loading, failed, children }: ShopProvider
     [data, refresh]
   );
 
-  if (!current) return loading;
-  if (!value) {
-    return failed(() => {
-      setState(null);
-      setAttempt((count) => count + 1);
-    });
+  function retry() {
+    setState(null);
+    setAttempt((count) => count + 1);
   }
-  return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
+
+  return (
+    <ShopContext.Provider value={value}>
+      {header(data)}
+      {!current ? loading : value ? children : failed(retry)}
+    </ShopContext.Provider>
+  );
 }
 
 export function useShop() {

@@ -225,6 +225,7 @@ export class HandoffService {
 
     // Attempt Lalamove booking for the return leg
     let deliveryOrder: BookedDeliveryResult | null = null;
+    let courierFailed = false;
     const vendorId = await this.resolveVendorId(reservation.id);
     if (vendorId) {
       const settings = await this.lalamoveSettingsFor(fulfillment, vendorId);
@@ -234,14 +235,19 @@ export class HandoffService {
         const serviceType = settings.lalamove_service_type ?? "MOTORCYCLE";
 
         if (renterLoc?.latitude && renterLoc?.longitude && vendorLoc?.latitude && vendorLoc?.longitude) {
-          // Throws on 402 or other API errors — surface to renter
-          deliveryOrder = await this.lalamoveOrderService.bookReturn(
-            reservation.id,
-            renterLoc,
-            vendorLoc,
-            serviceType,
-            Number(fulfillment.return_fee)
-          );
+          // A courier problem must not keep the costume with the renter: they and the shop arrange it instead.
+          try {
+            deliveryOrder = await this.lalamoveOrderService.bookReturn(
+              reservation.id,
+              renterLoc,
+              vendorLoc,
+              serviceType,
+              Number(fulfillment.return_fee)
+            );
+          } catch (error) {
+            courierFailed = true;
+            console.error(`Could not book the return courier for reservation ${reservation.id}`, error);
+          }
         }
       }
     }
@@ -258,7 +264,9 @@ export class HandoffService {
     if (vendorId) {
       const notificationBody = deliveryOrder
         ? `The renter initiated a return for reservation #${reservation.id} via Lalamove. You will be notified when the delivery arrives.`
-        : `The renter initiated a return for reservation #${reservation.id}.`;
+        : courierFailed
+          ? `The renter is sending back reservation #${reservation.id}, but Lalamove couldn't take the job. Message them to arrange a courier.`
+          : `The renter initiated a return for reservation #${reservation.id}.`;
       await this.notificationService.create(
         vendorId,
         "RESERVATION_FULFILLMENT_UPDATED",

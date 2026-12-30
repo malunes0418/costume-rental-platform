@@ -200,8 +200,14 @@ export function RentalDialogs({ reservation, open, onClose, onChanged }: RentalD
         compare={plan?.renter_received_proof_url ? { label: "When it arrived", url: plan.renter_received_proof_url } : null}
         onClose={onClose}
         onSubmit={async (photo) => {
-          await initiateReservationReturn(reservation.id, photo!);
-          toast("Saved. The shop knows it's coming.");
+          const { delivery_order } = await initiateReservationReturn(reservation.id, photo!);
+          const noRider = plan?.delivery_provider === "LALAMOVE" && plan.return_method === "DELIVERY" && !delivery_order;
+          toast(
+            noRider
+              ? "Saved. We couldn't get you a rider, so ask the shop how to send it."
+              : "Saved. The shop knows it's coming.",
+            noRider ? { duration: 12_000 } : undefined
+          );
           onChanged();
         }}
       />

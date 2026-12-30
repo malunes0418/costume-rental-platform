@@ -142,6 +142,31 @@ describe("HandoffService", () => {
     expect(result.reservation.status).toBe("RETURN_PENDING");
   });
 
+  it("still takes the return when the courier can't be booked", async () => {
+    const place = { latitude: 14.6, longitude: 121 };
+    vi.mocked(Reservation.findOne).mockResolvedValue(reservationForRenter("WITH_RENTER") as never);
+    vi.mocked(ReservationFulfillment.findOne).mockResolvedValue({
+      ...fulfillment(),
+      delivery_provider: "LALAMOVE",
+      return_method: "DELIVERY",
+      return_location_snapshot: place
+    } as never);
+    const inner = service as never as {
+      lalamoveOrderService: { getLalamoveSettings: ReturnType<typeof vi.fn>; bookReturn: ReturnType<typeof vi.fn> };
+      notificationService: { create: ReturnType<typeof vi.fn> };
+    };
+    inner.lalamoveOrderService.getLalamoveSettings.mockResolvedValue({ primary_location: place });
+    inner.lalamoveOrderService.bookReturn.mockRejectedValue(new Error("Lalamove is down"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const result = await service.initiateReturn(4, 55, proof);
+
+    expect(result.reservation.status).toBe("RETURN_PENDING");
+    expect(result.delivery_order).toBeNull();
+    expect(inner.notificationService.create.mock.calls[0][3]).toContain("arrange a courier");
+    logged.mockRestore();
+  });
+
   it("confirmVendorReturn moves RETURN_PENDING to RETURNED", async () => {
     vi.mocked(Reservation.findByPk).mockResolvedValue(reservationForVendor("RETURN_PENDING") as never);
     vi.mocked(ReservationFulfillment.findOne).mockResolvedValue(fulfillment() as never);

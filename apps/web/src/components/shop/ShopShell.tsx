@@ -14,6 +14,7 @@ import { Stage } from "@/components/snap/Stage";
 import { useMessenger } from "@/lib/MessengerContext";
 import { groupRentals, isForToday } from "@/lib/shopDesk";
 import { ShopProvider, useShop } from "@/lib/ShopContext";
+import type { VendorProfile } from "@/lib/vendor";
 
 const TODAY: HeaderLink = { href: "/vendor", label: "Today", exact: true };
 const COSTUMES: HeaderLink = { href: "/vendor/inventory", label: "Costumes" };
@@ -21,7 +22,13 @@ const RENTALS: HeaderLink = { href: "/vendor/reservations", label: "Rentals" };
 const EARNINGS: HeaderLink = { href: "/vendor/earnings", label: "Earnings" };
 const SETTINGS: HeaderLink = { href: "/vendor/settings", label: "Settings" };
 
-function Header({ links }: { links: HeaderLink[] }) {
+/** Nothing to run yet: applying, or fixing an application, comes first. */
+const mustApplyFirst = (status: VendorProfile["vendorStatus"]) => status === "NONE" || status === "REJECTED";
+
+function Header({ status }: { status: VendorProfile["vendorStatus"] | null }) {
+  if (status && mustApplyFirst(status)) return null;
+  const links =
+    status === null || status === "APPROVED" ? [TODAY, COSTUMES, RENTALS, EARNINGS, SETTINGS] : [TODAY, COSTUMES, SETTINGS];
   return (
     <SnapHeader
       tone="ink"
@@ -58,8 +65,7 @@ function Frame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const status = profile.vendorStatus;
-  // Nothing to run yet: applying, or fixing an application, comes first.
-  const mustApply = status === "NONE" || status === "REJECTED";
+  const mustApply = mustApplyFirst(status);
   const approved = status === "APPROVED";
 
   useEffect(() => {
@@ -72,7 +78,6 @@ function Frame({ children }: { children: ReactNode }) {
   const showTabs = approved && !hidesTabs(pathname);
   return (
     <>
-      <Header links={approved ? [TODAY, COSTUMES, RENTALS, EARNINGS, SETTINGS] : [TODAY, COSTUMES, SETTINGS]} />
       <div className={showTabs ? "flex flex-1 flex-col pb-[104px] lg:pb-0" : "flex flex-1 flex-col"}>{children}</div>
       {showTabs ? (
         <PhoneTabBar
@@ -93,9 +98,9 @@ export function ShopShell({ userId, children }: { userId: number; children: Reac
   return (
     <ShopProvider
       userId={userId}
+      header={(shop) => <Header status={shop?.profile.vendorStatus ?? null} />}
       loading={
         <>
-          <Header links={[TODAY, COSTUMES, RENTALS, EARNINGS, SETTINGS]} />
           <Stage tone="ink" title={"\u00a0"} />
           <main aria-busy="true" className="shell shell-narrow grid gap-4 pt-4 md:grid-cols-3">
             {[0, 1, 2].map((index) => (
@@ -106,7 +111,6 @@ export function ShopShell({ userId, children }: { userId: number; children: Reac
       }
       failed={(retry) => (
         <>
-          <Header links={[TODAY]} />
           <Stage tone="ink" title="Your shop" />
           <main className="shell shell-narrow pb-16 pt-5">
             <LoadFailure message="Check your connection and try again." onRetry={retry} />
