@@ -1,6 +1,7 @@
 "use client";
 
 import { buttonVariants } from "@/components/ui/button";
+import { rememberForGoogle } from "@/lib/googleReturn";
 import { cn } from "@/lib/utils";
 
 type GoogleAuthLinkProps = {
@@ -8,6 +9,8 @@ type GoogleAuthLinkProps = {
   id?: string;
   intent: "login" | "register";
   label: string;
+  /** The page to come back to once they are in. */
+  next: string | null;
 };
 
 function GoogleMark() {
@@ -21,7 +24,7 @@ function GoogleMark() {
   );
 }
 
-export function GoogleAuthLink({ className, id, intent, label }: GoogleAuthLinkProps) {
+export function GoogleAuthLink({ className, id, intent, label, next }: GoogleAuthLinkProps) {
   const base = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "");
   const href = base ? `${base}/api/auth/google?intent=${intent}` : "#";
 
@@ -29,6 +32,7 @@ export function GoogleAuthLink({ className, id, intent, label }: GoogleAuthLinkP
     <a
       href={href}
       id={id}
+      onClick={() => rememberForGoogle(next)}
       className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "w-full gap-3 text-[17px]", className)}
     >
       <GoogleMark />

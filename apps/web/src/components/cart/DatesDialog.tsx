@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
+import { BookedDaysNotice } from "@/components/snap/BookedDaysNotice";
 import { DateTrio } from "@/components/snap/DateTrio";
 import { isWearable } from "@/components/snap/WearCalendar";
 import { WearPicker } from "@/components/snap/WearPicker";
@@ -22,6 +23,9 @@ import {
   tripFromRange,
   type IsoDay
 } from "@/lib/wearDate";
+import { useLoaded } from "@/lib/useLoaded";
+
+const NONE: ReadonlySet<IsoDay> = new Set();
 
 type DatesDialogProps = {
   reservation: ReservationWithItems;
@@ -36,25 +40,14 @@ export function DatesDialog({ reservation, onClose, onSaved }: DatesDialogProps)
   const stillAhead = current && current.wear >= firstWearDay();
   const [wear, setWear] = useState<IsoDay>(stillAhead ? current.wear : suggestedWearDay());
   const [wearDays, setWearDays] = useState(stillAhead ? daysBetween(current.wear, current.wearUntil) + 1 : 1);
-  const [taken, setTaken] = useState<ReadonlySet<IsoDay>>(new Set());
+  const booked = useLoaded(String(costumeId ?? ""), async (): Promise<ReadonlySet<IsoDay>> => {
+    if (!costumeId) return NONE;
+    const today = manilaToday();
+    return new Set((await getBookedDays(costumeId, today, addDays(today, 180))).days);
+  });
+  const taken = booked.data ?? NONE;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!costumeId) return;
-    let cancelled = false;
-    const today = manilaToday();
-    getBookedDays(costumeId, today, addDays(today, 180))
-      .then(({ days }) => {
-        if (!cancelled) setTaken(new Set(days));
-      })
-      .catch(() => {
-        // The save checks the days again, so the calendar can open without them.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [costumeId]);
 
   const trip = tripFor(wear, wearDays);
   const free = isWearable(wear, taken, wearDays);
@@ -79,6 +72,7 @@ export function DatesDialog({ reservation, onClose, onSaved }: DatesDialogProps)
           <DialogTitle>When are you {item?.Costume?.name ?? "wearing it"}?</DialogTitle>
           <DialogDescription className="sr-only">Pick the day you wear it.</DialogDescription>
         </DialogHeader>
+        {booked.failed ? <BookedDaysNotice checked="when you save" onRetry={async () => booked.reload()} /> : null}
         <WearPicker
           wear={wear}
           wearDays={wearDays}

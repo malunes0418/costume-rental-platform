@@ -70,13 +70,13 @@ if (reservationId) {
      WHERE message LIKE ?
      ORDER BY id DESC
      LIMIT 5`,
-    [`%reservation #${reservationId}%`]
+    [`%booking #${reservationId}%`]
   );
   console.log("RECENT_NOTIFS", notifs);
 }
 
 const hasCompletedNotif = notifs.some(
-  (n) => n.title === "Costume delivered" || String(n.message).includes("has been delivered")
+  (n) => n.title === "Your costume is here" || String(n.message).includes("Lalamove delivered")
 );
 const passed = res.status === 200 && rows[0]?.status === "COMPLETED" && hasCompletedNotif;
 

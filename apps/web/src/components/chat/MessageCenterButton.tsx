@@ -51,7 +51,7 @@ function MessengerRow({ row, onSelect }: { row: InboxRow; onSelect: () => void }
 export function MessageCenterButton({ className }: { className?: string }) {
   const { user } = useAuth();
   const pathname = usePathname();
-  const { inbox, totalUnread, selectInboxConversation } = useMessenger();
+  const { inbox, inboxState, retryInbox, totalUnread, selectInboxConversation } = useMessenger();
   const [open, setOpen] = useState(false);
 
   if (!user || user.role === "ADMIN") return null;
@@ -86,7 +86,16 @@ export function MessageCenterButton({ className }: { className?: string }) {
           </Link>
         </div>
         <div className="mt-1 grid max-h-[min(420px,60vh)] gap-1 overflow-y-auto">
-          {inbox.length === 0 ? (
+          {inboxState === "loading" ? (
+            <p className="m-0 px-2 py-4 text-muted-foreground">Loading</p>
+          ) : inboxState === "failed" ? (
+            <div role="alert" className="px-2 py-3">
+              <p className="m-0">Your messages didn&apos;t load.</p>
+              <button type="button" onClick={retryInbox} className="text-link border-0 bg-transparent p-0">
+                Try again
+              </button>
+            </div>
+          ) : inbox.length === 0 ? (
             <p className="m-0 px-2 py-4 text-muted-foreground">No conversations yet.</p>
           ) : (
             inbox.map((row) => (

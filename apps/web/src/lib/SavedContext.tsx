@@ -7,6 +7,8 @@ import { useAuth } from "./auth";
 
 type SavedContextValue = {
   savedIds: ReadonlySet<number>;
+  /** Hearts taken off since the list was read. True even when the list itself never loaded. */
+  isRemoved: (costumeId: number) => boolean;
   isSaved: (costumeId: number) => boolean;
   /** Resolves to the new state; throws if it could not be saved. */
   toggleSaved: (costumeId: number) => Promise<boolean>;
@@ -31,6 +33,7 @@ export function SavedProvider({ children }: { children: ReactNode }) {
 
   // Taps made while the list was still loading. They are newer than what the server sends back.
   const early = useRef(new Map<number, boolean>());
+  const [removed, setRemoved] = useState<{ userId: number | null; ids: ReadonlySet<number> }>({ userId: null, ids: NOTHING });
 
   useEffect(() => {
     if (!userId) return;
@@ -60,6 +63,7 @@ export function SavedProvider({ children }: { children: ReactNode }) {
       const next = !savedIds.has(costumeId);
       const apply = (present: boolean) => {
         early.current.set(costumeId, present);
+        setRemoved((current) => ({ userId, ids: withId(current.userId === userId ? current.ids : NOTHING, costumeId, !present) }));
         setSaved((current) => ({
           userId,
           ids: withId(current?.userId === userId ? current.ids : NOTHING, costumeId, present)
@@ -78,9 +82,15 @@ export function SavedProvider({ children }: { children: ReactNode }) {
     [savedIds, userId]
   );
 
+  const removedIds = removed.userId === userId ? removed.ids : NOTHING;
   const value = useMemo(
-    () => ({ savedIds, isSaved: (costumeId: number) => savedIds.has(costumeId), toggleSaved }),
-    [savedIds, toggleSaved]
+    () => ({
+      savedIds,
+      isSaved: (costumeId: number) => savedIds.has(costumeId),
+      isRemoved: (costumeId: number) => removedIds.has(costumeId),
+      toggleSaved
+    }),
+    [savedIds, removedIds, toggleSaved]
   );
 
   return <SavedContext.Provider value={value}>{children}</SavedContext.Provider>;

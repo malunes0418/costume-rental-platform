@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { COSTUMES, pickWearDay } from "../helpers/seed";
+import { COSTUMES, manilaDay, pickWearDay } from "../helpers/seed";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -32,4 +32,17 @@ test("a guest who books goes to log in, then back to the same day", async ({ pag
   await pickWearDay(page, 40);
   await page.getByTestId("reserve-cta").click();
   await expect(page).toHaveURL(/\/login\?next=.*wear/);
+});
+
+test("a day that's already chosen puts the button in reach on a laptop", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto(`/costumes/${COSTUMES.raiden.id}?wear=${manilaDay(60)}`);
+  const panel = page.locator("#book");
+  await expect(page.getByTestId("reserve-cta")).toBeInViewport({ ratio: 1 });
+  await expect(panel.locator('[data-slot="calendar"]')).toHaveCount(0);
+
+  const change = panel.getByRole("button", { name: "Change the day" });
+  await change.press("Enter");
+  await panel.locator('[data-day][aria-pressed="false"]:enabled').first().press("Enter");
+  await expect(change).toBeFocused();
 });

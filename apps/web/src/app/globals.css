@@ -112,6 +112,8 @@
 
   body {
     @apply bg-background font-sans text-base leading-[1.4] text-foreground;
+    /* People name their own costumes and shops, sometimes in one long word. */
+    overflow-wrap: break-word;
   }
 
   h1,
@@ -119,6 +121,7 @@
   h3,
   h4 {
     @apply font-display font-normal;
+    overflow-wrap: anywhere;
     letter-spacing: -0.015em;
     line-height: 1.1;
     text-wrap: balance;
@@ -132,9 +135,32 @@
     cursor: not-allowed;
   }
 
+  /* The ring shows against what is behind the control, not against its own text. */
+  :root {
+    --focus: var(--ink);
+  }
+
+  :where(.bg-ink, .bg-ink-soft) > * {
+    --focus: #ffffff;
+  }
+
+  :where(.bg-white, .bg-coral, .bg-gold, .bg-tile, .bg-cream, .bg-near, .bg-background, .bg-popover) > * {
+    --focus: var(--ink);
+  }
+
   :focus-visible {
-    outline: 3px solid currentColor;
+    outline: 3px solid var(--focus);
     outline-offset: 3px;
+  }
+
+  /* The browser's little arrows are too small to tap, and easy to nudge a price with. */
+  input[type="number"] {
+    appearance: textfield;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    appearance: none;
   }
 
   ::placeholder {
@@ -255,7 +281,8 @@
     animation-delay: calc(min(var(--deal, 0), 7) * 25ms);
   }
 
-  /* A new look opens from the fingertips, just inside the top right corner of the print. */
+  /* A new look opens from the fingertips, just inside the top right corner of the print.
+     Anything else that opens sets where from and how far in its style. */
   .spark-iris {
     --spark-x: 97%;
     --spark-y: 14%;
@@ -263,15 +290,15 @@
     animation: spark-open 0.6s var(--ease-open) both;
   }
 
-  /* The photo trails the gold, which leaves a rim like the one on the hem. */
+  /* What opens trails the gold, which leaves a rim like the one on the hem. */
   .spark-iris-look {
-    animation-delay: 45ms;
+    animation-delay: var(--spark-trail, 45ms);
   }
 
   .name-in {
     display: inline-block;
     animation: name-in 0.2s var(--ease-snap) both;
-    animation-delay: calc(120ms + var(--word, 0) * 80ms);
+    animation-delay: calc(var(--name-wait, 120ms) + var(--word, 0) * 80ms);
   }
 
   /* The first load is a solid coral screen. This lifts it off the costumes. The drop is from the

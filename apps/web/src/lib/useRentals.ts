@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 
 import { myPayments, myReservations, type Payment, type ReservationWithItems } from "./account";
 import { ApiError } from "./api";
 import { useCart } from "./CartContext";
 import { myReviews, type Review } from "./costumes";
 import { syncPayMongoCheckout } from "./paymongo";
+import { sayPageIsStale } from "./stalePage";
 
 export type Rentals = {
   userId: number;
@@ -36,6 +37,16 @@ export function useRentals(userId: number | undefined) {
     return read();
   }, []);
 
+  const onFailed = useEffectEvent((id: number, error: unknown) => {
+    // A failed refresh keeps what is already on the page, and says so.
+    if (state?.userId === id && !state.error) {
+      sayPageIsStale(triggerRefresh);
+      return;
+    }
+    const message = error instanceof ApiError ? error.message : "Check your connection and try again.";
+    setState({ userId: id, reservations: [], payments: [], reviews: [], error: message });
+  });
+
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
@@ -44,24 +55,18 @@ export function useRentals(userId: number | undefined) {
         if (!cancelled) setState({ userId, ...next });
       })
       .catch((error: unknown) => {
-        if (cancelled) return;
-        setState((current) =>
-          // A failed refresh keeps what is already on the page.
-          current?.userId === userId && !current.error
-            ? current
-            : {
-                userId,
-                reservations: [],
-                payments: [],
-                reviews: [],
-                error: error instanceof ApiError ? error.message : "Check your connection and try again."
-              }
-        );
+        if (!cancelled) onFailed(userId, error);
       });
     return () => {
       cancelled = true;
     };
   }, [userId, load, refreshKey]);
 
-  return { rentals: state && state.userId === userId ? state : null, refresh: triggerRefresh };
+  const refresh = useCallback(() => {
+    // With only an error on the page, go back to loading so "Try again" visibly does something.
+    setState((last) => (last?.error ? null : last));
+    triggerRefresh();
+  }, [triggerRefresh]);
+
+  return { rentals: state && state.userId === userId ? state : null, refresh };
 }

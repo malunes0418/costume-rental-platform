@@ -144,7 +144,7 @@ function TeamCostumes() {
             aria-label="Order"
             value={sort}
             onChange={(event) => setSort(event.target.value)}
-            className="min-h-[56px] rounded-2xl border-0 bg-tile px-4 font-semibold"
+            className="min-h-14 rounded-2xl border-0 border-r-[14px] border-transparent bg-tile pl-[18px] font-semibold"
           >
             {SORTS.map((option) => (
               <option key={option.value} value={option.value}>

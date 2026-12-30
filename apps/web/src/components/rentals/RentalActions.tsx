@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { PayExtraDialog } from "@/components/rentals/PayExtraDialog";
 import { ProblemDialog } from "@/components/snap/ProblemDialog";
 import { SnapDialog } from "@/components/snap/SnapDialog";
+import { snapSaved } from "@/components/snap/SnapSaved";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   cancelReservation,
@@ -185,7 +186,7 @@ export function RentalDialogs({ reservation, open, onClose, onChanged }: RentalD
         onClose={onClose}
         onSubmit={async (photo) => {
           await confirmReservationReceived(reservation.id, photo!);
-          toast("Saved. Enjoy it!");
+          snapSaved(photo, "Saved. Enjoy it!");
           onChanged();
         }}
       />
@@ -202,12 +203,11 @@ export function RentalDialogs({ reservation, open, onClose, onChanged }: RentalD
         onSubmit={async (photo) => {
           const { delivery_order } = await initiateReservationReturn(reservation.id, photo!);
           const noRider = plan?.delivery_provider === "LALAMOVE" && plan.return_method === "DELIVERY" && !delivery_order;
-          toast(
-            noRider
-              ? "Saved. We couldn't get you a rider, so ask the shop how to send it."
-              : "Saved. The shop knows it's coming.",
-            noRider ? { duration: 12_000 } : undefined
-          );
+          if (noRider) {
+            toast("Saved. We couldn't get you a rider, so ask the shop how to send it.", { duration: 12_000 });
+          } else {
+            snapSaved(photo, "Saved. The shop knows it's coming.");
+          }
           onChanged();
         }}
       />

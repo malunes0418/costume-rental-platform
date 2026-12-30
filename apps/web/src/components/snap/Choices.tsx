@@ -26,7 +26,7 @@ export function Choices<T extends string>({
 }: ChoicesProps<T>) {
   return (
     <div role="group" aria-label={label} className={cn("flex flex-wrap items-center gap-x-3.5 gap-y-2", className)}>
-      {hideLabel ? null : <span className="font-semibold">{label}</span>}
+      {hideLabel ? null : <span className="font-bold">{label}</span>}
       <span className="flex flex-wrap gap-2">
         {options.map((option) => {
           const on = option.value === value;

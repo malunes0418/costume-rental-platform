@@ -50,7 +50,7 @@ export default function ShopPage() {
   if (page && !page.profile) {
     return (
       <>
-        <Stage title="No shop here" />
+        <Stage title={page.error ? "Shop" : "No shop here"} />
         <main className="shell shell-narrow pb-16 pt-5">
           {page.error ? (
             <LoadFailure
@@ -103,7 +103,7 @@ export default function ShopPage() {
           </Link>
         ) : null}
       </Stage>
-      <main className="shell pb-16 pt-5">
+      <main className="shell shell-narrow pb-16 pt-5">
         {!page ? (
           <div className="rack" aria-busy="true">
             {[0, 1, 2, 3, 4].map((index) => (

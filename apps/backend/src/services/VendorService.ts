@@ -572,8 +572,8 @@ export class VendorService {
     await this.notificationService.create(
       reservation.user_id,
       "RESERVATION_VENDOR_REVIEW",
-      "Reservation approved",
-      `Your fulfillment request for reservation #${reservation.id} has been approved by the vendor.`
+      "The shop said yes",
+      `Booking #${reservation.id} is confirmed.`
     );
     return (await this.hydrateReservationForVendor(vendorId, reservation.id)) || reservation;
   }
@@ -584,8 +584,8 @@ export class VendorService {
     await this.notificationService.create(
       reservation.user_id,
       "RESERVATION_VENDOR_REVIEW",
-      "Reservation declined",
-      `The shop couldn't take reservation #${reservation.id}. Everything you paid is being refunded.`
+      "The shop said no",
+      `The shop couldn't take booking #${reservation.id}. Everything you paid is being refunded.`
     );
     return (await this.hydrateReservationForVendor(vendorId, reservation.id)) || reservation;
   }
@@ -658,8 +658,8 @@ export class VendorService {
     await this.notificationService.create(
       reservation.user_id,
       "RESERVATION_SURCHARGE_REQUESTED",
-      "Supplemental payment requested",
-      `The vendor reviewed reservation #${reservation.id} and requested an outside-area surcharge of PHP ${amount.toLocaleString()}. Upload a supplemental payment receipt to continue the booking.`
+      "The shop asked for an extra fee",
+      `They want ₱${amount.toLocaleString()} more to reach your address for booking #${reservation.id}. Pay it to keep the rental, or cancel.`
     );
 
     return (await this.hydrateReservationForVendor(vendorId, reservation.id)) || reservation;
@@ -731,8 +731,8 @@ export class VendorService {
     await this.notificationService.create(
       reservation.user_id,
       "RESERVATION_SURCHARGE_WAIVED",
-      "Surcharge waived",
-      `The vendor waived the outside-area surcharge for reservation #${reservation.id}. Your booking is now confirmed.`
+      "No extra fee after all",
+      `The shop dropped the extra fee. Booking #${reservation.id} is confirmed.`
     );
 
     return (await this.hydrateReservationForVendor(vendorId, reservation.id)) || reservation;

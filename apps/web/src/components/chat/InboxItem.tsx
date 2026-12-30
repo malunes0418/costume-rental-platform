@@ -19,7 +19,7 @@ export function InboxItem({ row, userId, active, onOpen }: InboxItemProps) {
         onClick={onOpen}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "grid w-full grid-cols-[60px_minmax(0,1fr)] items-center gap-3.5 rounded-[20px] border-0 p-2.5 text-left",
+          "grid w-full grid-cols-[60px_minmax(0,1fr)] items-center gap-3.5 rounded-[20px] border-0 p-2.5 text-left -outline-offset-2",
           active ? "bg-near" : "bg-transparent hover:bg-tile"
         )}
       >

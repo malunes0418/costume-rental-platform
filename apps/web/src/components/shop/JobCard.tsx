@@ -16,11 +16,19 @@ import { useShop } from "@/lib/ShopContext";
 import { approveReservation, rejectReservation } from "@/lib/vendor";
 
 /** The buttons for one job. Used on cards and at the top of a rental. */
-export function JobButtons({ job, onInk = false }: { job: Job; onInk?: boolean }) {
+type JobButtonsProps = {
+  job: Job;
+  onInk?: boolean;
+  /** The one to do first gets the coral button. */
+  lead?: boolean;
+};
+
+export function JobButtons({ job, onInk = false, lead = true }: JobButtonsProps) {
   const { refresh } = useShop();
   const [open, setOpen] = useState<JobDialogKind | null>(null);
   const [busy, setBusy] = useState(false);
   const { reservation, kind } = job;
+  const main = lead ? "default" : "ink";
   const second = onInk ? "secondary" : "paper";
   const size = onInk ? "lg" : "default";
   const tight = onInk ? undefined : "px-3";
@@ -43,6 +51,7 @@ export function JobButtons({ job, onInk = false }: { job: Job; onInk?: boolean }
       {kind === "decide" ? (
         <>
           <Button
+            variant={main}
             size={size}
             disabled={busy}
             data-testid="vendor-reservation-approve"
@@ -70,7 +79,7 @@ export function JobButtons({ job, onInk = false }: { job: Job; onInk?: boolean }
           {reservation.fulfillment?.outbound_method === "DELIVERY" ? (
             <button
               type="button"
-              className={`text-link border-0 bg-transparent ${onInk ? "text-lg font-bold" : "col-span-full justify-center"}`}
+              className={`text-link border-0 bg-transparent ${onInk ? "text-lg font-bold" : "-mb-2 col-span-full justify-center"}`}
               onClick={() => setOpen("extra")}
             >
               Ask for an extra fee
@@ -79,18 +88,18 @@ export function JobButtons({ job, onInk = false }: { job: Job; onInk?: boolean }
         </>
       ) : null}
       {kind === "receipt" ? (
-        <Button size={size} className="col-span-full" onClick={() => setOpen("receipt")}>
+        <Button variant={main} size={size} className="col-span-full" onClick={() => setOpen("receipt")}>
           See the receipt
         </Button>
       ) : null}
       {kind === "pack" ? (
-        <Button size={size} className="col-span-full" onClick={() => setOpen("pack")}>
+        <Button variant={main} size={size} className="col-span-full" onClick={() => setOpen("pack")}>
           Add packing snap
         </Button>
       ) : null}
       {kind === "check" ? (
         <>
-          <Button size={size} onClick={() => setOpen("good")}>
+          <Button variant={main} size={size} onClick={() => setOpen("good")}>
             All good
           </Button>
           <Button variant={second} size={size} className={tight} onClick={() => setOpen("damage")}>
@@ -99,7 +108,7 @@ export function JobButtons({ job, onInk = false }: { job: Job; onInk?: boolean }
         </>
       ) : null}
       {kind === "refund" ? (
-        <Button size={size} className="col-span-full" onClick={() => setOpen("refund")}>
+        <Button variant={main} size={size} className="col-span-full" onClick={() => setOpen("refund")}>
           I sent it
         </Button>
       ) : null}
@@ -108,7 +117,7 @@ export function JobButtons({ job, onInk = false }: { job: Job; onInk?: boolean }
   );
 }
 
-export function JobCard({ job }: { job: Job }) {
+export function JobCard({ job, lead = false }: { job: Job; lead?: boolean }) {
   const costume = costumeOf(job.reservation);
   return (
     <article className="flex min-w-0 flex-col gap-3.5 rounded-[22px] bg-tile p-3.5">
@@ -124,7 +133,7 @@ export function JobCard({ job }: { job: Job }) {
         </div>
       </div>
       <div className="mt-auto grid grid-cols-2 gap-2">
-        <JobButtons job={job} />
+        <JobButtons job={job} lead={lead} />
       </div>
     </article>
   );

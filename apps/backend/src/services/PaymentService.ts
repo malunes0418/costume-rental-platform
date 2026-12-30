@@ -170,8 +170,8 @@ export class PaymentService {
         await this.notificationService.create(
           vendorId,
           "SURCHARGE_PAYMENT_PROOF_UPLOADED",
-          "Supplemental payment proof submitted",
-          `A renter uploaded surcharge payment proof for reservation${uniqueReservations.length === 1 ? "" : "s"} ${uniqueReservations.join(", ")}. Verify the receipt before continuing.`
+          "Receipt for the extra fee",
+          `A renter sent a receipt for the extra fee on booking ${uniqueReservations.join(", ")}. Check that the money arrived.`
         );
       }
 
@@ -242,8 +242,8 @@ export class PaymentService {
       await this.notificationService.create(
         vendorId,
         "PAYMENT_PROOF_UPLOADED",
-        "Payment proof submitted",
-        `A renter uploaded payment proof for reservation${uniqueReservations.length === 1 ? "" : "s"} ${uniqueReservations.join(", ")}. Verify the receipt before reviewing the booking.`
+        "A renter sent a receipt",
+        `It's for booking ${uniqueReservations.join(", ")}. Check that the money arrived, then approve or decline it.`
       );
     }
 
@@ -366,9 +366,9 @@ export class PaymentService {
         await payment.save({ transaction });
         const message =
           payment.payment_purpose === "RESERVATION_ADJUSTMENT"
-            ? "Your supplemental payment proof was rejected. Please upload a new receipt to continue this reservation."
-            : "Your payment proof was rejected. Please upload a new receipt to continue your reservation.";
-        await this.notificationService.create(payment.user_id, "PAYMENT_STATUS", "Payment reviewed", message);
+            ? "The shop couldn't match your receipt for the extra fee. Send a new one to keep this rental."
+            : "The shop couldn't match your receipt. Send a new one to keep this rental.";
+        await this.notificationService.create(payment.user_id, "PAYMENT_STATUS", "Your receipt didn't match", message);
         return { payment: this.presentPayment(payment), reservations };
       }
 
@@ -451,10 +451,10 @@ export class PaymentService {
       await this.notificationService.create(
         payment.user_id,
         "PAYMENT_STATUS",
-        "PayMongo payment not completed",
+        "Your payment didn't go through",
         payment.payment_purpose === "RESERVATION_ADJUSTMENT"
-          ? "Your PayMongo payment for the supplemental charge did not go through. You can try again from the reservation."
-          : "Your PayMongo payment did not go through. You can try again from your cart."
+          ? "Nothing was paid for the extra fee. You can try again from the rental."
+          : "Nothing was paid. You can try again from your cart."
       );
       return { payment: this.presentPayment(payment), rejected: true };
     });
@@ -518,43 +518,30 @@ export class PaymentService {
           res.user_id,
           "PAYMENT_APPROVED",
           "Payment received",
-          `PayMongo confirmed your payment for reservation #${res.id}. Your booking is now awaiting vendor review.`
+          `We have your payment for booking #${res.id}. The shop says yes or no next.`
         );
       } else if (channel === "PAYMONGO") {
         await this.notificationService.create(
           res.user_id,
           "SURCHARGE_PAYMENT_APPROVED",
-          "Supplemental payment received",
-          `PayMongo confirmed your supplemental payment for reservation #${res.id}. The reservation is now confirmed.`
+          "Extra fee paid",
+          `We have the extra fee for booking #${res.id}. It's confirmed.`
         );
       } else if (payment.payment_purpose === "INITIAL_RESERVATION") {
         await this.notificationService.create(
           res.user_id,
           "PAYMENT_APPROVED",
-          "Payment approved",
-          `The vendor verified your initial payment for reservation #${res.id}. Your booking is now awaiting vendor review.`
+          "The shop got your payment",
+          `It's for booking #${res.id}. The shop says yes or no next.`
         );
       } else {
         await this.notificationService.create(
           res.user_id,
           "SURCHARGE_PAYMENT_APPROVED",
-          "Supplemental payment approved",
-          `The vendor verified your supplemental payment for reservation #${res.id}. The reservation is now confirmed.`
+          "The shop got the extra fee",
+          `Booking #${res.id} is confirmed.`
         );
       }
     }
-
-    await this.notificationService.create(
-      payment.user_id,
-      "PAYMENT_STATUS",
-      channel === "PAYMONGO" ? "Payment received" : "Payment reviewed",
-      channel === "PAYMONGO"
-        ? payment.payment_purpose === "RESERVATION_ADJUSTMENT"
-          ? "PayMongo confirmed your supplemental payment."
-          : "PayMongo confirmed your payment."
-        : payment.payment_purpose === "RESERVATION_ADJUSTMENT"
-          ? "The vendor verified your supplemental payment."
-          : "The vendor verified your payment."
-    );
   }
 }

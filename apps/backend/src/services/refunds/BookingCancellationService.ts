@@ -64,8 +64,8 @@ export class BookingCancellationService {
       await this.notifications.create(
         shopId,
         "RESERVATION_CANCELLED",
-        "Reservation cancelled",
-        `Reservation #${reservationId} was cancelled by the renter. The dates are free again.`
+        "Rental cancelled",
+        `Booking #${reservationId} was cancelled by the renter. The dates are free again.`
       );
     }
     return result;

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { apiFetch } from "./api";
+import { ApiError, apiFetch } from "./api";
 
 export type AuthUser = {
   id: number;
@@ -27,6 +27,11 @@ type AuthTokenResponse = { user: AuthUser; token?: string };
 type LoginRequest = { email: string; password: string };
 type RegisterRequest = { email: string; password: string; name?: string };
 
+/** How long to wait before asking again who this is, when the first try never got through. */
+const RETRY_AFTER_MS = [800, 2500];
+
+const saysLoggedOut = (error: unknown) => error instanceof ApiError && error.status === 401;
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -37,15 +42,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const me = await apiFetch<AuthUser>("/api/auth/me");
       setUser(me);
       return me;
-    } catch {
-      setUser(null);
+    } catch (error: unknown) {
+      // Only the server can say someone is logged out. A dropped connection can't.
+      if (saysLoggedOut(error)) setUser(null);
       return null;
     }
   }, []);
 
   useEffect(() => {
-    refreshUser().finally(() => setIsLoading(false));
-  }, [refreshUser]);
+    let cancelled = false;
+    async function whoIsThis() {
+      for (let attempt = 0; !cancelled; attempt++) {
+        try {
+          const me = await apiFetch<AuthUser>("/api/auth/me");
+          if (!cancelled) setUser(me);
+          break;
+        } catch (error: unknown) {
+          if (saysLoggedOut(error) || attempt >= RETRY_AFTER_MS.length) break;
+          await new Promise((resolve) => setTimeout(resolve, RETRY_AFTER_MS[attempt]));
+        }
+      }
+      if (!cancelled) setIsLoading(false);
+    }
+    void whoIsThis();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const login = useCallback(async (email: string, password: string) => {
     const body: LoginRequest = { email, password };

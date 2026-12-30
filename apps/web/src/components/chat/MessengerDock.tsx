@@ -21,7 +21,7 @@ export function MessengerDock() {
 
   if (!inBrowser || !user || user.role === "ADMIN" || dock.length === 0) return null;
 
-  const iconButton = "grid size-9 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 text-lg text-inherit hover:bg-ink-soft";
+  const iconButton = "grid size-11 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 text-lg text-inherit hover:bg-ink-soft";
 
   return createPortal(
     <div

@@ -69,7 +69,7 @@ export default function RentalsPage() {
       ) : (
         <Stage title={past.length ? "Nothing booked right now" : "Your rentals"} />
       )}
-      <main className="shell shell-narrow grid gap-14 pb-16 pt-6">
+      <main className="shell shell-narrow grid grid-cols-1 gap-14 pb-16 pt-6">
         {lead ? (
           <Link href={`/reservations/${lead.id}`} className={buttonVariants({ variant: "secondary", className: "justify-self-start" })}>
             Dates, address and money
@@ -89,7 +89,7 @@ export default function RentalsPage() {
         {later.length ? (
           <section>
             <h2 className="m-0 pb-3.5 text-[30px]">Next up</h2>
-            <div className="grid gap-x-10 gap-y-7 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-10 gap-y-7 lg:grid-cols-2">
               {later.map((reservation) => (
                 <RentalRow key={reservation.id} reservation={reservation} payments={rentals.payments} />
               ))}
@@ -97,7 +97,7 @@ export default function RentalsPage() {
           </section>
         ) : null}
         {asking.length ? (
-          <div className="grid gap-x-10 gap-y-12 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-x-10 gap-y-12 lg:grid-cols-2">
             {asking.map((reservation) => (
               <RateIt key={reservation.id} reservation={reservation} onSaved={refresh} />
             ))}
@@ -106,7 +106,7 @@ export default function RentalsPage() {
         {past.length ? (
           <section>
             <h2 className="m-0 pb-3.5 text-[30px]">Before</h2>
-            <div className="grid gap-x-10 gap-y-7 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-10 gap-y-7 lg:grid-cols-2">
               {shownPast.map((reservation) => (
                 <RentalRow key={reservation.id} reservation={reservation} payments={rentals.payments} />
               ))}

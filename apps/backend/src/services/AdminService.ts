@@ -176,8 +176,8 @@ export class AdminService {
       await this.notificationService.create(
         userId,
         "RESERVATION_CANCELLED",
-        "Reservation cancelled",
-        `SnapCos cancelled reservation #${reservation.id}. Anything paid goes back to the renter.`
+        "Rental cancelled",
+        `SnapCos cancelled booking #${reservation.id}. Anything paid goes back to the renter.`
       );
     }
   }

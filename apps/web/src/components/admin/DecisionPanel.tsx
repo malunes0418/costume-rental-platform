@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Choices } from "@/components/snap/Choices";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ConfirmDialog } from "@/components/ui/confirm-button";
 import { Field } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { adminDecideDispute } from "@/lib/admin";
@@ -25,6 +26,7 @@ export function DecisionPanel({ dispute, onDecided }: { dispute: Dispute; onDeci
   const [rentalBack, setRentalBack] = useState("");
   const [ending, setEnding] = useState(false);
   const [note, setNote] = useState("");
+  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,9 +36,15 @@ export function DecisionPanel({ dispute, onDecided }: { dispute: Dispute; onDeci
   const decidesDeposit = ask.deposit > 0 && end;
   const toShop = !decidesDeposit || split === "renter" ? 0 : split === "shop" ? ask.deposit : readPesos(part, ask.deposit);
   const rental = readPesos(rentalBack, ask.rental);
+  const outcome =
+    toShop !== null && rental !== null ? decisionLines({ deposit: ask.deposit, end, toShop, rental }, { renter, shop }) : [];
 
-  async function decide(event: FormEvent) {
+  function check(event: FormEvent) {
     event.preventDefault();
+    if (toShop !== null && rental !== null && note.trim()) setAsking(true);
+  }
+
+  async function decide() {
     if (toShop === null || rental === null || !note.trim()) return;
     setBusy(true);
     setError(null);
@@ -57,7 +65,7 @@ export function DecisionPanel({ dispute, onDecided }: { dispute: Dispute; onDeci
   }
 
   return (
-    <form onSubmit={decide} className="grid gap-4 rounded-3xl bg-cream px-5 py-6 sm:px-6 [&_input]:bg-white [&_textarea]:bg-white">
+    <form onSubmit={check} className="grid gap-4 rounded-3xl bg-cream px-5 py-6 sm:px-6 [&_input]:bg-white [&_textarea]:bg-white">
       <h2 className="m-0 text-[27px]">Your call</h2>
       {ask.canEnd ? (
         <label className="flex items-start gap-3">
@@ -121,9 +129,9 @@ export function DecisionPanel({ dispute, onDecided }: { dispute: Dispute; onDeci
           onChange={(event) => setNote(event.target.value)}
         />
       </Field>
-      {toShop !== null && rental !== null ? (
+      {outcome.length ? (
         <ul aria-live="polite" className="m-0 list-none p-0 font-semibold">
-          {decisionLines({ deposit: ask.deposit, end, toShop, rental }, { renter, shop }).map((line) => (
+          {outcome.map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>
@@ -136,6 +144,23 @@ export function DecisionPanel({ dispute, onDecided }: { dispute: Dispute; onDeci
       <Button type="submit" variant="ink" size="lg" disabled={busy || !note.trim() || toShop === null || rental === null}>
         {busy ? "Saving" : "Save and tell them both"}
       </Button>
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        title="Decide it like this?"
+        description="Both sides hear about it right away, and you can't change it afterwards."
+        confirmLabel="Yes, decide it"
+        cancelLabel="Go back"
+        onConfirm={() => void decide()}
+      >
+        {outcome.length ? (
+          <ul className="m-0 grid list-none gap-1 rounded-2xl bg-cream px-5 py-4 font-semibold">
+            {outcome.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        ) : null}
+      </ConfirmDialog>
     </form>
   );
 }

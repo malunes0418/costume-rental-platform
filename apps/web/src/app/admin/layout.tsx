@@ -1,21 +1,8 @@
-"use client";
+import { TeamGate } from "@/components/admin/TeamGate";
+import { pageTitle } from "@/lib/pageTitle";
 
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+export const metadata = pageTitle("Waiting", "team");
 
-import { TeamShell } from "@/components/admin/TeamShell";
-import { useAuth } from "@/lib/auth";
-
-export default function TeamLayout({ children }: { children: React.ReactNode }) {
-  const { user, isLoading } = useAuth();
-  const router = useRouter();
-  const pathname = usePathname();
-  const away = isLoading ? null : !user ? `/login?next=${encodeURIComponent(pathname)}` : user.role === "ADMIN" ? null : "/";
-
-  useEffect(() => {
-    if (away) router.replace(away);
-  }, [away, router]);
-
-  if (!user || away) return <div className="min-h-dvh bg-ink" />;
-  return <TeamShell>{children}</TeamShell>;
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return <TeamGate>{children}</TeamGate>;
 }

@@ -5,10 +5,12 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { MessageAvatar } from "@/components/chat/MessageAvatar";
+import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { LoginFirst } from "@/components/shell/LoginFirst";
 import { EmptyState } from "@/components/snap/EmptyState";
 import { Stage } from "@/components/snap/Stage";
 import { buttonVariants } from "@/components/ui/button";
+import { isTemporary } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatActivityStatus, getRenterPublicProfile, type RenterPublicProfile } from "@/lib/conversations";
 
@@ -16,7 +18,8 @@ import { formatActivityStatus, getRenterPublicProfile, type RenterPublicProfile 
 export default function PersonPage() {
   const id = Number(useParams<{ id: string }>().id);
   const { user, isLoading } = useAuth();
-  const [person, setPerson] = useState<{ id: number; profile: RenterPublicProfile | null } | null>(null);
+  const [person, setPerson] = useState<{ id: number; profile: RenterPublicProfile | null; failed?: boolean } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const viewerId = user?.id;
 
   useEffect(() => {
@@ -26,19 +29,36 @@ export default function PersonPage() {
       .then((profile) => {
         if (!cancelled) setPerson({ id, profile });
       })
-      .catch(() => {
-        if (!cancelled) setPerson({ id, profile: null });
+      .catch((error: unknown) => {
+        if (!cancelled) setPerson({ id, profile: null, failed: isTemporary(error) });
       });
     return () => {
       cancelled = true;
     };
-  }, [id, viewerId]);
+  }, [id, viewerId, attempt]);
 
   if (!user && !isLoading) return <LoginFirst title="Log in to see this" next={`/users/${id}`} />;
 
   const loaded = person?.id === id ? person : null;
   const profile = loaded?.profile;
   const mine = viewerId === id;
+
+  if (loaded?.failed) {
+    return (
+      <>
+        <Stage title="Profile" />
+        <main className="shell shell-narrow pb-16 pt-5">
+          <LoadFailure
+            message="Check your connection and try again."
+            onRetry={() => {
+              setPerson(null);
+              setAttempt((count) => count + 1);
+            }}
+          />
+        </main>
+      </>
+    );
+  }
 
   if (loaded && !profile) {
     return (
@@ -65,8 +85,16 @@ export default function PersonPage() {
     <>
       <Stage
         title={profile ? name : "\u00a0"}
-        lead={profile && (profile.is_online || profile.last_active_at) ? formatActivityStatus(profile) : undefined}
-        aside={profile ? <MessageAvatar name={name} avatarUrl={profile.avatar_url} size="lg" /> : null}
+        aside={
+          profile ? (
+            <div className="flex items-center gap-3 pb-2">
+              <MessageAvatar name={name} avatarUrl={profile.avatar_url} isOnline={profile.is_online} size="lg" />
+              {profile.is_online || profile.last_active_at ? (
+                <span className="font-semibold">{formatActivityStatus(profile)}</span>
+              ) : null}
+            </div>
+          ) : null
+        }
       >
         <Link href={mine ? "/account/settings" : "/messages"} className={buttonVariants({ variant: "ink" })}>
           {mine ? "Change your details" : "Back to messages"}

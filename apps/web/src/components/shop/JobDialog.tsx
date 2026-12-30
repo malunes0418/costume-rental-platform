@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { PhotoField } from "@/components/snap/PhotoField";
 import { SnapDialog } from "@/components/snap/SnapDialog";
+import { snapSaved } from "@/components/snap/SnapSaved";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -243,16 +244,17 @@ function PackDialog({ job, onClose, onDone }: StepProps) {
       why="Lay out every piece and get it all in one photo. If something breaks later, this is your proof."
       submit={books ? "Book the rider" : pickup ? "It's ready to collect" : "It's on its way"}
       optional={books}
+      waiting={rider === "loading" && !byHand}
       onClose={onClose}
       onSubmit={async (photo) => {
         await dispatchReservation(reservation.id, photo, lalamove && !books);
-        toast(pickup ? `${renter} knows it's ready.` : `${renter} knows it's coming.`);
+        snapSaved(photo, pickup ? `${renter} knows it's ready.` : `${renter} knows it's coming.`);
         await onDone();
       }}
     >
       {lalamove ? (
         <div className="rounded-2xl bg-cream px-5 py-4">
-          {rider === "loading" ? (
+          {rider === "loading" && !byHand ? (
             <p className="m-0">Asking Lalamove for a price.</p>
           ) : books && quote ? (
             <p className="m-0">
@@ -264,7 +266,7 @@ function PackDialog({ job, onClose, onDone }: StepProps) {
               {byHand ? "You're sending this one yourself." : "Lalamove can't take this one right now. You can send it yourself."}
             </p>
           )}
-          {quote ? (
+          {quote || rider === "loading" ? (
             <button
               type="button"
               onClick={() => setByHand((now) => !now)}
@@ -378,7 +380,7 @@ function ReturnDialog({ job, onClose, onDone, damaged }: StepProps & { damaged: 
       onClose={onClose}
       onSubmit={async (photo) => {
         await acceptReturn(reservation.id, photo);
-        toast("Finished. It's ready for the next one.");
+        snapSaved(photo, "Finished. It's ready for the next one.");
         await onDone();
       }}
     />

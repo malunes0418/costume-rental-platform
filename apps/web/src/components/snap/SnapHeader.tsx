@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 
+import { keepInStrip } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export type HeaderLink = {
@@ -46,7 +47,7 @@ export function HeaderNavLink({ link, className }: { link: HeaderLink; className
       href={link.href}
       aria-current={current ? "page" : undefined}
       className={cn(
-        "inline-flex min-h-11 items-center whitespace-nowrap underline-offset-[5px]",
+        "inline-flex min-h-11 min-w-11 shrink-0 items-center whitespace-nowrap rounded-md underline-offset-[5px] outline-offset-0",
         current ? "underline" : "no-underline hover:underline",
         className
       )}
@@ -101,7 +102,7 @@ export function SnapHeader({
         {tools ? <div className="flex items-center gap-x-1 sm:gap-x-2">{tools}</div> : null}
       </div>
       {scrollLinks ? (
-        <nav ref={strip} aria-label={navLabel} className="no-scrollbar shell flex gap-x-6 overflow-x-auto pb-1 xl:hidden">
+        <nav ref={strip} aria-label={navLabel} onFocus={keepInStrip} className="no-scrollbar shell scroll-px-4 flex gap-x-6 overflow-x-auto py-1 xl:hidden">
           {links.map((link) => (
             <HeaderNavLink key={link.href} link={link} />
           ))}

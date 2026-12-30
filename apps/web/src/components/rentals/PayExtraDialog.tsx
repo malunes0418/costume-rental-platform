@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
-import { PaymentMethodCard } from "@/components/cart/PaymentMethodCard";
+import { ShopAccounts } from "@/components/cart/ShopAccounts";
 import { PhotoField } from "@/components/snap/PhotoField";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -12,7 +12,7 @@ import { costumeOf, extraToPay } from "@/lib/bookingStatus";
 import { formatPeso } from "@/lib/money";
 import { createPayMongoCheckout } from "@/lib/paymongo";
 import { shopName } from "@/lib/shop";
-import { getVendorPaymentMethods, type VendorPaymentMethod } from "@/lib/vendor";
+import { useBackFromCheckout } from "@/lib/useBackFromCheckout";
 
 type PayExtraDialogProps = { reservation: ReservationWithItems; onClose: () => void; onPaid: () => void };
 
@@ -22,25 +22,11 @@ export function PayExtraDialog({ reservation, onClose, onPaid }: PayExtraDialogP
   const costume = costumeOf(reservation);
   const shopId = Number(costume?.owner?.id ?? costume?.owner_id ?? 0);
   const byReceipt = reservation.checkout_method === "RECEIPT";
-  const [methods, setMethods] = useState<VendorPaymentMethod[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!byReceipt || !shopId) return;
-    let cancelled = false;
-    getVendorPaymentMethods(shopId)
-      .then((list) => {
-        if (!cancelled) setMethods(list);
-      })
-      .catch(() => {
-        // The receipt can still be sent.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [byReceipt, shopId]);
+  useBackFromCheckout(() => setBusy(false));
 
   if (!extra) return null;
 
@@ -77,9 +63,7 @@ export function PayExtraDialog({ reservation, onClose, onPaid }: PayExtraDialogP
         </DialogHeader>
         {byReceipt ? (
           <>
-            {methods.map((method) => (
-              <PaymentMethodCard key={method.id} method={method} />
-            ))}
+            <ShopAccounts shopId={shopId} shop={shopName(costume)} />
             <PhotoField file={file} onChange={setFile} prompt="Add your receipt" accept="image/*,application/pdf" />
           </>
         ) : null}

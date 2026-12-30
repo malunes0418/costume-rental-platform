@@ -10,6 +10,7 @@ import { Choices } from "@/components/snap/Choices";
 import { CostumePhoto } from "@/components/snap/CostumePhoto";
 import { DateTrio } from "@/components/snap/DateTrio";
 import { Button } from "@/components/ui/button";
+import { ConfirmButton } from "@/components/ui/confirm-button";
 import { cancelReservation, removeReservation, type ReservationWithItems } from "@/lib/account";
 import { shortAddress } from "@/lib/addresses";
 import { missingFrom } from "@/lib/cart";
@@ -163,14 +164,16 @@ export function CartItem({ reservation, shopId, shop, addresses, onAddress, onCh
             ) : (
               <>
                 <span className="inline-flex min-h-11 items-center font-semibold">Your dates are held.</span>
-                <button
-                  type="button"
+                <ConfirmButton
                   disabled={busy}
                   className={link}
-                  onClick={() => void run(() => cancelReservation(reservation.id), "Cancelled. The dates are free again.")}
+                  title={`Let go of ${name}?`}
+                  description="Someone else can book those dates straight away."
+                  confirmLabel="Let it go"
+                  onConfirm={() => void run(() => cancelReservation(reservation.id), "Cancelled. The dates are free again.")}
                 >
                   Cancel it
-                </button>
+                </ConfirmButton>
               </>
             )}
           </div>

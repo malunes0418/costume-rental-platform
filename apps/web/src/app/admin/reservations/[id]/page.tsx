@@ -13,6 +13,7 @@ import { MoneyRows, PayPanel } from "@/components/snap/PayPanel";
 import { Stage } from "@/components/snap/Stage";
 import { StatusPill } from "@/components/snap/StatusPill";
 import { ConfirmButton } from "@/components/ui/confirm-button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { addressLine } from "@/lib/addresses";
 import {
   adminGetReservation,
@@ -43,22 +44,36 @@ export default function TeamRentalPage() {
       <main aria-busy={rental.loading} className="shell shell-narrow pb-16 pt-5">
         {rental.failed ? (
           <LoadFailure message="It may not exist, or the connection dropped." onRetry={rental.reload} />
-        ) : null}
+        ) : (
+          <Skeleton className="h-72 rounded-3xl" />
+        )}
       </main>
     </>
   );
 }
 
-function Person({ role, id, name, email, place }: { role: string; id?: number; name?: string | null; email?: string | null; place?: LocationSnapshot | null }) {
+type PersonProps = {
+  role: string;
+  id?: number;
+  /** Their own page, for shops. Renters don't have one the team can open. */
+  href?: string;
+  name?: string | null;
+  email?: string | null;
+  place?: LocationSnapshot | null;
+};
+
+function Person({ role, id, href, name, email, place }: PersonProps) {
   return (
     <div className="min-w-0 break-words">
       <h2 className="m-0 mb-1.5 text-[23px]">{role}</h2>
-      {id ? (
-        <Link href={`/users/${id}`} className="font-bold">
+      {!id ? (
+        "Gone"
+      ) : href ? (
+        <Link href={href} className="font-bold">
           {name || `User ${id}`}
         </Link>
       ) : (
-        "Gone"
+        <strong>{name || `User ${id}`}</strong>
       )}
       {email ? <span className="block">{email}</span> : null}
       {place ? (
@@ -139,7 +154,13 @@ function TeamRental({ reservation, reload }: { reservation: AdminReservation; re
                 email={reservation.User?.email}
                 place={plan?.outbound_method === "DELIVERY" ? plan.outbound_location_snapshot : null}
               />
-              <Person role="Shop" id={reservation.shop?.id} name={shop} email={reservation.shop?.email} />
+              <Person
+                role="Shop"
+                id={reservation.shop?.id}
+                href={`/vendors/${reservation.shop?.id}`}
+                name={shop}
+                email={reservation.shop?.email}
+              />
             </div>
             {refunds.length ? (
               <div>
@@ -175,7 +196,7 @@ function TeamRental({ reservation, reload }: { reservation: AdminReservation; re
                         <StatusPill tone={status.tone}>{status.label}</StatusPill>
                         <span>{payment.provider === "PAYMONGO" ? "PayMongo" : "Straight to the shop"}</span>
                         {payment.proof_url ? (
-                          <a href={resolveApiAsset(payment.proof_url)} target="_blank" rel="noreferrer" className="font-bold">
+                          <a href={resolveApiAsset(payment.proof_url)} target="_blank" rel="noreferrer" className="text-link">
                             See the receipt
                           </a>
                         ) : null}

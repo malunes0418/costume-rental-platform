@@ -1,3 +1,5 @@
+import type { FocusEvent } from "react";
+
 /** True when someone has asked their device for less movement. */
 export function prefersStill() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -20,4 +22,10 @@ export function glideTo(top: number) {
     }
     document.addEventListener("scrollend", finish);
   });
+}
+
+/** Browsers leave a half hidden link where it is when you tab to it, so a strip that scrolls brings it all the way in. */
+export function keepInStrip(event: FocusEvent<HTMLElement>) {
+  // Not for a press: moving the strip under a finger would lose the tap.
+  if (event.target.matches(":focus-visible")) event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
 }

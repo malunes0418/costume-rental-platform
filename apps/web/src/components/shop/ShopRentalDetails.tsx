@@ -24,7 +24,7 @@ function Place({ title, location, own }: { title: string; location?: LocationSna
           {location.contact_name ? <strong className="block">{location.contact_name}</strong> : null}
           {addressLine(location)}
           {location.phone_number ? (
-            <a href={`tel:${location.phone_number}`} className="block w-fit font-bold">
+            <a href={`tel:${location.phone_number}`} className="text-link flex w-fit">
               {location.phone_number}
             </a>
           ) : null}
@@ -54,11 +54,11 @@ export function ShopRentalDetails({ reservation, feeRate }: { reservation: ShopR
   const over = ["CANCELLED", "REJECTED_BY_VENDOR"].includes(reservation.status);
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_350px] lg:items-start lg:gap-11">
-      <div className="grid min-w-0 gap-6">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_350px] lg:items-start lg:gap-11">
+      <div className="grid grid-cols-1 min-w-0 gap-6">
         {trip ? <DateTrio trip={trip} className="max-w-[470px]" /> : null}
         {plan ? (
-          <div className="grid gap-6 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
             <Place
               title={pickup ? `${shortName(reservation.User?.name)} collects it from` : "Send it to"}
               location={plan.outbound_location_snapshot}
@@ -87,7 +87,7 @@ export function ShopRentalDetails({ reservation, feeRate }: { reservation: ShopR
         {reservation.payments?.length ? (
           <div>
             <h2 className="m-0 mb-2 text-[23px]">What they paid</h2>
-            <ul className="m-0 grid list-none gap-2 p-0">
+            <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0">
               {reservation.payments.map((payment) => {
                 const label = paymentLabel(payment.status);
                 return (
@@ -96,7 +96,7 @@ export function ShopRentalDetails({ reservation, feeRate }: { reservation: ShopR
                     <StatusPill tone={label.tone}>{label.label}</StatusPill>
                     <span>{payment.provider === "PAYMONGO" ? "To SnapCos, with PayMongo" : "Straight to you"}</span>
                     {payment.proof_url ? (
-                      <a href={resolveApiAsset(payment.proof_url)} target="_blank" rel="noreferrer" className="font-bold">
+                      <a href={resolveApiAsset(payment.proof_url)} target="_blank" rel="noreferrer" className="text-link">
                         See the receipt
                       </a>
                     ) : null}

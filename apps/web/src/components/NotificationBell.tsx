@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 export function NotificationBell({ tone = "coral" }: { tone?: HeaderTone }) {
   const { user } = useAuth();
-  const { items, unread, isLoading, markRead } = useNotifications();
+  const { items, unread, isLoading, error, markRead, reload } = useNotifications();
   const [open, setOpen] = useState(false);
   if (!user) return null;
 
@@ -32,7 +32,7 @@ export function NotificationBell({ tone = "coral" }: { tone?: HeaderTone }) {
           <span
             aria-hidden="true"
             className={cn(
-              "absolute right-0.5 top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[11px] font-bold",
+              "absolute right-0 top-0 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[13px] font-bold leading-none",
               tone === "coral" ? "bg-ink text-white" : "bg-gold text-ink"
             )}
           >
@@ -50,6 +50,13 @@ export function NotificationBell({ tone = "coral" }: { tone?: HeaderTone }) {
         <div className="mt-1 grid max-h-[min(420px,60vh)] gap-1 overflow-y-auto">
           {isLoading ? (
             <p className="m-0 px-3 py-4 text-muted-foreground">Loading</p>
+          ) : error ? (
+            <div role="alert" className="px-3 py-3">
+              <p className="m-0">Your news didn&apos;t load.</p>
+              <button type="button" onClick={reload} className="text-link border-0 bg-transparent p-0">
+                Try again
+              </button>
+            </div>
           ) : items.length === 0 ? (
             <p className="m-0 px-3 py-4 text-muted-foreground">Nothing new. We&apos;ll tell you when a rental moves.</p>
           ) : (

@@ -3,66 +3,40 @@ export type RedirectUser = {
   vendor_status?: string | null;
 };
 
-const BLOCKED_POST_LOGIN_PREFIXES = ["/admin", "/vendor", "/login", "/register", "/oauth"];
-const ALLOWED_PUBLIC_PROFILE_PREFIXES = ["/users/", "/vendors/"];
+const SIGN_IN_PATHS = ["/login", "/register", "/oauth"];
 
-function isAllowedPublicProfilePath(pathname: string) {
-  return ALLOWED_PUBLIC_PROFILE_PREFIXES.some((prefix) => pathname.startsWith(prefix));
-}
+const within = (pathname: string, prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
 
-function isBlockedPostLoginPath(pathname: string) {
-  if (isAllowedPublicProfilePath(pathname)) {
-    return false;
-  }
-  return BLOCKED_POST_LOGIN_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
-}
+const isTeam = (user: RedirectUser | null | undefined) => user?.role === "ADMIN";
+const hasShop = (user: RedirectUser | null | undefined) => Boolean(user?.vendor_status && user.vendor_status !== "NONE");
 
 export function getDefaultPostLoginPath(user: RedirectUser | null | undefined) {
-  if (user?.role === "ADMIN") {
-    return "/admin";
-  }
-
-  if (user?.vendor_status && user.vendor_status !== "NONE") {
-    return "/vendor";
-  }
-
+  if (isTeam(user)) return "/admin";
+  if (hasShop(user)) return "/vendor";
   return "/";
 }
 
-export function sanitizeInternalNext(next: string | null | undefined, fallback = "/") {
-  if (!next) {
-    return fallback;
-  }
-
-  const trimmedNext = next.trim();
-  if (!trimmedNext.startsWith("/") || trimmedNext.startsWith("//")) {
-    return fallback;
-  }
-
-  const pathname = trimmedNext.split(/[?#]/, 1)[0] || "/";
-  if (isBlockedPostLoginPath(pathname)) {
-    return fallback;
-  }
-
-  return trimmedNext;
+/** Whether this person can use the page once they are in. */
+function canOpen(user: RedirectUser | null | undefined, pathname: string) {
+  if (SIGN_IN_PATHS.some((prefix) => within(pathname, prefix))) return false;
+  if (within(pathname, "/users") || within(pathname, "/vendors")) return true;
+  if (isTeam(user)) return within(pathname, "/admin");
+  if (within(pathname, "/admin")) return false;
+  // Anyone can apply to open a shop. The rest of the shop pages need one.
+  if (within(pathname, "/vendor")) return pathname === "/vendor/apply" || hasShop(user);
+  return true;
 }
 
+/** An address on this site, or null. Browsers read `/\` and `/<tab>/` as the start of another site. */
+function ownPath(next: string | null | undefined) {
+  const path = next?.trim();
+  if (!path || !path.startsWith("/") || path.startsWith("//") || /[\\\u0000-\u001f]/.test(path)) return null;
+  return path;
+}
+
+/** Back to what they were doing, or to where someone like them starts. */
 export function resolvePostLoginPath(user: RedirectUser | null | undefined, next: string | null | undefined) {
-  const defaultPath = getDefaultPostLoginPath(user);
-  const trimmedNext = next?.trim() ?? "";
-  const pathname = trimmedNext.split(/[?#]/, 1)[0] || "/";
-
-  if (isAllowedPublicProfilePath(pathname)) {
-    const sanitized = sanitizeInternalNext(next, "");
-    if (sanitized) {
-      return sanitized;
-    }
-  }
-
-  if (user?.role === "ADMIN") {
-    return defaultPath;
-  }
-
-  // Shops rent too: someone with a shop who was looking at a costume goes back to it.
-  return sanitizeInternalNext(next, defaultPath);
+  const path = ownPath(next);
+  if (path && canOpen(user, path.split(/[?#]/, 1)[0])) return path;
+  return getDefaultPostLoginPath(user);
 }

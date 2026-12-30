@@ -7,6 +7,7 @@ import { EmailsPanel } from "@/components/account/EmailsPanel";
 import { PasswordPanel } from "@/components/account/PasswordPanel";
 import { YouPanel } from "@/components/account/YouPanel";
 import { LoginFirst } from "@/components/shell/LoginFirst";
+import { KeptPanels } from "@/components/snap/KeptPanels";
 import { Stage } from "@/components/snap/Stage";
 import { Tabs } from "@/components/snap/Tabs";
 import { useAuth } from "@/lib/auth";
@@ -34,14 +35,17 @@ export default function AccountSettingsPage() {
         <div className="pt-7">
           {!user ? (
             <div aria-busy="true" className="h-56 animate-pulse rounded-3xl bg-tile" />
-          ) : section === "you" ? (
-            <YouPanel key={user.id} user={user} />
-          ) : section === "delivery" ? (
-            <DeliveryPanel />
-          ) : section === "password" ? (
-            <PasswordPanel />
           ) : (
-            <EmailsPanel email={user.email ?? "you"} />
+            <KeptPanels
+              key={user.id}
+              value={section}
+              panels={{
+                you: <YouPanel user={user} />,
+                delivery: <DeliveryPanel />,
+                password: <PasswordPanel />,
+                emails: <EmailsPanel email={user.email ?? "you"} />
+              }}
+            />
           )}
         </div>
       </main>

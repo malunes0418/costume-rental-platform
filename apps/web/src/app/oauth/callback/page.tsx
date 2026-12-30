@@ -5,7 +5,8 @@ import { useEffect } from "react";
 
 import { SnapHand } from "@/components/snap/art";
 import { useAuth } from "@/lib/auth";
-import { getDefaultPostLoginPath } from "@/lib/authRedirects";
+import { resolvePostLoginPath } from "@/lib/authRedirects";
+import { rememberForGoogle, rememberedForGoogle } from "@/lib/googleReturn";
 
 const FAILED = `/login?oauthError=${encodeURIComponent("Google didn't let you in. Try again, or use your email.")}`;
 
@@ -15,7 +16,14 @@ export default function OAuthCallbackPage() {
 
   useEffect(() => {
     refreshUser()
-      .then((user) => router.replace(user ? getDefaultPostLoginPath(user) : FAILED))
+      .then((user) => {
+        if (!user) {
+          router.replace(FAILED);
+          return;
+        }
+        router.replace(resolvePostLoginPath(user, rememberedForGoogle()));
+        rememberForGoogle(null);
+      })
       .catch(() => router.replace(FAILED));
   }, [refreshUser, router]);
 

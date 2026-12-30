@@ -17,6 +17,8 @@ type SnapDialogProps = {
   compare?: { label: string; url: string } | null;
   /** Some steps work without a photo, for example when a courier order proves it. */
   optional?: boolean;
+  /** Still finding out what sending will do, so it can't be sent yet. */
+  waiting?: boolean;
   children?: ReactNode;
   testId?: string;
   onSubmit: (photo: File | null) => Promise<void>;
@@ -29,6 +31,7 @@ export function SnapDialog({
   submit,
   compare,
   optional = false,
+  waiting = false,
   children,
   testId,
   onSubmit,
@@ -72,7 +75,7 @@ export function SnapDialog({
             {error}
           </p>
         ) : null}
-        <Button size="lg" disabled={busy || (!photo && !optional)} onClick={send} data-testid="snap-submit">
+        <Button size="lg" disabled={busy || waiting || (!photo && !optional)} onClick={send} data-testid="snap-submit">
           {busy ? "Sending" : submit}
         </Button>
       </DialogContent>

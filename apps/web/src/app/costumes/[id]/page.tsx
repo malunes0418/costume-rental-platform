@@ -6,14 +6,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { BookingPanel, quoteFor } from "@/components/costume/BookingPanel";
-import { CostumeFacts } from "@/components/costume/CostumeFacts";
+import { CostumeAbout, CostumeFit } from "@/components/costume/CostumeFacts";
 import { CostumeGallery } from "@/components/costume/CostumeGallery";
 import { CostumeReviews } from "@/components/costume/CostumeReviews";
 import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { CurvedHem } from "@/components/snap/art";
 import { CostumeTile } from "@/components/snap/CostumeTile";
 import { SaveButton } from "@/components/snap/SaveButton";
+import { SparkLink } from "@/components/snap/SparkLink";
 import { isWearable } from "@/components/snap/WearCalendar";
+import { MAX_WEAR_DAYS } from "@/components/snap/WearPicker";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { addCostumeToCart } from "@/lib/account";
@@ -47,36 +49,48 @@ type Loaded = {
   error: string | null;
   notFound: boolean;
   taken: ReadonlySet<IsoDay>;
+  /** The booked days didn't load, so `taken` is empty because we don't know. */
+  takenFailed: boolean;
   reviews: Review[] | null;
   reviewsFailed: boolean;
 };
+
+const bookedDays = (id: number) => {
+  const today = manilaToday();
+  return getBookedDays(id, today, addDays(today, DAYS_AHEAD)).then(({ days }) => new Set(days));
+};
+
+function daysFrom(value: string | null) {
+  const days = Number(value);
+  return Number.isInteger(days) && days >= 1 && days <= MAX_WEAR_DAYS ? days : 1;
+}
 
 function useCostumePage(id: number) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   const refreshTaken = useCallback(async () => {
-    const today = manilaToday();
-    const { days } = await getBookedDays(id, today, addDays(today, DAYS_AHEAD));
-    setLoaded((prev) => (prev?.id === id ? { ...prev, taken: new Set(days) } : prev));
+    const taken = await bookedDays(id).catch(() => null);
+    // Without an answer, whatever the calendar said before still stands.
+    if (taken) setLoaded((prev) => (prev?.id === id ? { ...prev, taken, takenFailed: false } : prev));
   }, [id]);
 
   useEffect(() => {
     let cancelled = false;
-    const today = manilaToday();
     Promise.all([
       getCostume(id),
-      getBookedDays(id, today, addDays(today, DAYS_AHEAD)).catch(() => ({ days: [] as string[] })),
+      bookedDays(id).catch(() => null),
       listCostumeReviews(id).catch(() => null)
     ])
-      .then(([detail, booked, reviews]) => {
+      .then(([detail, taken, reviews]) => {
         if (cancelled) return;
         setLoaded({
           id,
           detail,
           error: null,
           notFound: false,
-          taken: new Set(booked.days),
+          taken: taken ?? NONE,
+          takenFailed: taken === null,
           reviews,
           reviewsFailed: reviews === null
         });
@@ -90,6 +104,7 @@ function useCostumePage(id: number) {
           error: error instanceof ApiError ? error.message : "Check your connection and try again.",
           notFound,
           taken: NONE,
+          takenFailed: false,
           reviews: null,
           reviewsFailed: false
         });
@@ -117,9 +132,9 @@ function useOthers(costume: Costume | undefined, wear: IsoDay) {
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
-    listCostumes({ category, wearDate: wear, pageSize: 6 })
+    listCostumes({ category, wearDate: wear, pageSize: 7 })
       .then((result) => {
-        if (!cancelled) setOthers(result.data.filter((other) => other.id !== id).slice(0, 5));
+        if (!cancelled) setOthers(result.data.filter((other) => other.id !== id).slice(0, 6));
       })
       .catch(() => {
         // Extra suggestions; the page stands without them.
@@ -142,9 +157,13 @@ export default function CostumePage() {
   const { page, refreshTaken, retry } = useCostumePage(id);
 
   const [picked, setPicked] = useState<IsoDay | null>(null);
-  const [wearDays, setWearDays] = useState(1);
+  const [wearDays, setWearDays] = useState(() => daysFrom(params.get("days")));
+  /** Null leaves the calendar to open itself when there is a day to sort out. */
+  const [calendar, setCalendar] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
-  const [inCartFor, setInCartFor] = useState<IsoDay | null>(null);
+  const [added, setAdded] = useState<{ wear: IsoDay; wearDays: number } | null>(null);
+  /** Only until the button has opened, so coming back to the same day doesn't play it again. */
+  const [justAdded, setJustAdded] = useState(false);
   const [bookingError, setBookingError] = useState<string | null>(null);
   const messageHandled = useRef(false);
 
@@ -166,7 +185,8 @@ export default function CostumePage() {
   const ownerId = Number(costume?.owner_id);
   const isOwn = Boolean(user && ownerId === Number(user.id));
   const shop = shopName(costume);
-  const here = `/costumes/${id}?wear=${wear}`;
+  const here = `/costumes/${id}?wear=${wear}${wearDays > 1 ? `&days=${wearDays}` : ""}`;
+  const inCart = added?.wear === wear && added.wearDays === wearDays;
 
   useEffect(() => {
     if (!isAuthLoading && user?.role === "ADMIN") router.replace("/admin/inventory");
@@ -174,7 +194,7 @@ export default function CostumePage() {
 
   const messageShop = useCallback(async () => {
     if (!user) {
-      router.push(`/login?next=${encodeURIComponent(`/costumes/${id}?message=1`)}`);
+      router.push(`/login?next=${encodeURIComponent(`${here}&message=1`)}`);
       return;
     }
     try {
@@ -182,19 +202,27 @@ export default function CostumePage() {
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : "The chat didn't open. Try again.");
     }
-  }, [id, openThread, ownerId, router, shop, user]);
+  }, [here, id, openThread, ownerId, router, shop, user]);
 
   // Coming back from the log in page after tapping "Ask the shop".
   useEffect(() => {
     if (messageHandled.current || !params.get("message") || isAuthLoading || !costume || !user || isOwn) return;
     messageHandled.current = true;
-    void messageShop().finally(() => router.replace(`/costumes/${id}`, { scroll: false }));
-  }, [params, isAuthLoading, costume, user, isOwn, messageShop, router, id]);
+    void messageShop().finally(() => router.replace(here, { scroll: false }));
+  }, [params, isAuthLoading, costume, user, isOwn, messageShop, router, here]);
 
   function pick(day: IsoDay) {
     setPicked(day);
+    setCalendar(null);
     setBookingError(null);
+    setJustAdded(false);
     if (!isWearable(day, taken, wearDays)) setWearDays(1);
+  }
+
+  function changeDays(days: number) {
+    setWearDays(days);
+    setBookingError(null);
+    setJustAdded(false);
   }
 
   async function add() {
@@ -204,16 +232,19 @@ export default function CostumePage() {
     }
     setBusy(true);
     setBookingError(null);
+    // Stay on the day they tried, even if it turns out to be taken.
+    setPicked(wear);
     try {
       await addCostumeToCart(id, wear, wearDays > 1 ? addDays(wear, wearDays - 1) : undefined);
-      setInCartFor(wear);
+      setAdded({ wear, wearDays });
+      setJustAdded(true);
       triggerRefresh();
       toast(`${costume?.name} is in your cart for ${shortDay(wear)}.`, {
         action: { label: "Go to cart", onClick: () => router.push("/cart") }
       });
     } catch (error: unknown) {
       setBookingError(error instanceof ApiError ? error.message : "That didn't go through. Try again.");
-      void refreshTaken().catch(() => undefined);
+      void refreshTaken();
     } finally {
       setBusy(false);
     }
@@ -265,6 +296,8 @@ export default function CostumePage() {
 
   const quote = quoteFor(page.detail, wearDays);
   const free = isWearable(wear, taken, wearDays);
+  const chosen = picked !== null || (isIsoDay(asked) && asked === wear);
+  const picking = calendar ?? !(chosen && free && !page.takenFailed);
   const long = costume.name.length > 18;
   const barButton = cn(buttonVariants(), "min-h-[52px] shrink-0 px-5");
 
@@ -273,27 +306,39 @@ export default function CostumePage() {
       {isOwn ? null : (
         <section
           aria-label="Book it"
-          className="sticky top-0 z-30 flex items-center justify-between gap-4 bg-ink px-4 py-3 text-white lg:hidden"
+          className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 bg-ink px-4 py-3 text-white lg:hidden"
         >
-          <div className="min-w-0">
-            <strong className="font-display text-[22px] font-normal leading-tight">{formatPeso(quote.rental)}</strong>
-            <div className="truncate text-sm">
+          <a href="#book" onClick={() => setCalendar(true)} className="min-w-0 flex-1 no-underline">
+            <strong className="font-display block text-[22px] font-normal leading-tight">{formatPeso(quote.rental)}</strong>
+            <span className="block truncate text-sm underline underline-offset-[3px]">
               {quote.days} days, wear it {shortDay(wear)}
-            </div>
-          </div>
-          {inCartFor === wear ? (
-            <Link href="/cart" className={barButton}>
+            </span>
+          </a>
+          {inCart ? (
+            <SparkLink
+              href="/cart"
+              before="Snap it up"
+              fresh={justAdded}
+              onOpened={() => setJustAdded(false)}
+              className="shrink-0"
+              linkClassName={barButton}
+            >
               Go pay
-            </Link>
+            </SparkLink>
           ) : free ? (
             <Button className={barButton} disabled={busy} onClick={add}>
               Snap it up
             </Button>
           ) : (
-            <a href="#book" className={barButton}>
+            <a href="#book" onClick={() => setCalendar(true)} className={barButton}>
               Pick a day
             </a>
           )}
+          {bookingError ? (
+            <p role="alert" className="m-0 w-full rounded-xl bg-white px-4 py-2.5 font-semibold leading-snug text-danger">
+              {bookingError}
+            </p>
+          ) : null}
         </section>
       )}
       <section aria-labelledby="costume-title" className="bg-coral">
@@ -317,7 +362,7 @@ export default function CostumePage() {
 
       <main className="shell shell-narrow pb-16">
         <div className="relative -mt-[100px] flex flex-col gap-8 lg:-mt-28 lg:flex-row lg:items-start lg:gap-11">
-          <div className="grid min-w-0 flex-1 gap-10">
+          <div className="grid min-w-0 flex-1 grid-cols-1 gap-10">
             <CostumeGallery
               photos={sortedPhotos(costume)}
               name={costume.name}
@@ -328,12 +373,17 @@ export default function CostumePage() {
                   </button>
                 )
               }
-            >
-              <CostumeFacts costume={costume} />
-            </CostumeGallery>
+              fit={<CostumeFit costume={costume} />}
+              about={<CostumeAbout costume={costume} />}
+            />
             {isOwn ? null : (
               <div className="flex flex-wrap items-center gap-x-7 gap-y-2">
-                <Button variant="secondary" data-testid="message-vendor" onClick={messageShop}>
+                <Button
+                  variant="secondary"
+                  className="max-w-full wrap-anywhere"
+                  data-testid="message-vendor"
+                  onClick={messageShop}
+                >
                   Ask {shop}
                 </Button>
                 <SaveButton costumeId={id} name={costume.name} labelled />
@@ -354,9 +404,14 @@ export default function CostumePage() {
               wear={wear}
               wearDays={wearDays}
               takenDays={taken}
+              picking={picking}
+              onPicking={setCalendar}
               onPick={pick}
-              onWearDays={setWearDays}
-              inCartFor={inCartFor}
+              onWearDays={changeDays}
+              onRetryTaken={page.takenFailed ? refreshTaken : undefined}
+              inCart={inCart}
+              justAdded={justAdded}
+              onOpened={() => setJustAdded(false)}
               busy={busy}
               onAdd={add}
               isOwn={isOwn}
@@ -376,8 +431,14 @@ export default function CostumePage() {
           <section className="pt-[52px]">
             <h2 className="m-0 mb-5 text-[34px]">Or be someone else on {wordyDay(wear)}</h2>
             <div className="rack">
-              {others.map((other) => (
-                <CostumeTile key={other.id} costume={other} wearDate={wear} />
+              {others.map((other, index) => (
+                <CostumeTile
+                  key={other.id}
+                  costume={other}
+                  wearDate={wear}
+                  // Six fill two or three columns, five fill the wide row.
+                  className={index === 5 ? "min-[1100px]:hidden" : undefined}
+                />
               ))}
             </div>
           </section>

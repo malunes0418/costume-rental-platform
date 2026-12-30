@@ -21,7 +21,7 @@ export default function RentalPage() {
   const { user, isLoading } = useAuth();
   const { rentals, refresh } = useRentals(user?.id);
   const reservation = rentals?.reservations.find((row) => row.id === id && row.status !== "CART");
-  const { disputes, reply } = useDisputes(reservation);
+  const { disputes, failed: disputesFailed, retry: retryDisputes, reply } = useDisputes(reservation);
 
   if (!user && !isLoading) return <LoginFirst title="Log in to see this rental" next={`/reservations/${id}`} />;
 
@@ -63,7 +63,10 @@ export default function RentalPage() {
   return (
     <>
       <RentalStage reservation={reservation} payments={rentals.payments} onChanged={refresh} />
-      <main className="shell shell-narrow grid gap-12 pb-16 pt-9">
+      <main className="shell shell-narrow grid grid-cols-1 gap-12 pb-16 pt-9">
+        {disputesFailed ? (
+          <LoadFailure message="We couldn't load what was said about the problem." onRetry={retryDisputes} />
+        ) : null}
         {disputes.map((dispute) => (
           <DisputeThread
             key={dispute.id}

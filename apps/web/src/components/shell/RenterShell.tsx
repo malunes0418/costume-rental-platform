@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
 import { MessageCenterButton } from "@/components/chat/MessageCenterButton";
 import { NotificationBell } from "@/components/NotificationBell";
 import { AccountMenu, type AccountLink } from "@/components/shell/AccountMenu";
+import { Sparkle } from "@/components/snap/art";
 import { BubbleIcon, HangerIcon, SearchIcon, SparkleIcon } from "@/components/snap/icons";
 import { PhoneTabBar } from "@/components/snap/PhoneTabBar";
 import { HeaderNavLink, SnapHeader } from "@/components/snap/SnapHeader";
@@ -31,11 +33,28 @@ function shopLink(user: AuthUser | null) {
     : { href: "/vendor/apply", label: "Rent out your costumes" };
 }
 
+/** The count, with one gold spark when another look lands in the cart. */
+function CartLink() {
+  const { cartCount, cartLandings } = useCart();
+  // This header comes and goes between pages. Only what lands while it's here gets a spark.
+  const [before] = useState(cartLandings);
+  return (
+    <span className="relative">
+      <HeaderNavLink link={{ href: "/cart", label: "Cart", count: cartCount }} className="px-2 lg:px-3" />
+      {cartLandings > before ? (
+        <Sparkle
+          key={cartLandings}
+          className="pointer-events-none absolute -right-1.5 -top-1 size-6 animate-spark-out text-gold"
+        />
+      ) : null}
+    </span>
+  );
+}
+
 export function RenterShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, isLoading } = useAuth();
   const { savedIds } = useSaved();
-  const { cartCount } = useCart();
   const { totalUnread } = useMessenger();
 
   if (hasOwnHeader(pathname)) {
@@ -74,7 +93,7 @@ export function RenterShell({ children }: { children: React.ReactNode }) {
             <>
               <MessageCenterButton className="mx-3 hidden lg:inline-flex" />
               {isAdmin ? null : (
-                <HeaderNavLink link={{ href: "/cart", label: "Cart", count: cartCount }} className="px-2 lg:px-3" />
+                <CartLink />
               )}
               <NotificationBell />
               <AccountMenu links={accountLinks} />

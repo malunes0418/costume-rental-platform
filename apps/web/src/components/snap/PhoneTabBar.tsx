@@ -43,14 +43,14 @@ export function PhoneTabBar({ tabs, hand }: PhoneTabBarProps) {
         href={href}
         aria-current={on ? "page" : undefined}
         className={cn(
-          "relative grid min-h-12 min-w-0 content-end justify-items-center gap-0.5 rounded-lg text-xs font-semibold no-underline",
+          "relative grid min-h-12 min-w-0 content-end justify-items-center gap-0.5 rounded-lg text-[13px] font-semibold outline-offset-0 no-underline",
           on ? "text-ink" : "text-muted-foreground"
         )}
       >
         <Icon />
         <span className="max-w-full truncate">{label}</span>
         {count ? (
-          <span className="absolute left-1/2 top-0 ml-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-coral px-1 text-[11px] font-bold text-ink">
+          <span className="absolute left-1/2 top-0 ml-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-coral px-1 text-[13px] leading-none font-bold text-ink">
             {count > 9 ? "9+" : count}
             <span className="sr-only"> waiting</span>
           </span>

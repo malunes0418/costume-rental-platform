@@ -14,7 +14,8 @@ function Checkbox({
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={cn(
-        "group/checkbox peer grid size-[22px] shrink-0 place-items-center rounded-md border-2 border-ink bg-white transition-colors",
+        // The box stays small; the tap around it is a full 44px.
+        "group/checkbox peer relative grid size-[22px] before:absolute before:-inset-[13px] shrink-0 place-items-center rounded-md border-2 border-ink bg-white transition-colors",
         "disabled:cursor-not-allowed disabled:opacity-50",
         "data-[state=checked]:bg-ink data-[state=checked]:text-white",
         "data-[state=indeterminate]:bg-ink data-[state=indeterminate]:text-white",

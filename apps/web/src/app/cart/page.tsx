@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { ShopCheckout, type PaidShop } from "@/components/cart/ShopCheckout";
 import { LoadFailure } from "@/components/feedback/LoadFailure";
@@ -14,23 +14,53 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth";
 import { countWord } from "@/lib/cart";
 import { formatPeso } from "@/lib/money";
+import { glideTo } from "@/lib/motion";
 import { useCartPage } from "@/lib/useCartPage";
 
+/** From the fingertips out to the far corner of the card. */
+const CARD_SPARK = {
+  "--spark-x": "calc(100% - 66px)",
+  "--spark-y": "calc(100% - 158px)",
+  "--spark-to": "clamp(1200px, 210vw, 2300px)",
+  "--spark-trail": "0ms"
+} as CSSProperties;
+
+/** The receipt is in. The whole card is the spark, opening off the hand as it snaps. */
 function PaidCard({ paid }: { paid: PaidShop }) {
+  const card = useRef<HTMLDivElement>(null);
+  const [inSight, setInSight] = useState(false);
+
+  // The pay button can be a long way down, and this lands above it.
+  useEffect(() => {
+    let gone = false;
+    const top = card.current?.getBoundingClientRect().top ?? 0;
+    void glideTo(top < 0 ? window.scrollY + top - 20 : window.scrollY).then(() => {
+      if (!gone) setInSight(true);
+    });
+    return () => {
+      gone = true;
+    };
+  }, []);
+
   return (
     <div
+      ref={card}
       role="status"
       data-testid="checkout-success"
-      className="relative overflow-hidden rounded-3xl bg-gold px-6 pb-7 pt-6"
+      style={{ ...CARD_SPARK, animationPlayState: inSight ? "running" : "paused" }}
+      className="spark-iris spark-iris-look relative overflow-hidden rounded-3xl bg-gold px-6 pb-7 pt-6"
     >
       <strong className="font-display block text-[34px] font-normal leading-none">Paid {formatPeso(paid.amount)}</strong>
-      <p className="m-0 mt-2.5 max-w-[24em] pr-16">
+      <p className="m-0 mt-2.5 max-w-[24em] pr-[92px]">
         {paid.shop} is checking your receipt and dates. It ships once they say yes.
       </p>
       <Link href="/reservations" className="text-link mt-1">
         See this rental
       </Link>
-      <SnapHand className="absolute -bottom-14 right-3 h-[204px]" />
+      <SnapHand
+        style={{ animationPlayState: inSight ? "running" : "paused" }}
+        className="absolute -bottom-14 right-3 h-[204px] origin-[15%_100%] animate-hand-snap [--wind-shift:-30px] [--wind:7deg]"
+      />
     </div>
   );
 }
@@ -64,7 +94,7 @@ export default function CartPage() {
   return (
     <>
       <Stage title={title} lead={lead} live />
-      <main className="shell shell-narrow grid gap-12 pt-5 max-lg:pb-0 lg:pb-16">
+      <main className="shell shell-narrow flex flex-1 flex-col gap-12 pt-5 max-lg:pb-0 lg:pb-16">
         {paid.map((shop, index) => (
           <PaidCard key={index} paid={shop} />
         ))}

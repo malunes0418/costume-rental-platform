@@ -1,9 +1,9 @@
-import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { MembershipPaymentReturn } from "@/components/payments/MembershipPaymentReturn";
+import { pageTitle } from "@/lib/pageTitle";
 
-export const metadata: Metadata = { title: "Your payment" };
+export const metadata = pageTitle("Your payment", "shop");
 
 export default function SubscriptionReturnPage() {
   return (

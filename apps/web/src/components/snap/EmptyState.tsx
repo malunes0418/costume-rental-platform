@@ -17,7 +17,7 @@ export function EmptyState({
 }) {
   return (
     <div className={cn("relative overflow-hidden rounded-3xl bg-tile px-6 py-9 sm:px-9", className)}>
-      <div className="relative z-10 max-w-[30rem] pr-16">
+      <div className="relative z-10 max-w-[36rem] pr-[92px] sm:pr-24">
         <h2 className="m-0 text-[30px] leading-[1.05]">{title}</h2>
         {children ? <div className="mt-2.5 text-pretty text-[17px]">{children}</div> : null}
         {action ? <div className="mt-5 flex flex-wrap gap-3">{action}</div> : null}

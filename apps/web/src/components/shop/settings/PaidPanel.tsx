@@ -16,6 +16,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { resolveApiAsset } from "@/lib/assets";
 import type { CheckoutMethod } from "@/lib/refunds";
 import { useShop } from "@/lib/ShopContext";
+import { sayPageIsStale } from "@/lib/stalePage";
 import { cn } from "@/lib/utils";
 import {
   createPaymentMethod,
@@ -236,11 +237,13 @@ function Accounts() {
   const direct = !profile.paymongo_available || profile.profile?.checkout_method === "RECEIPT";
 
   async function load() {
+    setFailed(false);
     try {
       setAccounts(await listMyPaymentMethods());
-      setFailed(false);
     } catch {
-      setFailed(true);
+      // Keep the accounts that are on the page. An empty list would read as "none added".
+      if (accounts) sayPageIsStale(() => void load());
+      else setFailed(true);
     }
   }
 
