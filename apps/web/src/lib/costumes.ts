@@ -7,6 +7,8 @@ export type CostumeImage = {
   costume_id: number;
   image_url: string;
   is_primary: boolean;
+  /** Same photo with the background removed, when there is one. */
+  cutout_url?: string | null;
 };
 
 export type Costume = {
@@ -59,7 +61,16 @@ export type CostumeListQuery = Partial<{
   pageSize: number;
   priceMin: number;
   priceMax: number;
+  startDate: string;
+  endDate: string;
 }>;
+
+export type LineUpCostume = {
+  id: number;
+  name: string;
+  category: string | null;
+  cutout_url: string;
+};
 
 export type CostumeBrowseMeta = {
   sizes: string[];
@@ -112,6 +123,10 @@ export function listCostumeBrowseMeta(
   query: Pick<CostumeListQuery, "q" | "category" | "ownerId">
 ) {
   return apiFetch<CostumeBrowseMeta>(`/api/costumes/meta${toQueryString(query)}`);
+}
+
+export function listLineUp() {
+  return apiFetch<LineUpCostume[]>("/api/costumes/line-up");
 }
 
 export function getCostume(id: number) {

@@ -5,7 +5,9 @@ import { ArrowRightIcon, ImageIcon } from "@radix-ui/react-icons";
 import { resolveApiAsset } from "../lib/assets";
 import type { Costume } from "../lib/costumes";
 import { formatPeso } from "../lib/money";
-import { getCostumePricingSummary } from "../lib/pricing";
+import { costumeField } from "../lib/costumeField";
+import { calculateCostumePrice, getCostumePricingSummary } from "../lib/pricing";
+import { RENTAL_DAYS, rentalWindow } from "../lib/wearDate";
 import { useAuth } from "@/lib/auth";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,8 +18,17 @@ import { displayCategory } from "@/components/marketplace/constants";
 export type { Costume };
 
 function primaryImage(costume: Costume) {
-  const imgs = costume.CostumeImages || [];
-  return imgs.find((i) => i.is_primary)?.image_url || imgs[0]?.image_url || "";
+  const images = costume.CostumeImages ?? [];
+  return images.find((image) => image.is_primary) ?? images[0];
+}
+
+/** What a renter pays for a standard rental, or the shop's own rate on shop pages. */
+function cardPrice(costume: Costume, show: "rental" | "rate") {
+  if (show === "rate") {
+    const { amount, label } = getCostumePricingSummary(costume);
+    return { amount, label };
+  }
+  return { amount: calculateCostumePrice(costume, RENTAL_DAYS).subtotal, label: `${RENTAL_DAYS} days` };
 }
 
 const STATUS_TONE_CLASSES = {
@@ -36,6 +47,9 @@ interface CostumeCardProps {
   compact?: boolean;
   showOwnBadge?: boolean;
   onWishlistChange?: (costumeId: number, saved: boolean) => void;
+  priceShown?: "rental" | "rate";
+  /** Day the visitor searched for. Carried to the costume page as rental dates. */
+  wear?: string;
 }
 
 export function CostumeCard({
@@ -47,12 +61,18 @@ export function CostumeCard({
   compact = false,
   showOwnBadge = true,
   onWishlistChange,
+  priceShown = "rental",
+  wear,
 }: CostumeCardProps) {
   const { user } = useAuth();
-  const img = primaryImage(costume);
-  const pricingSummary = getCostumePricingSummary(costume);
-  const shownCategory = displayCategory(costume);
-  const meta = [shownCategory, costume.size, costume.theme].filter(Boolean);
+  const mainImage = primaryImage(costume);
+  const img = mainImage?.image_url ?? "";
+  const price = cardPrice(costume, priceShown);
+  const shopName = costume.owner?.VendorProfile?.business_name?.trim();
+  const meta = [costume.size ? `Size ${costume.size}` : null, shopName || displayCategory(costume)].filter(Boolean);
+  const href = wear
+    ? `/costumes/${costume.id}?${new URLSearchParams(rentalWindow(wear)).toString()}`
+    : `/costumes/${costume.id}`;
   const initialSaved = savedIds ? savedIds.has(costume.id) : false;
   const isOwnCostume = !!user && costume.owner_id === user.id;
   const showListingBadge = isOwnCostume && showOwnBadge;
@@ -72,7 +92,7 @@ export function CostumeCard({
     return (
       <article className="panel-card group flex overflow-hidden transition-shadow">
         <Link
-          href={`/costumes/${costume.id}`}
+          href={href}
           tabIndex={-1}
           aria-hidden="true"
           className="relative w-32 shrink-0 overflow-hidden bg-muted sm:w-40"
@@ -102,16 +122,16 @@ export function CostumeCard({
               </div>
             )}
             <p className="font-display text-xl font-semibold text-primary">
-              {formatPeso(pricingSummary.amount)}
-              <span className="ml-1 text-xs font-normal text-muted-foreground">{pricingSummary.label}</span>
+              {formatPeso(price.amount)}
+              <span className="ml-1 text-xs font-normal text-muted-foreground">{price.label}</span>
             </p>
-            <Link href={`/costumes/${costume.id}`} className="block rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <Link href={href} className="block rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               <h3 className="mt-1 line-clamp-2 text-balance font-display text-lg font-semibold text-foreground transition-colors group-hover:text-primary">
                 {costume.name}
               </h3>
             </Link>
             {meta.length > 0 && (
-              <p className="mt-1 truncate text-xs text-muted-foreground">{meta.join(" · ")}</p>
+              <p className="mt-1 truncate text-xs text-muted-foreground">{meta.join(", ")}</p>
             )}
           </div>
 
@@ -126,7 +146,7 @@ export function CostumeCard({
               />
             )}
             <Link
-              href={`/costumes/${costume.id}`}
+              href={href}
               tabIndex={-1}
               aria-hidden="true"
               className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground"
@@ -139,87 +159,66 @@ export function CostumeCard({
     );
   }
 
+  const figure = mainImage?.cutout_url;
+
   return (
-    <article className="group flex flex-col">
-      <div
-        className={cn(
-          "costume-card-frame relative w-full overflow-hidden bg-muted",
-          compact ? "aspect-[4/5] rounded-lg" : "aspect-[3/4]"
-        )}
-      >
-        <Link
-          href={`/costumes/${costume.id}`}
-          id={`costume-card-${costume.id}`}
-          tabIndex={-1}
-          aria-hidden="true"
-          className="block h-full w-full"
-        >
-          {img ? (
+    <article className="group flex min-w-0 flex-col">
+      <div className="relative aspect-[4/5]">
+        {/* The name below is the real link. This one only makes the picture clickable. */}
+        <Link href={href} tabIndex={-1} aria-hidden="true" className="absolute inset-0 block">
+          {figure ? (
+            <>
+              <span className={cn("absolute inset-0 rounded-2xl", costumeField(costume.id))} />
+              <img src={resolveApiAsset(figure)} alt="" loading="lazy" className="costume-figure" />
+            </>
+          ) : img ? (
             <img
               src={resolveApiAsset(img)}
               alt=""
               loading="lazy"
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+              className="size-full rounded-2xl bg-muted object-cover object-[50%_20%]"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center text-muted-foreground/20">
-              <ImageIcon className={compact ? "size-8" : "size-12"} />
-            </div>
+            <span className="flex size-full items-center justify-center rounded-2xl bg-muted text-muted-foreground/40">
+              <ImageIcon className="size-10" />
+            </span>
           )}
         </Link>
 
         {statusOverlay}
 
         {showListingBadge ? (
-          <Badge
-            variant="goldSoft"
-            className={cn(
-              "pointer-events-none absolute rounded-md font-medium backdrop-blur-sm",
-              compact ? "right-2 top-2 text-[9px]" : "right-3 top-3 text-[10px]"
-            )}
-          >
+          <Badge variant="goldSoft" className="pointer-events-none absolute right-2.5 top-2.5 rounded-md font-medium">
             Your listing
           </Badge>
         ) : (
-          <div className={compact ? "absolute right-1.5 top-1.5" : "absolute right-3 top-3"}>
+          <div className="absolute right-2 top-2">
             <WishlistButton
               costumeId={costume.id}
               ownerId={costume.owner_id}
               initialSaved={initialSaved}
-              size={compact ? "sm" : "md"}
               onSavedChange={(saved) => onWishlistChange?.(costume.id, saved)}
+              className="size-11 rounded-full border-0 bg-background text-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground"
             />
           </div>
         )}
-
-        {!compact ? (
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-3 right-3 flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md"
-          >
-            <ArrowRightIcon className="size-4" />
-          </span>
-        ) : null}
       </div>
 
-      <div className={compact ? "mt-2 space-y-0.5" : "mt-3 space-y-1"}>
-        <p className={cn("costume-card-price font-display text-primary", compact ? "text-sm" : "text-lg")}>
-          {formatPeso(pricingSummary.amount)}
-          <span className="ml-1 text-[10px] font-normal text-muted-foreground">{pricingSummary.label}</span>
+      <div className="mt-3 flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+        <div className="min-w-0">
+          <h3 className={cn("text-pretty leading-tight", compact ? "text-lg" : "text-lg sm:text-xl")}>
+            <Link href={href} className="rounded-sm underline-offset-4 hover:underline">
+              {costume.name}
+            </Link>
+          </h3>
+          {meta.length > 0 ? <p className="mt-0.5 text-sm text-muted-foreground">{meta.join(", ")}</p> : null}
+        </div>
+        <p className="shrink-0 whitespace-nowrap font-display text-lg font-bold leading-tight sm:text-right">
+          {formatPeso(price.amount)}
+          <span className="ml-1.5 font-sans text-sm font-normal text-muted-foreground sm:ml-0 sm:block">
+            {price.label}
+          </span>
         </p>
-        <Link href={`/costumes/${costume.id}`} className="block rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          <p
-            className={cn(
-              "line-clamp-2 text-balance font-display leading-snug text-foreground transition-colors group-hover:text-primary",
-              compact ? "text-sm" : "text-base"
-            )}
-          >
-            {costume.name}
-          </p>
-        </Link>
-        {meta.length > 0 && (
-          <p className="truncate text-[11px] text-muted-foreground">{meta.join(" · ")}</p>
-        )}
       </div>
     </article>
   );
@@ -249,20 +248,10 @@ export function CostumeCardSkeleton({ variant = "grid" }: { variant?: "grid" | "
   }
 
   return (
-    <article className="flex flex-col" aria-hidden="true">
-      <div className="costume-card-frame relative aspect-[3/4] w-full overflow-hidden bg-muted">
-        <div className="costume-loading-shimmer absolute inset-0" />
-        <Skeleton className="absolute right-3 top-3 size-9 rounded-sm bg-secondary" />
-        <Skeleton className="absolute bottom-3 right-3 size-9 rounded-full bg-primary/80" />
-      </div>
-      <div className="mt-3 space-y-1">
-        <div className="costume-card-price flex items-baseline gap-1">
-          <Skeleton className="h-[1.375rem] w-14" />
-          <Skeleton className="h-2.5 w-14" />
-        </div>
-        <Skeleton className="h-5 w-[90%]" />
-        <Skeleton className="h-[11px] w-[70%]" />
-      </div>
-    </article>
+    <div className="flex flex-col" aria-hidden="true">
+      <Skeleton className="aspect-[4/5] w-full rounded-2xl" />
+      <Skeleton className="mt-3 h-6 w-3/4" />
+      <Skeleton className="mt-1.5 h-4 w-1/2" />
+    </div>
   );
 }

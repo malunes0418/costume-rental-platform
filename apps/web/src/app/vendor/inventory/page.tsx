@@ -162,6 +162,7 @@ function InventoryLook({
   return (
     <div className={cn("flex flex-col gap-2.5", view === "list" && "rounded-xl border border-border bg-card p-3 sm:p-4")}>
       <CostumeCard
+                  priceShown="rate"
         costume={costume}
         variant={view}
         statusLabel={status.label}
@@ -328,7 +329,7 @@ export default function VendorInventoryPage() {
 
         <Skeleton className="mt-4 h-12 w-full rounded-xl" />
 
-        <div className="marketplace-card-grid mt-8 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5">
+        <div className="costume-grid mt-8">
           {Array.from({ length: 4 }).map((_, index) => (
             <CostumeCardSkeleton key={index} />
           ))}
@@ -510,7 +511,7 @@ export default function VendorInventoryPage() {
             className={cn(
               view === "list"
                 ? "flex flex-col gap-3"
-                : "marketplace-card-grid grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5"
+                : "costume-grid"
             )}
           >
             {visibleCostumes.map((costume) => (

@@ -645,6 +645,7 @@ function ApprovedOverview({
               const status = costumeStatusMeta(costume.status);
               return (
                 <CostumeCard
+                  priceShown="rate"
                   key={costume.id}
                   costume={costume}
                   statusLabel={status.label}

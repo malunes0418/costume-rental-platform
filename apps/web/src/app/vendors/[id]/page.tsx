@@ -37,7 +37,7 @@ function VendorCostumeTile({ costume }: { costume: ConversationCostumeSummary })
   return (
     <article className="group flex flex-col">
       <Link href={href} className="flex flex-col rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" aria-label={`${costume.name}, ${costume.price_or_status}`}>
-        <div className="costume-card-frame relative aspect-[3/4] w-full overflow-hidden bg-muted">
+        <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-muted">
           {src ? (
             <img
               src={src}
@@ -111,7 +111,7 @@ function ProfileSkeleton() {
         </div>
       </header>
       <div className="marketplace-content">
-        <div className="marketplace-card-grid grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5">
+        <div className="costume-grid">
           {Array.from({ length: 6 }).map((_, index) => (
             <div key={index} className="flex flex-col">
               <Skeleton className="aspect-[3/4] w-full rounded-none" />
@@ -228,7 +228,7 @@ export default function VendorPublicProfilePage() {
         </div>
 
         {profile.costumes.length > 0 ? (
-          <div className="marketplace-card-grid grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5">
+          <div className="costume-grid">
             {profile.costumes.map((costume) => (
               <VendorCostumeTile key={costume.id} costume={costume} />
             ))}
