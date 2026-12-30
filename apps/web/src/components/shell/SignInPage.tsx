@@ -120,7 +120,7 @@ export function SignInPage({ mode }: { mode: "login" | "register" }) {
         </h1>
         <SnapHand className="absolute -bottom-10 right-2 h-[230px] sm:right-16 lg:hidden" />
         <Sparkle className="absolute right-[118px] top-4 size-10 text-gold sm:right-[200px] lg:hidden" />
-        <div aria-hidden="true" className="relative mt-11 hidden h-[430px] lg:block">
+        <div aria-hidden="true" className="relative mt-11 hidden h-[443px] lg:block">
           <div className="absolute left-1.5 top-[34px] w-[250px] -rotate-[7deg] rounded-[14px] bg-white p-[9px]">
             <CostumePhoto photo={mainPhoto(posters[1])} alt="" eager className="rounded-md" />
           </div>
@@ -171,7 +171,7 @@ export function SignInPage({ mode }: { mode: "login" | "register" }) {
                   type="button"
                   onClick={() => setShowPassword((shown) => !shown)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="text-link absolute right-[18px] top-1.5 border-0 bg-transparent p-0"
+                  className="text-link absolute right-3 top-1.5 min-w-11 justify-center rounded-md outline-offset-0"
                 >
                   {showPassword ? "Hide" : "Show"}
                 </button>

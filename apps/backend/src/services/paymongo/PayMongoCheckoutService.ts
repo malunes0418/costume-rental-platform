@@ -212,7 +212,7 @@ export class PayMongoCheckoutService {
   /** The deposit is its own line, so the renter sees which part comes back. */
   private bookingLines(reservations: LoadedReservation[]): CheckoutLine[] {
     return reservations.flatMap((reservation) => {
-      const name = reservation.items?.[0]?.Costume?.name || `Reservation #${reservation.id}`;
+      const name = reservation.items?.[0]?.Costume?.name || `Booking #${reservation.id}`;
       const rental = { name, description: "Costume rental", pesos: Number(reservation.total_price) };
       const deposit = Number(reservation.deposit_amount ?? 0);
       return deposit > 0
@@ -385,8 +385,10 @@ export class PayMongoCheckoutService {
       await this.notificationService.create(
         vendorId,
         "PAYMENT_APPROVED",
-        "PayMongo payment received",
-        `PayMongo confirmed payment for reservation${(payment.reservation_ids || []).length === 1 ? "" : "s"} ${label}. Review the booking to continue.`
+        payment.payment_purpose === "RESERVATION_ADJUSTMENT" ? "The extra fee is paid" : "A renter paid",
+        payment.payment_purpose === "RESERVATION_ADJUSTMENT"
+          ? `Booking ${label} is confirmed. Pack it in time.`
+          : `PayMongo has the money for booking ${label}. Approve or decline it next.`
       );
     }
   }

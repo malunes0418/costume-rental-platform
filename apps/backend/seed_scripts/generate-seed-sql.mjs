@@ -983,11 +983,11 @@ sql("");
 
 // ── Notifications ──────────────────────────────────────────────────────────
 const notifTypes = [
-  { type: "RESERVATION_CONFIRMED", title: "Reservation confirmed", message: "Your costume rental has been confirmed." },
-  { type: "PAYMENT_APPROVED", title: "Payment approved", message: "Your payment proof has been approved." },
-  { type: "VENDOR_MESSAGE", title: "New message", message: "You have a new message about your reservation." },
-  { type: "DELIVERY_SCHEDULED", title: "Delivery scheduled", message: "Your Lalamove delivery has been scheduled." },
-  { type: "RETURN_REMINDER", title: "Return reminder", message: "Please return your costume by the due date." },
+  { type: "RESERVATION_CONFIRMED", title: "The shop said yes", message: "Your rental is confirmed." },
+  { type: "PAYMENT_APPROVED", title: "The shop got your payment", message: "They say yes or no next." },
+  { type: "VENDOR_MESSAGE", title: "New message", message: "Someone wrote to you about a rental." },
+  { type: "DELIVERY_SCHEDULED", title: "Your costume is packed", message: "The shop booked Lalamove." },
+  { type: "RETURN_REMINDER", title: "Time to send it back", message: "Pack everything and take a snap first." },
 ];
 const notifications = [];
 let nid = 1;

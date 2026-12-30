@@ -1,5 +1,6 @@
 "use client";
 
+import { MinusIcon, PlusIcon } from "@radix-ui/react-icons";
 import { useState } from "react";
 
 import { Sparkle } from "@/components/snap/art";
@@ -26,7 +27,7 @@ function HeightCheck({ min, max }: { min?: number | null; max?: number | null })
   const fit = fitAnswer(cm, min, max);
   const step = (by: number) => setCm((now) => Math.min(HEIGHTS.max, Math.max(HEIGHTS.min, now + by)));
   const button =
-    "grid size-11 shrink-0 place-items-center rounded-full border-0 bg-ink p-0 text-[22px] font-bold text-white hover:bg-ink-soft";
+    "grid size-11 shrink-0 place-items-center rounded-full border-0 bg-ink p-0 text-white hover:bg-ink-soft";
 
   return (
     <div className="mb-2 rounded-2xl bg-cream px-[18px] py-4">
@@ -34,11 +35,11 @@ function HeightCheck({ min, max }: { min?: number | null; max?: number | null })
         <span className="mr-auto whitespace-nowrap font-semibold">I&apos;m this tall</span>
         <span className="flex items-center gap-2 sm:gap-2.5">
           <button type="button" aria-label="Shorter" onClick={() => step(-1)} className={button}>
-            −
+            <MinusIcon aria-hidden="true" className="size-5" />
           </button>
           <strong className="font-display min-w-[78px] text-center text-[22px] font-normal">{cm} cm</strong>
           <button type="button" aria-label="Taller" onClick={() => step(1)} className={button}>
-            +
+            <PlusIcon aria-hidden="true" className="size-5" />
           </button>
         </span>
       </div>

@@ -24,7 +24,7 @@ function Place({ title, location, own }: { title: string; location?: LocationSna
           {location.contact_name ? <strong className="block">{location.contact_name}</strong> : null}
           {addressLine(location)}
           {location.phone_number ? (
-            <a href={`tel:${location.phone_number}`} className="block w-fit font-bold">
+            <a href={`tel:${location.phone_number}`} className="text-link flex w-fit">
               {location.phone_number}
             </a>
           ) : null}
@@ -96,7 +96,7 @@ export function ShopRentalDetails({ reservation, feeRate }: { reservation: ShopR
                     <StatusPill tone={label.tone}>{label.label}</StatusPill>
                     <span>{payment.provider === "PAYMONGO" ? "To SnapCos, with PayMongo" : "Straight to you"}</span>
                     {payment.proof_url ? (
-                      <a href={resolveApiAsset(payment.proof_url)} target="_blank" rel="noreferrer" className="font-bold">
+                      <a href={resolveApiAsset(payment.proof_url)} target="_blank" rel="noreferrer" className="text-link">
                         See the receipt
                       </a>
                     ) : null}

@@ -53,7 +53,7 @@ export default function SavedPage() {
         title={costumes.length ? `${costumes.length === 1 ? "One look" : `${costumes.length} looks`} to try on` : "Saved"}
         lead={costumes.length ? "Saving doesn't hold a costume. Pick a day to do that." : undefined}
       />
-      <main className="shell pb-16 pt-5">
+      <main className="shell shell-narrow pb-16 pt-5">
         {!page ? (
           <div className="rack" aria-busy="true">
             {[0, 1, 2, 3].map((index) => (

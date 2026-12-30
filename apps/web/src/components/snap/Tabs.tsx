@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 
 import { Swoosh } from "@/components/snap/art";
+import { keepInStrip } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export type TabOption<T extends string> = { value: T; label: string; count?: number; testId?: string };
@@ -36,7 +37,8 @@ export function Tabs<T extends string>({ heading = false, label, options, value,
         ref={strip}
         role="group"
         aria-label={label}
-        className={cn("no-scrollbar font-display flex gap-x-7 overflow-x-auto text-xl", className)}
+        onFocus={keepInStrip}
+        className={cn("no-scrollbar scroll-px-4 font-display flex gap-x-7 overflow-x-auto text-xl", className)}
       >
         {options.map((option) => {
           const on = option.value === value;
@@ -48,7 +50,8 @@ export function Tabs<T extends string>({ heading = false, label, options, value,
               data-testid={option.testId}
               onClick={() => onChange(option.value)}
               className={cn(
-                "min-h-11 whitespace-nowrap border-0 bg-transparent px-0 pt-2 -outline-offset-2",
+                // The tap is at least 44px wide even where the word, and its underline, are shorter.
+                "relative min-h-11 shrink-0 whitespace-nowrap rounded-md border-0 bg-transparent px-0 pt-2 -outline-offset-2 before:absolute before:inset-y-0 before:left-0 before:w-full before:min-w-11",
                 on ? "text-ink" : "text-muted-foreground hover:text-ink"
               )}
             >

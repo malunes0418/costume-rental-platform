@@ -1,5 +1,8 @@
 import { ListingForm } from "@/components/shop/listing/ListingForm";
 import { Stage } from "@/components/snap/Stage";
+import { pageTitle } from "@/lib/pageTitle";
+
+export const metadata = pageTitle("Add a costume", "shop");
 
 export default function NewCostumePage() {
   return (

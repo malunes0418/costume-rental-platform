@@ -56,7 +56,7 @@ export function RackCalendar({ costumes, reservations }: { costumes: VendorCostu
               >
                 <Link
                   href={`/vendor/inventory/${costume.id}`}
-                  className="sticky left-0 z-10 grid grid-cols-[46px_minmax(0,1fr)] items-center gap-2 bg-white py-2 pr-2 text-[15px] font-bold leading-tight no-underline hover:underline sm:gap-3 sm:pr-3 sm:text-base"
+                  className="sticky left-0 z-10 grid grid-cols-[46px_minmax(0,1fr)] items-center gap-2 rounded-lg bg-white py-2 pr-2 text-[15px] -outline-offset-2 font-bold leading-tight no-underline hover:underline sm:gap-3 sm:pr-3 sm:text-base"
                 >
                   <CostumePhoto photo={mainPhoto(costume)} alt="" className="rounded-lg" />
                   <span className="line-clamp-2 break-words">{costume.name}</span>
@@ -70,8 +70,8 @@ export function RackCalendar({ costumes, reservations }: { costumes: VendorCostu
                         aria-label={`${bar.who}, ${fullDay(days[bar.from])} to ${fullDay(days[bar.from + bar.span - 1])}, ${bar.waiting ? "waiting" : "booked"}`}
                         style={{ gridColumn: `${bar.from + 1} / span ${bar.span}`, gridRow: bar.lane + 1 }}
                         className={cn(
-                          "flex min-h-[42px] min-w-0 items-center overflow-hidden rounded-full px-3 text-sm font-bold no-underline hover:underline",
-                          bar.waiting ? "bg-cream text-ink" : "bg-ink text-white"
+                          "flex min-h-11 min-w-0 items-center overflow-hidden rounded-full px-3 text-sm font-bold no-underline -outline-offset-4 hover:underline",
+                          bar.waiting ? "bg-cream text-ink" : "bg-ink text-white [--focus:#fff]"
                         )}
                       >
                         <span className="truncate">{bar.who}</span>

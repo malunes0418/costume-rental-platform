@@ -101,8 +101,8 @@ export class LalamoveWebhookService {
           await this.notificationService.create(
             renterId,
             "RESERVATION_FULFILLMENT_UPDATED",
-            "Driver assigned",
-            `Your costume for reservation #${reservationId} has a driver assigned. Track your delivery in the app.`
+            "Your costume has a rider",
+            `Open booking #${reservationId} to follow the delivery.`
           );
         }
         break;
@@ -112,8 +112,8 @@ export class LalamoveWebhookService {
           await this.notificationService.create(
             renterId,
             "RESERVATION_FULFILLMENT_UPDATED",
-            "Out for delivery",
-            `Your costume for reservation #${reservationId} is out for delivery.`
+            "Your costume is on its way",
+            `The rider picked up booking #${reservationId}.`
           );
         }
         break;
@@ -123,15 +123,15 @@ export class LalamoveWebhookService {
           await this.notificationService.create(
             renterId,
             "RESERVATION_FULFILLMENT_UPDATED",
-            "Costume delivered",
-            `Your costume for reservation #${reservationId} has been delivered. Please confirm receipt with a photo.`
+            "Your costume is here",
+            `Lalamove delivered booking #${reservationId}. Take a snap to say you have it.`
           );
         } else if (deliveryOrder.leg === "RETURN" && vendorId) {
           await this.notificationService.create(
             vendorId,
             "RESERVATION_FULFILLMENT_UPDATED",
-            "Return arriving",
-            `The return for reservation #${reservationId} has been delivered. Please confirm receipt.`
+            "A costume is back",
+            `Lalamove brought back booking #${reservationId}. Check it when you can.`
           );
         }
         break;
@@ -141,8 +141,8 @@ export class LalamoveWebhookService {
           await this.notificationService.create(
             vendorId,
             "RESERVATION_FULFILLMENT_UPDATED",
-            "Delivery failed",
-            `The Lalamove delivery for reservation #${reservationId} was cancelled or failed. Please re-dispatch manually.`
+            "The delivery didn't happen",
+            `Lalamove stopped the delivery for booking #${reservationId}. Book another courier yourself.`
           );
         }
         break;

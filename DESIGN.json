@@ -184,7 +184,7 @@
       "refersTo": "button-primary",
       "description": "Coral pill with ink text. One per screen.",
       "html": "<button class=\"ds-btn\">Snap it up</button>",
-      "css": ".ds-btn { min-height: 50px; padding: 8px 24px; border: 0; border-radius: 9999px; background: #f36b5a; color: #17151a; font-weight: 700; } .ds-btn:hover { background: #ff8676; } .ds-btn:active { transform: scale(0.98); } .ds-btn:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }"
+      "css": ".ds-btn { min-height: 50px; padding: 8px 24px; border: 0; border-radius: 9999px; background: #f36b5a; color: #17151a; font-weight: 700; } .ds-btn:hover { background: #ff8676; } .ds-btn:active { transform: scale(0.98); } .ds-btn:focus-visible { outline: 3px solid var(--focus, #17151a); outline-offset: 3px; }"
     },
     {
       "name": "Stage",

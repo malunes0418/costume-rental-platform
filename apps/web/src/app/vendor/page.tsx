@@ -86,11 +86,12 @@ export default function ShopTodayPage() {
       <main className="shell shell-narrow grid grid-cols-1 gap-11 pb-16 pt-4">
         <div className="grid grid-cols-1 gap-6 empty:hidden">
           {jobs.length ? (
-            <div className="grid gap-[18px] md:grid-cols-2 xl:grid-cols-3">
+            <section aria-label="To do" className="grid gap-[18px] md:grid-cols-2 xl:grid-cols-3">
+              <h2 className="sr-only">To do</h2>
               {jobs.map((job, index) => (
                 <JobCard key={`${job.kind}-${job.reservation.id}-${job.refund?.id ?? 0}`} job={job} lead={!index} />
               ))}
-            </div>
+            </section>
           ) : noAccount ? null : costumes.length ? (
             <p className="m-0 text-lg">
               {going.length || later ? "Nothing needs you right now. We'll tell you when it does." : "No bookings yet. Good photos and a size guide bring the first ones in."}

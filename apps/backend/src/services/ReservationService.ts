@@ -437,8 +437,8 @@ export class ReservationService {
       await this.notificationService.create(
         Number(firstCostume.owner_id),
         "RESERVATION_CHECKED_OUT",
-        "Reservation checked out",
-        `${this.buyerLabel(buyer)} checked out ${firstCostume.name} and is preparing payment for reservation #${reservation.id}.`
+        "Someone wants to rent",
+        `${this.buyerLabel(buyer)} wants ${firstCostume.name} and is paying now. It's booking #${reservation.id}.`
       );
     }
 

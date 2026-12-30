@@ -32,7 +32,7 @@ export function NotificationBell({ tone = "coral" }: { tone?: HeaderTone }) {
           <span
             aria-hidden="true"
             className={cn(
-              "absolute right-0.5 top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[11px] font-bold",
+              "absolute right-0 top-0 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[13px] font-bold leading-none",
               tone === "coral" ? "bg-ink text-white" : "bg-gold text-ink"
             )}
           >

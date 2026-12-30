@@ -55,7 +55,7 @@ export default function EditCostumePage() {
       <Stage tone="ink" title={costume.name} lead={LEADS[costume.status]} size={costume.name.length > 34 ? "medium" : "big"}>
         {costume.status === "ACTIVE" ? (
           <>
-            <Link href={`/costumes/${costume.id}`} className={buttonVariants()}>
+            <Link href={`/costumes/${costume.id}`} className={buttonVariants({ variant: "paper" })}>
               See it as a renter
             </Link>
             <Button

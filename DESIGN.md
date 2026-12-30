@@ -140,8 +140,9 @@ Only the opening spark (`.spark-iris`) uses `clip-path`, and it stays inside the
 
 ## 8. For everyone
 
-- Focus is a 3px outline in the text colour.
-- Things you tap are at least 44px, on phones and wide screens.
+- Focus is a 3px outline, white on near-black and ink on everything else. It comes from `--focus`, which a `bg-ink` or `bg-ink-soft` box sets for what is inside it, so a new dark box needs one of those classes. In a strip or list that scrolls, draw it inside with a negative offset so its edge isn't cut off.
+- Every page names itself in the browser tab, with `pageTitle` from `lib/pageTitle.ts` in the route's `layout.tsx`: "Your cart | SnapCos", "Earnings | SnapCos shop", "Refunds | SnapCos team".
+- Things you tap are at least 44px, on phones and wide screens. A short word or a small tick box keeps its look and gets the extra room around it.
 - Colour never carries a meaning alone: a booked day is struck through, a pill has words.
 - Every photo button and icon button has a name a screen reader can say.
 - Pages work from 360px wide with no sideways scrolling.

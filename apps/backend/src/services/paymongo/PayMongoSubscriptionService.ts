@@ -81,7 +81,7 @@ export class PayMongoSubscriptionService {
             amount: pesosToCentavos(PRO_VENDOR_PLAN.amountPesos),
             currency: "PHP",
             quantity: 1,
-            description: "30 days of Pro Vendor membership"
+            description: "30 days of Pro shop membership"
           }
         ],
         successUrl: this.returnUrl("success", reference),

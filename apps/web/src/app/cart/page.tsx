@@ -94,7 +94,7 @@ export default function CartPage() {
   return (
     <>
       <Stage title={title} lead={lead} live />
-      <main className="shell shell-narrow grid grid-cols-1 gap-12 pt-5 max-lg:pb-0 lg:pb-16">
+      <main className="shell shell-narrow flex flex-1 flex-col gap-12 pt-5 max-lg:pb-0 lg:pb-16">
         {paid.map((shop, index) => (
           <PaidCard key={index} paid={shop} />
         ))}

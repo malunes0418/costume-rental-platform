@@ -85,8 +85,16 @@ export default function PersonPage() {
     <>
       <Stage
         title={profile ? name : "\u00a0"}
-        lead={profile && (profile.is_online || profile.last_active_at) ? formatActivityStatus(profile) : undefined}
-        aside={profile ? <MessageAvatar name={name} avatarUrl={profile.avatar_url} size="lg" /> : null}
+        aside={
+          profile ? (
+            <div className="flex items-center gap-3 pb-2">
+              <MessageAvatar name={name} avatarUrl={profile.avatar_url} isOnline={profile.is_online} size="lg" />
+              {profile.is_online || profile.last_active_at ? (
+                <span className="font-semibold">{formatActivityStatus(profile)}</span>
+              ) : null}
+            </div>
+          ) : null
+        }
       >
         <Link href={mine ? "/account/settings" : "/messages"} className={buttonVariants({ variant: "ink" })}>
           {mine ? "Change your details" : "Back to messages"}

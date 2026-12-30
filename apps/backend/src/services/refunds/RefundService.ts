@@ -154,7 +154,7 @@ export class RefundService {
         shopId,
         "REFUND_TO_SEND",
         `Send ${pesos(refund.amount)} back`,
-        `${renter?.name || "The renter"} is owed ${pesos(refund.amount)} for booking #${refund.reservation_id}. Send it, then add your proof in Bookings.`
+        `${renter?.name || "The renter"} is owed ${pesos(refund.amount)} for booking #${refund.reservation_id}. Send it, then add your proof in Rentals.`
       );
       await this.notifications.create(
         reservation.user_id,

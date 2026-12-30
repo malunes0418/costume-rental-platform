@@ -196,7 +196,7 @@ function TeamRental({ reservation, reload }: { reservation: AdminReservation; re
                         <StatusPill tone={status.tone}>{status.label}</StatusPill>
                         <span>{payment.provider === "PAYMONGO" ? "PayMongo" : "Straight to the shop"}</span>
                         {payment.proof_url ? (
-                          <a href={resolveApiAsset(payment.proof_url)} target="_blank" rel="noreferrer" className="font-bold">
+                          <a href={resolveApiAsset(payment.proof_url)} target="_blank" rel="noreferrer" className="text-link">
                             See the receipt
                           </a>
                         ) : null}

@@ -57,7 +57,7 @@ export function RentalDetails({ reservation, payments, onChanged }: RentalDetail
                     <StatusPill tone={label.tone}>{label.label}</StatusPill>
                     <span className="min-w-0">{payment.provider === "PAYMONGO" ? "PayMongo" : `Receipt to ${shop}`}</span>
                     {payment.proof_url ? (
-                      <a href={resolveApiAsset(payment.proof_url)} target="_blank" rel="noreferrer" className="font-bold">
+                      <a href={resolveApiAsset(payment.proof_url)} target="_blank" rel="noreferrer" className="text-link">
                         See it
                       </a>
                     ) : null}

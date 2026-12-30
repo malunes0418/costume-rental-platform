@@ -206,7 +206,7 @@ describe("PayMongoCheckoutService", () => {
     expect(notifications.create).toHaveBeenCalledWith(
       7,
       "PAYMENT_APPROVED",
-      "PayMongo payment received",
+      "A renter paid",
       expect.stringContaining("#55")
     );
   });

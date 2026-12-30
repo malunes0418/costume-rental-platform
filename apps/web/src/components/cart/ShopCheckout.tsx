@@ -75,9 +75,13 @@ export function ShopCheckout({ cart, addresses, only, onChanged, onPaid }: ShopC
   return (
     <section
       aria-label={cart.shop}
-      className="grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1fr)_350px] lg:items-start lg:gap-x-11"
+      className={cn(
+        "grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1fr)_350px] lg:items-start lg:gap-x-11",
+        // The pay panel rests on the bottom of the phone, even under a short cart.
+        only && "max-lg:flex-1 max-lg:grid-rows-[1fr_auto]"
+      )}
     >
-      <div className="grid min-w-0 grid-cols-1 gap-10">
+      <div className="grid min-w-0 grid-cols-1 content-start gap-10">
         {cart.items.map((item) => (
           <CartItem
             key={item.id}

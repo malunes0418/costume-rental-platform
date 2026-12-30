@@ -175,13 +175,13 @@ export class HandoffService {
     await reservation.save();
 
     const notificationBody = deliveryOrder
-      ? `Reservation #${reservation.id} has been dispatched via Lalamove. Track your delivery using the link in your reservation details.`
-      : `Reservation #${reservation.id} is now ready for handoff. Please confirm when you receive the costume with a photo.`;
+      ? `A Lalamove rider brings booking #${reservation.id}. Open the rental to follow it.`
+      : `The shop packed booking #${reservation.id}. Take a snap when you have it.`;
 
     await this.notificationService.create(
       reservation.user_id,
       "RESERVATION_FULFILLMENT_UPDATED",
-      "Costume dispatched",
+      "Your costume is packed",
       notificationBody
     );
 
@@ -206,8 +206,8 @@ export class HandoffService {
       await this.notificationService.create(
         vendorId,
         "RESERVATION_FULFILLMENT_UPDATED",
-        "Renter confirmed receipt",
-        `The renter confirmed receipt for reservation #${reservation.id}.`
+        "The costume arrived",
+        `The renter has booking #${reservation.id} and took a snap.`
       );
     }
 
@@ -263,14 +263,14 @@ export class HandoffService {
 
     if (vendorId) {
       const notificationBody = deliveryOrder
-        ? `The renter initiated a return for reservation #${reservation.id} via Lalamove. You will be notified when the delivery arrives.`
+        ? `The renter is sending back booking #${reservation.id} with Lalamove. We'll tell you when it arrives.`
         : courierFailed
-          ? `The renter is sending back reservation #${reservation.id}, but Lalamove couldn't take the job. Message them to arrange a courier.`
-          : `The renter initiated a return for reservation #${reservation.id}.`;
+          ? `The renter is sending back booking #${reservation.id}, but Lalamove couldn't take the job. Message them to arrange a courier.`
+          : `The renter is sending back booking #${reservation.id}.`;
       await this.notificationService.create(
         vendorId,
         "RESERVATION_FULFILLMENT_UPDATED",
-        "Return initiated",
+        "A costume is coming back",
         notificationBody
       );
     }
@@ -294,8 +294,8 @@ export class HandoffService {
     await this.notificationService.create(
       reservation.user_id,
       "RESERVATION_FULFILLMENT_UPDATED",
-      "Return received",
-      `The vendor confirmed the costume return for reservation #${reservation.id}.`
+      "The shop has the costume back",
+      `They're checking booking #${reservation.id} now.`
     );
 
     return reservation;
@@ -353,8 +353,8 @@ export class HandoffService {
     await this.notificationService.create(
       reservation.user_id,
       "RESERVATION_FULFILLMENT_UPDATED",
-      "Rental completed",
-      `Reservation #${reservation.id} is now completed.`
+      "All done",
+      `Booking #${reservation.id} is finished.`
     );
 
     return reservation;
