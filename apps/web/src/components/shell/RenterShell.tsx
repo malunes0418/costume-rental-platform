@@ -1,0 +1,102 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+import { MessageCenterButton } from "@/components/chat/MessageCenterButton";
+import { NotificationBell } from "@/components/NotificationBell";
+import { AccountMenu, type AccountLink } from "@/components/shell/AccountMenu";
+import { BubbleIcon, HangerIcon, SearchIcon, SparkleIcon } from "@/components/snap/icons";
+import { PhoneTabBar } from "@/components/snap/PhoneTabBar";
+import { HeaderNavLink, SnapHeader } from "@/components/snap/SnapHeader";
+import { useAuth, type AuthUser } from "@/lib/auth";
+import { useCart } from "@/lib/CartContext";
+import { useMessenger } from "@/lib/MessengerContext";
+import { useSaved } from "@/lib/SavedContext";
+
+/** Pages that bring their own header, or none. */
+function hasOwnHeader(pathname: string) {
+  return /^\/(admin|vendor|oauth|login|register|snap)(\/|$)/.test(pathname);
+}
+
+/** Checking out has its own bar at the bottom of the phone. */
+function hidesTabs(pathname: string) {
+  return pathname === "/cart" || pathname.startsWith("/payments");
+}
+
+function shopLink(user: AuthUser | null) {
+  return user?.vendor_status && user.vendor_status !== "NONE"
+    ? { href: "/vendor", label: "My shop" }
+    : { href: "/vendor/apply", label: "Rent out your costumes" };
+}
+
+export function RenterShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const { user, isLoading } = useAuth();
+  const { savedIds } = useSaved();
+  const { cartCount } = useCart();
+  const { totalUnread } = useMessenger();
+
+  if (hasOwnHeader(pathname)) {
+    return <div className="flex flex-1 flex-col">{children}</div>;
+  }
+
+  const isAdmin = user?.role === "ADMIN";
+  const shop = shopLink(user);
+  const links = isAdmin
+    ? [{ href: "/admin", label: "Team" }]
+    : [
+        shop,
+        ...(user
+          ? [
+              { href: "/wishlist", label: "Saved", count: savedIds.size },
+              { href: "/reservations", label: "Rentals" }
+            ]
+          : [])
+      ];
+  const accountLinks: AccountLink[] = isAdmin
+    ? [{ href: "/admin", label: "Team" }]
+    : [
+        { href: "/account/settings", label: "Your details" },
+        { href: "/wishlist", label: "Saved" },
+        { href: "/reservations", label: "Rentals" },
+        shop
+      ];
+  const showTabs = !isAdmin && !hidesTabs(pathname);
+
+  return (
+    <>
+      <SnapHeader
+        links={links}
+        tools={
+          user ? (
+            <>
+              <MessageCenterButton className="mx-3 hidden lg:inline-flex" />
+              {isAdmin ? null : (
+                <HeaderNavLink link={{ href: "/cart", label: "Cart", count: cartCount }} className="px-2 lg:px-3" />
+              )}
+              <NotificationBell />
+              <AccountMenu links={accountLinks} />
+            </>
+          ) : isLoading ? null : (
+            <Link href="/login" className="inline-flex min-h-11 items-center px-2 underline underline-offset-[5px]">
+              Log in
+            </Link>
+          )
+        }
+      />
+      <div className={showTabs ? "flex flex-1 flex-col pb-[104px] lg:pb-0" : "flex flex-1 flex-col"}>{children}</div>
+      {showTabs ? (
+        <PhoneTabBar
+          tabs={[
+            { href: "/", label: "Explore", icon: SearchIcon, exact: true },
+            { href: "/wishlist", label: "Saved", icon: SparkleIcon },
+            { href: "/reservations", label: "Rentals", icon: HangerIcon },
+            { href: "/messages", label: "Messages", icon: BubbleIcon, count: totalUnread }
+          ]}
+          hand={{ href: "/snap", label: "Snap: pick a costume for me" }}
+        />
+      ) : null}
+    </>
+  );
+}

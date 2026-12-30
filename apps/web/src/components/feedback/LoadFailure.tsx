@@ -8,23 +8,16 @@ type LoadFailureProps = {
   onRetry?: () => void;
 };
 
-export function LoadFailure({
-  title = "Could not load this",
-  message,
-  onRetry,
-}: LoadFailureProps) {
+export function LoadFailure({ title = "This didn't load", message, onRetry }: LoadFailureProps) {
   return (
-    <div
-      role="alert"
-      className="flex flex-col items-start gap-4 rounded-xl border border-border bg-card px-6 py-10"
-    >
-      <div className="max-w-[62ch] space-y-2">
-        <p className="font-display text-2xl font-semibold text-foreground">{title}</p>
-        <p className="text-sm leading-relaxed text-muted-foreground">{message}</p>
+    <div role="alert" className="flex flex-col items-start gap-4 rounded-3xl bg-cream px-6 py-8">
+      <div className="max-w-[62ch]">
+        <h2 className="m-0 text-[27px]">{title}</h2>
+        <p className="m-0 mt-2">{message}</p>
       </div>
       {onRetry ? (
-        <Button type="button" onClick={onRetry}>
-          Retry
+        <Button type="button" variant="ink" onClick={onRetry}>
+          Try again
         </Button>
       ) : null}
     </div>

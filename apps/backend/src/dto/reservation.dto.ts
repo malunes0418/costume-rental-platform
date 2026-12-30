@@ -18,6 +18,8 @@ export interface AddCostumeToCartRequest {
   quantity?: number;
   /** The day the costume is worn. It arrives the day before and goes back the day after. */
   wearDate?: string;
+  /** Set when it is worn for more than one day. */
+  lastWearDate?: string;
   /** Leave out to use the renter's usual address and time. */
   fulfillment?: ReservationFulfillmentSelectionRequest;
 }

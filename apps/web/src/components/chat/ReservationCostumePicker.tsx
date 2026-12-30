@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ImageIcon } from "@radix-ui/react-icons";
-
+import { CostumePhoto } from "@/components/snap/CostumePhoto";
 import {
   Dialog,
   DialogContent,
@@ -10,8 +8,6 @@ import {
   DialogHeader,
   DialogTitle
 } from "@/components/ui/dialog";
-import { resolveApiAsset } from "@/lib/assets";
-import { cn } from "@/lib/utils";
 
 export type ReservationCostumePickerItem = {
   id: number;
@@ -26,71 +22,28 @@ export type ReservationCostumePickerProps = {
   open: boolean;
 };
 
-export function ReservationCostumePicker({
-  items,
-  onSelect,
-  onClose,
-  open
-}: ReservationCostumePickerProps) {
-  const [pending, setPending] = useState(false);
-
-  useEffect(() => {
-    if (!open) setPending(false);
-  }, [open]);
-
-  function handleSelect(costumeId: number) {
-    if (pending) return;
-    setPending(true);
-    onSelect(costumeId);
-  }
-
+/** Older bookings can hold several costumes, and each has its own chat. */
+export function ReservationCostumePicker({ items, onSelect, onClose, open }: ReservationCostumePickerProps) {
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) onClose();
-      }}
-    >
-      <DialogContent
-        data-testid="reservation-costume-picker"
-        overlayClassName="z-[210]"
-        className="z-[210] max-w-md sm:rounded-xl"
-      >
+    <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
+      <DialogContent data-testid="reservation-costume-picker" overlayClassName="z-[210]" className="z-[210] max-w-md">
         <DialogHeader>
           <DialogTitle>Which costume?</DialogTitle>
-          <DialogDescription>
-            This reservation includes more than one costume. Choose which look to message about.
-          </DialogDescription>
+          <DialogDescription>This booking has more than one, and each has its own chat.</DialogDescription>
         </DialogHeader>
-        <ul className="grid max-h-[min(24rem,60vh)] gap-2 overflow-y-auto pr-1">
-          {items.map((item) => {
-            const src = item.image ? resolveApiAsset(item.image) : "";
-            return (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  disabled={pending}
-                  onClick={() => handleSelect(item.id)}
-                  className={cn(
-                    "flex w-full items-center gap-3 rounded-xl border border-border bg-card p-2.5 text-left transition-colors",
-                    "hover:border-primary/30 hover:bg-brand-coral-soft/40",
-                    "disabled:pointer-events-none disabled:opacity-60"
-                  )}
-                >
-                  {src ? (
-                    <img src={src} alt="" className="size-14 shrink-0 rounded-lg object-cover" />
-                  ) : (
-                    <span className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground/30">
-                      <ImageIcon className="size-5" />
-                    </span>
-                  )}
-                  <span className="min-w-0 flex-1 truncate font-display text-base font-semibold text-foreground">
-                    {item.name}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
+        <ul className="m-0 grid list-none gap-2 p-0">
+          {items.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                onClick={() => onSelect(item.id)}
+                className="grid w-full grid-cols-[56px_minmax(0,1fr)] items-center gap-4 rounded-[20px] border-0 bg-tile p-2.5 text-left hover:bg-tile-hover"
+              >
+                <CostumePhoto photo={{ image_url: item.image ?? "" }} alt="" className="rounded-lg" />
+                <span className="font-display truncate text-xl">{item.name}</span>
+              </button>
+            </li>
+          ))}
         </ul>
       </DialogContent>
     </Dialog>

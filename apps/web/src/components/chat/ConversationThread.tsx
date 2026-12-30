@@ -3,56 +3,41 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { CostumeBanner } from "@/components/chat/CostumeBanner";
-import { MessageAvatar } from "@/components/chat/MessageAvatar";
 import { TypingDots } from "@/components/chat/TypingDots";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { fieldClass } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  MESSAGE_MAX_LENGTH,
-  type ConversationCostumeSummary,
-  type ConversationCounterpart
-} from "@/lib/conversations";
+import { MESSAGE_MAX_LENGTH, type ConversationCounterpart } from "@/lib/conversations";
 import { useTypingEmitter } from "@/lib/MessengerContext";
 import { useConversationThread } from "@/lib/useConversationThread";
 import { cn } from "@/lib/utils";
-
-const actionLabelClass = "text-[10px] font-semibold uppercase tracking-widest";
+import { snapTime } from "@/lib/wearDate";
 
 export type ConversationThreadProps = {
   conversationId: number;
   currentUserId: number;
   counterpartName: string;
   density: "dock" | "inbox";
-  costume?: ConversationCostumeSummary | null;
   counterpart?: ConversationCounterpart | null;
   costumeId?: number | null;
   reservationId?: number | null;
   pausePoll?: boolean;
+  placeholder?: string;
 };
 
-function formatTime(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit"
-  });
-}
+/** Messages sent within ten minutes of each other share one time. */
+const PAUSE_MS = 10 * 60 * 1000;
 
 export function ConversationThread({
   conversationId,
   currentUserId,
   counterpartName,
   density,
-  costume,
   counterpart,
   costumeId,
   reservationId,
-  pausePoll
+  pausePoll,
+  placeholder = "Write a message"
 }: ConversationThreadProps) {
   const { messages, loading, loadError, sendError, sending, send, retryLoad, counterpartTyping } =
     useConversationThread(conversationId, { pausePoll: pausePoll ?? false });
@@ -62,7 +47,6 @@ export function ConversationThread({
   const stickToBottomRef = useRef(true);
 
   const lastMessageId = messages[messages.length - 1]?.id;
-  const sendCostumeId = costume?.id ?? costumeId;
   const typingName = counterpart?.name?.trim() || counterpartName;
 
   useEffect(() => {
@@ -73,7 +57,7 @@ export function ConversationThread({
 
   async function handleSend() {
     const failed = await send(draft, {
-      costume_id: sendCostumeId ?? undefined,
+      costume_id: costumeId ?? undefined,
       reservation_id: reservationId ?? undefined
     });
     if (failed === null) {
@@ -83,146 +67,125 @@ export function ConversationThread({
       return;
     }
     setDraft(failed);
-    toast.error("Unable to send message.");
+    toast.error("That didn't send. Try again.");
   }
 
   const canSend = draft.trim().length > 0 && draft.trim().length <= MESSAGE_MAX_LENGTH && !sending;
   const composerDisabled = sending || loading;
 
-  const composer = (
-    <form
-      className="flex flex-col gap-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!canSend) return;
-        void handleSend();
-      }}
-    >
-      {density === "dock" ? (
-        <Input
-          value={draft}
-          maxLength={MESSAGE_MAX_LENGTH}
-          placeholder="Write a message…"
-          disabled={composerDisabled}
-          onChange={(event) => {
-            const next = event.target.value;
-            setDraft(next);
-            onDraftChange(next);
-          }}
-          onBlur={onBlur}
-          aria-label="Message"
-          data-testid="messenger-composer"
-        />
-      ) : (
-        <textarea
-          value={draft}
-          maxLength={MESSAGE_MAX_LENGTH}
-          placeholder="Write a message…"
-          disabled={composerDisabled}
-          rows={3}
-          onChange={(event) => {
-            const next = event.target.value;
-            setDraft(next);
-            onDraftChange(next);
-          }}
-          onBlur={onBlur}
-          aria-label="Message"
-          data-testid="messenger-composer"
-          className="min-h-20 w-full rounded-xl border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 disabled:opacity-50"
-        />
-      )}
-      {sendError ? <p className="text-xs text-destructive">{sendError}</p> : null}
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-          {draft.trim().length}/{MESSAGE_MAX_LENGTH}
-        </p>
-        <Button type="submit" size="sm" className={actionLabelClass} disabled={!canSend} data-testid="messenger-send">
-          {sending ? "Sending…" : "Send"}
-        </Button>
-      </div>
-    </form>
-  );
-
-  const log = (
-    <div
-      ref={logRef}
-      role="log"
-      aria-live="polite"
-      onScroll={(event) => {
-        const node = event.currentTarget;
-        stickToBottomRef.current = node.scrollTop + node.clientHeight >= node.scrollHeight - 80;
-      }}
-      className={cn("space-y-2 overflow-y-auto", density === "dock" ? "min-h-0 flex-1" : "min-h-64 flex-1")}
-    >
-      {loading && messages.length === 0 ? (
-        <div className="space-y-2">
-          <Skeleton className="h-10 w-3/4 rounded-xl" />
-          <Skeleton className="ml-auto h-10 w-2/3 rounded-xl" />
-        </div>
-      ) : null}
-
-      {!loading && messages.length === 0 && !loadError ? (
-        <p className="text-sm text-muted-foreground">No messages yet. Say hello to {counterpartName}.</p>
-      ) : null}
-
-      {messages.map((message) => {
-        const mine = Number(message.sender_id) === Number(currentUserId);
-        return (
-          <div key={message.id} className={cn("flex items-end gap-2", mine ? "justify-end" : "justify-start")}>
-            {!mine ? (
-              <MessageAvatar
-                name={typingName}
-                avatarUrl={counterpart?.avatar_url}
-                isOnline={counterpart?.is_online}
-                size="sm"
-              />
-            ) : null}
-            <div
-              className={cn(
-                "max-w-[85%] rounded-xl px-3 py-2 text-sm leading-relaxed",
-                mine ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
-              )}
-            >
-              <p className="whitespace-pre-wrap break-words">{message.content}</p>
-              <p className={cn("mt-1 text-[10px] uppercase tracking-widest", mine ? "text-primary-foreground/70" : "text-muted-foreground")}>
-                {formatTime(message.created_at)}
-              </p>
-            </div>
-          </div>
-        );
-      })}
-
-      {counterpartTyping ? (
-        <TypingDots name={typingName} avatarUrl={counterpart?.avatar_url} isOnline={counterpart?.is_online} />
-      ) : null}
-    </div>
-  );
-
-  const loadErrorBar = (
-    <div className="flex items-center justify-between gap-3">
-      <p className={cn("text-destructive", density === "dock" ? "text-xs" : "text-sm")}>{loadError}</p>
-      <Button type="button" variant="outline" size="sm" className={actionLabelClass} onClick={retryLoad}>
-        Retry
-      </Button>
-    </div>
-  );
-
-  if (density === "dock") {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col gap-3">
-        {loadError ? loadErrorBar : log}
-        {composer}
-      </div>
-    );
-  }
+  const nearLimit = draft.length > MESSAGE_MAX_LENGTH - 200;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {costume ? <CostumeBanner costume={costume} compact={false} /> : null}
-      <div className="flex min-h-0 flex-1 flex-col gap-4 p-5 sm:p-6">
-        {loadError ? loadErrorBar : log}
-        {composer}
-      </div>
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      {loadError ? (
+        <div role="alert" className="flex flex-1 flex-wrap content-start items-center gap-3 font-semibold">
+          {loadError}
+          <Button type="button" variant="secondary" onClick={retryLoad}>
+            Try again
+          </Button>
+        </div>
+      ) : (
+        <div
+          ref={logRef}
+          role="log"
+          aria-live="polite"
+          // Reading back up the chat needs the arrow keys to reach it.
+          tabIndex={0}
+          onScroll={(event) => {
+            const node = event.currentTarget;
+            stickToBottomRef.current = node.scrollTop + node.clientHeight >= node.scrollHeight - 80;
+          }}
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+        >
+          <div className="mt-auto grid gap-2 py-1">
+            {loading && messages.length === 0 ? (
+              <>
+                <Skeleton className="h-12 w-3/5 rounded-[22px]" />
+                <Skeleton className="ml-auto h-12 w-2/5 rounded-[22px]" />
+              </>
+            ) : null}
+            {!loading && messages.length === 0 ? (
+              <p className="m-0 py-3 text-muted-foreground">Say hi to {counterpartName}.</p>
+            ) : null}
+            {messages.map((message, index) => {
+              const mine = Number(message.sender_id) === Number(currentUserId);
+              const previous = messages[index - 1];
+              const pause =
+                !previous || Date.parse(message.created_at) - Date.parse(previous.created_at) > PAUSE_MS;
+              return (
+                <div key={message.id} className={cn("grid", mine && "justify-items-end")}>
+                  {pause ? (
+                    <span className="justify-self-center py-1.5 text-sm text-muted-foreground">
+                      {snapTime(message.created_at)}
+                    </span>
+                  ) : null}
+                  <p
+                    className={cn(
+                      "m-0 w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-[22px] px-[18px] py-3 leading-snug",
+                      mine ? "rounded-br-md bg-ink text-white" : "rounded-bl-md bg-tile"
+                    )}
+                  >
+                    {message.content}
+                  </p>
+                </div>
+              );
+            })}
+            {counterpartTyping ? <TypingDots name={typingName} /> : null}
+          </div>
+        </div>
+      )}
+      <form
+        className="grid gap-1.5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (canSend) void handleSend();
+        }}
+      >
+        {sendError ? (
+          <p role="alert" className="m-0 font-bold text-danger">
+            {sendError}
+          </p>
+        ) : null}
+        <div className="flex items-end gap-2.5">
+          <textarea
+            value={draft}
+            rows={1}
+            maxLength={MESSAGE_MAX_LENGTH}
+            placeholder={placeholder}
+            disabled={loading}
+            aria-label="Message"
+            data-testid="messenger-composer"
+            onChange={(event) => {
+              setDraft(event.target.value);
+              onDraftChange(event.target.value);
+            }}
+            onKeyDown={(event) => {
+              // Enter sends, Shift and Enter starts a new line.
+              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
+              event.preventDefault();
+              if (canSend) void handleSend();
+            }}
+            onBlur={onBlur}
+            className={cn(
+              fieldClass,
+              "field-sizing-content max-h-40 flex-1 resize-none rounded-[28px] px-5 py-[15px] leading-[26px]",
+              density === "dock" ? "min-h-[50px] py-3" : "min-h-14"
+            )}
+          />
+          <Button
+            type="submit"
+            size={density === "dock" ? "default" : "lg"}
+            className={density === "dock" ? "px-5" : "min-h-14 px-7"}
+            disabled={!canSend}
+            data-testid="messenger-send"
+          >
+            Send
+          </Button>
+        </div>
+        {nearLimit ? (
+          <p className="m-0 text-sm text-muted-foreground">{MESSAGE_MAX_LENGTH - draft.length} characters left</p>
+        ) : null}
+      </form>
     </div>
   );
 }

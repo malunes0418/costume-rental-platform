@@ -7,15 +7,12 @@ import {
   CrossCircledIcon as OctagonXIcon,
   ExclamationTriangleIcon as TriangleAlertIcon,
 } from "@radix-ui/react-icons"
-import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme()
-
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
+      theme="light"
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
@@ -26,12 +23,16 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
-          "--normal-bg": "var(--popover)",
-          "--normal-text": "var(--popover-foreground)",
-          "--normal-border": "var(--border)",
+          "--normal-bg": "var(--ink)",
+          "--normal-text": "#ffffff",
+          "--normal-border": "var(--ink)",
           "--border-radius": "var(--radius)",
         } as React.CSSProperties
       }
+      toastOptions={{
+        style: { fontFamily: "inherit", fontSize: 16, fontWeight: 600 },
+        actionButtonStyle: { background: "var(--coral)", color: "var(--ink)", fontWeight: 700, borderRadius: 999, height: 36, paddingInline: 16 },
+      }}
       {...props}
     />
   )

@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useId, useState } from "react";
 
 import {
   AddressAutocompleteInput,
   type ResolvedAddressFields
 } from "@/components/AddressAutocompleteInput";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/ui/field";
+import { Input, Textarea } from "@/components/ui/input";
 import type { SavedLocationInput } from "@/lib/fulfillment";
 
 type EntryMode = "search" | "manual";
@@ -38,13 +38,7 @@ export function SavedLocationFields({
   );
   const [locationConfirmed, setLocationConfirmed] = useState(() => hasResolvedCoords(value));
 
-  useEffect(() => {
-    if (!apiKey) {
-      setEntryMode("manual");
-    }
-  }, [apiKey]);
-
-  const isSingle = layout === "single";
+  const id = useId();
   const showAddressFields = entryMode === "manual" || locationConfirmed || Boolean(value.address_line_1?.trim());
 
   function update<K extends keyof SavedLocationInput>(key: K, nextValue: SavedLocationInput[K]) {
@@ -92,166 +86,85 @@ export function SavedLocationFields({
     setLocationConfirmed(false);
   }
 
-  return (
-    <div className={isSingle ? "grid gap-4" : "grid gap-4 md:grid-cols-2"}>
-      <div className="space-y-2">
-        <Label className="text-xs uppercase tracking-widest text-muted-foreground">Label</Label>
-        <Input
-          value={value.label}
-          onChange={(event) => update("label", event.target.value)}
-          placeholder="Home, Studio, Event hall"
-          className="h-11 rounded-sm"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label className="text-xs uppercase tracking-widest text-muted-foreground">Contact name</Label>
-        <Input
-          value={value.contact_name}
-          onChange={(event) => update("contact_name", event.target.value)}
-          placeholder="Who should receive the handoff?"
-          className="h-11 rounded-sm"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label className="text-xs uppercase tracking-widest text-muted-foreground">Phone number</Label>
-        <Input
-          value={value.phone_number}
-          onChange={(event) => update("phone_number", event.target.value)}
-          placeholder="+63..."
-          className="h-11 rounded-sm"
-        />
-      </div>
-      <div className="space-y-2">
-        <Label className="text-xs uppercase tracking-widest text-muted-foreground">Area</Label>
-        <Input
-          value={value.area || ""}
-          onChange={(event) => update("area", event.target.value)}
-          placeholder="Makati CBD, BGC, Tomas Morato..."
-          className="h-11 rounded-sm"
-        />
-      </div>
+  const text = (
+    key: "label" | "contact_name" | "phone_number" | "address_line_1" | "address_line_2" | "barangay" | "city" | "province" | "postal_code",
+    label: string,
+    options: { placeholder?: string; autoComplete?: string; type?: string; wide?: boolean } = {}
+  ) => (
+    <Field label={label} htmlFor={`${id}-${key}`} className={options.wide ? "sm:col-span-full" : undefined}>
+      <Input
+        id={`${id}-${key}`}
+        type={options.type}
+        value={value[key] ?? ""}
+        onChange={(event) => update(key, event.target.value)}
+        placeholder={options.placeholder}
+        autoComplete={options.autoComplete}
+      />
+    </Field>
+  );
 
-      {entryMode === "search" && apiKey ? (
-        <div className={isSingle ? "space-y-3" : "space-y-3 md:col-span-2"}>
-          <AddressAutocompleteInput onResolved={handleResolved} />
+  return (
+    <div className={layout === "single" ? "grid gap-4" : "grid gap-4 sm:grid-cols-2"}>
+      {text("label", "Call it", { placeholder: "Home, work, the hotel" })}
+      {text("contact_name", "Who gets the box?", { autoComplete: "name" })}
+      {text("phone_number", "Phone number", { type: "tel", autoComplete: "tel", placeholder: "0917 123 4567", wide: true })}
+
+      {apiKey ? (
+        <div className="sm:col-span-full">
+          {entryMode === "search" ? <AddressAutocompleteInput onResolved={handleResolved} /> : null}
           {locationConfirmed ? (
-            <p className="rounded-sm border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
-              Location found — delivery quotes enabled. You can still tweak unit/floor details below.
+            <p role="status" className="m-0 mt-2 font-semibold">
+              Found it. Add your unit or floor below.
             </p>
           ) : null}
           <button
             type="button"
-            onClick={switchToManual}
-            className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            onClick={entryMode === "search" ? switchToManual : switchToSearch}
+            className="text-link border-0 bg-transparent p-0"
           >
-            Can&apos;t find your address? Enter it manually
+            {entryMode === "search" ? "Type it in myself" : "Search for it"}
           </button>
         </div>
-      ) : (
-        <div className={isSingle ? "space-y-2" : "space-y-2 md:col-span-2"}>
-          <p className="rounded-sm border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-            Manual entry — we&apos;ll estimate coordinates from the written address when you save. Live
-            courier quotes work best when you search and pick a suggestion instead.
-          </p>
-          {apiKey ? (
-            <button
-              type="button"
-              onClick={switchToSearch}
-              className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-            >
-              Back to address search
-            </button>
-          ) : null}
-        </div>
-      )}
+      ) : null}
 
       {showAddressFields ? (
         <>
-          <div className={isSingle ? "space-y-2" : "space-y-2 md:col-span-2"}>
-            <Label className="text-xs uppercase tracking-widest text-muted-foreground">Address line 1</Label>
-            <Input
-              value={value.address_line_1}
-              onChange={(event) => update("address_line_1", event.target.value)}
-              placeholder="Street, building, floor"
-              className="h-11 rounded-sm"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label className="text-xs uppercase tracking-widest text-muted-foreground">Address line 2</Label>
-            <Input
-              value={value.address_line_2 || ""}
-              onChange={(event) => update("address_line_2", event.target.value)}
-              placeholder="Unit, floor, building name"
-              className="h-11 rounded-sm"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label className="text-xs uppercase tracking-widest text-muted-foreground">Barangay</Label>
-            <Input
-              value={value.barangay || ""}
-              onChange={(event) => update("barangay", event.target.value)}
-              placeholder="Optional"
-              className="h-11 rounded-sm"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label className="text-xs uppercase tracking-widest text-muted-foreground">City</Label>
-            <Input
-              value={value.city}
-              onChange={(event) => update("city", event.target.value)}
-              placeholder="City"
-              className="h-11 rounded-sm"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label className="text-xs uppercase tracking-widest text-muted-foreground">Province</Label>
-            <Input
-              value={value.province || ""}
-              onChange={(event) => update("province", event.target.value)}
-              placeholder="Province"
-              className="h-11 rounded-sm"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label className="text-xs uppercase tracking-widest text-muted-foreground">Postal code</Label>
-            <Input
-              value={value.postal_code || ""}
-              onChange={(event) => update("postal_code", event.target.value)}
-              placeholder="Optional"
-              className="h-11 rounded-sm"
-            />
-          </div>
-          <div className="space-y-2">
-            <Label className="text-xs uppercase tracking-widest text-muted-foreground">Country</Label>
-            <Input
-              value={value.country || "Philippines"}
-              onChange={(event) => update("country", event.target.value)}
-              placeholder="Philippines"
-              className="h-11 rounded-sm"
-            />
-          </div>
+          {text("address_line_1", "Street", {
+            placeholder: "House number and street",
+            autoComplete: "address-line1",
+            wide: true
+          })}
+          {text("address_line_2", "Unit or floor", { placeholder: "If there is one", autoComplete: "address-line2" })}
+          {text("barangay", "Barangay")}
+          {text("city", "City", { autoComplete: "address-level2" })}
+          {text("province", "Province", { autoComplete: "address-level1" })}
+          {text("postal_code", "Postal code", { autoComplete: "postal-code" })}
         </>
       ) : null}
 
-      <div className={isSingle ? "space-y-2" : "space-y-2 md:col-span-2"}>
-        <Label className="text-xs uppercase tracking-widest text-muted-foreground">Notes</Label>
-        <textarea
+      <Field
+        label="Anything the courier should know?"
+        htmlFor={`${id}-notes`}
+        className="sm:col-span-full"
+      >
+        <Textarea
+          id={`${id}-notes`}
+          rows={2}
           value={value.notes || ""}
           onChange={(event) => update("notes", event.target.value)}
-          placeholder="Gate pass, parking note, landmark, or timing nuance..."
-          className="min-h-24 w-full rounded-sm border border-input bg-transparent px-3 py-3 text-sm outline-none transition-colors focus:border-ring"
+          placeholder="Gate code, landmark, who to look for"
         />
-      </div>
+      </Field>
 
       {showDefaultToggle ? (
-        <label className={isSingle ? "flex items-center gap-3" : "flex items-center gap-3 md:col-span-2"}>
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold sm:col-span-full">
           <input
             type="checkbox"
             checked={Boolean(value.is_default)}
             onChange={(event) => update("is_default", event.target.checked)}
-            className="size-4 rounded border-border"
+            className="size-[22px] accent-ink"
           />
-          <span className="text-xs uppercase tracking-widest text-muted-foreground">Set as default location</span>
+          Use this one first
         </label>
       ) : null}
     </div>

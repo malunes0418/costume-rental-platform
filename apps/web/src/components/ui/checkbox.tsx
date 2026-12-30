@@ -14,11 +14,10 @@ function Checkbox({
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={cn(
-        "group/checkbox peer size-4 shrink-0 rounded-[4px] border border-border bg-background shadow-xs outline-none transition-colors",
-        "focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50",
+        "group/checkbox peer grid size-[22px] shrink-0 place-items-center rounded-md border-2 border-ink bg-white transition-colors",
         "disabled:cursor-not-allowed disabled:opacity-50",
-        "data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground",
-        "data-[state=indeterminate]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground",
+        "data-[state=checked]:bg-ink data-[state=checked]:text-white",
+        "data-[state=indeterminate]:bg-ink data-[state=indeterminate]:text-white",
         "aria-invalid:border-destructive aria-invalid:ring-destructive/20",
         className
       )}

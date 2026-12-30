@@ -49,9 +49,12 @@ export function manilaToday(now: Date = new Date()): string {
   return toIsoDate(new Date(now.getTime() + 8 * 60 * 60 * 1000));
 }
 
-/** A costume arrives the day before it is worn and goes back the day after. */
-export function rentalWindowForWearDate(wearDate: string) {
-  return { startDate: addIsoDays(wearDate, -1), endDate: addIsoDays(wearDate, 1) };
+/** A costume arrives the day before it is first worn and goes back the day after it is last worn. */
+export function rentalWindowForWearDate(wearDate: string, lastWearDate: string = wearDate) {
+  if (lastWearDate < wearDate) {
+    throw new Error("The last day you wear it can't be before the first");
+  }
+  return { startDate: addIsoDays(wearDate, -1), endDate: addIsoDays(lastWearDate, 1) };
 }
 
 export function assertNotInPast(startDate: string, now: Date = new Date()) {

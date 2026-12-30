@@ -24,7 +24,7 @@ import {
   OTHER_CATEGORY,
   PLATFORM_CATEGORIES,
   isPlatformCategory,
-} from "@/components/marketplace/constants";
+} from "@/lib/categories";
 import { updateVendorCostume } from "@/lib/vendor";
 import type { PricingMode } from "@/lib/pricing";
 import type { CostumeFulfillmentOverrideInput, VendorFulfillmentSettings } from "@/lib/fulfillment";

@@ -17,6 +17,11 @@ describe("rental dates", () => {
 
   it("arrives the day before and goes back the day after, across a month end", () => {
     expect(rentalWindowForWearDate("2027-01-31")).toEqual({ startDate: "2027-01-30", endDate: "2027-02-01" });
+    expect(rentalWindowForWearDate("2027-01-31", "2027-02-02")).toEqual({
+      startDate: "2027-01-30",
+      endDate: "2027-02-03"
+    });
+    expect(() => rentalWindowForWearDate("2027-01-31", "2027-01-30")).toThrow("before the first");
   });
 
   it("rejects days that do not exist", () => {

@@ -53,8 +53,8 @@ export function ConfirmButton({
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-              Cancel
+            <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+              Not now
             </Button>
             <Button
               type="button"

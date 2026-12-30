@@ -75,9 +75,9 @@ export const FULFILLMENT_METHOD_LABELS: Record<FulfillmentMethod, string> = {
 };
 
 export const FULFILLMENT_WINDOW_LABELS: Record<FulfillmentWindowSlot, string> = {
-  MORNING: "Morning window",
-  AFTERNOON: "Afternoon window",
-  EVENING: "Evening window"
+  MORNING: "Morning",
+  AFTERNOON: "Afternoon",
+  EVENING: "Evening"
 };
 
 export type ServiceAreaDefinition = {
@@ -351,7 +351,7 @@ export function modeAllowsMethod(mode: FulfillmentMode, method: FulfillmentMetho
   return mode === "BOTH" || mode === method;
 }
 
-/** Preferred outbound/return methods for the delivery-first renter booking flow. */
+/** Courier when the shop allows it for that costume, otherwise the shop's counter. */
 export function resolveDeliveryBookingMethods(
   effective: Pick<EffectiveCostumeFulfillment, "outbound_mode" | "return_mode">
 ): {
@@ -359,14 +359,6 @@ export function resolveDeliveryBookingMethods(
   return_method: FulfillmentMethod;
   use_same_location_for_return: boolean;
 } {
-  if (DELIVERY_ONLY) {
-    return {
-      outbound_method: "DELIVERY",
-      return_method: "DELIVERY",
-      use_same_location_for_return: true
-    };
-  }
-
   const outbound_method: FulfillmentMethod = modeAllowsMethod(effective.outbound_mode, "DELIVERY")
     ? "DELIVERY"
     : "PICKUP";
@@ -415,28 +407,16 @@ export function narrowingOptionsForMode(mode: FulfillmentMode) {
   return ["BOTH", "PICKUP", "DELIVERY"] as FulfillmentMode[];
 }
 
-export function supportsDeliveryBooking(
-  effective: Pick<EffectiveCostumeFulfillment, "outbound_mode" | "return_mode">
-) {
-  if (DELIVERY_ONLY) {
-    return true;
-  }
-  return (
-    modeAllowsMethod(effective.outbound_mode, "DELIVERY") &&
-    modeAllowsMethod(effective.return_mode, "DELIVERY")
-  );
-}
-
 export function inferFulfillmentWindowSlot(
   start?: string | null,
   end?: string | null
 ): FulfillmentWindowSlot | null {
   if (!start || !end) return null;
 
-  const startDate = new Date(start);
-  const endDate = new Date(end);
-  const startHour = startDate.getHours();
-  const endHour = endDate.getHours();
+  // Windows are agreed in Manila time, wherever the page is opened.
+  const manilaHour = (value: string) => (new Date(value).getUTCHours() + 8) % 24;
+  const startHour = manilaHour(start);
+  const endHour = manilaHour(end);
 
   if (startHour === 9 && endHour === 12) return "MORNING";
   if (startHour === 13 && endHour === 16) return "AFTERNOON";

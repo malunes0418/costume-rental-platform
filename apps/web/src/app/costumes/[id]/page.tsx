@@ -1,639 +1,384 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { CostumeCard } from "@/components/CostumeCard";
-import { CostumeDetailLoadingStage } from "@/components/costume-detail/CostumeDetailLoadingStage";
-import { CostumeActSection } from "@/components/costume-detail/CostumeActSection";
-import { CostumeMobileActionBar } from "@/components/costume-detail/CostumeMobileActionBar";
-import {
-  CostumeCallSheet,
-  CostumePurchasePanel
-} from "@/components/costume-detail/CostumePurchasePanel";
-import { CostumeReviewsSection } from "@/components/costume-detail/CostumeReviewsSection";
-import { CostumeStageGallery } from "@/components/costume-detail/CostumeStageGallery";
-import {
-  ReservationWizard,
-  type ReservationWizardIntent
-} from "@/components/ReservationWizard";
+import { BookingPanel, quoteFor } from "@/components/costume/BookingPanel";
+import { CostumeFacts } from "@/components/costume/CostumeFacts";
+import { CostumeGallery } from "@/components/costume/CostumeGallery";
+import { CostumeReviews } from "@/components/costume/CostumeReviews";
 import { LoadFailure } from "@/components/feedback/LoadFailure";
-import { getFulfillmentPreferences, listSavedLocations, myWishlist } from "../../../lib/account";
-import { ApiError } from "../../../lib/api";
-import { resolveApiAsset } from "../../../lib/assets";
-import { useAuth } from "../../../lib/auth";
-import { useMessenger } from "@/lib/MessengerContext";
+import { CurvedHem } from "@/components/snap/art";
+import { CostumeTile } from "@/components/snap/CostumeTile";
+import { SaveButton } from "@/components/snap/SaveButton";
+import { isWearable } from "@/components/snap/WearCalendar";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { addCostumeToCart } from "@/lib/account";
+import { ApiError } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { useCart } from "@/lib/CartContext";
+import { browseCategoryParam } from "@/lib/categories";
 import {
-  fulfillmentFeesForBookingMethods,
-  FULFILLMENT_WINDOW_LABELS,
-  normalizeSavedLocationId,
-  resolveDeliveryBookingMethods,
-  type FulfillmentPreferences,
-  type SavedLocation
-} from "../../../lib/fulfillment";
-import {
+  getBookedDays,
   getCostume,
   listCostumeReviews,
   listCostumes,
   type Costume,
   type CostumeDetailResponse,
   type Review
-} from "../../../lib/costumes";
-import {
-  calculateCostumePrice,
-  countRentalDaysInclusive,
-  getCostumePricingSummary
-} from "../../../lib/pricing";
-import {
-  browseCategoryParam,
-  displayCategory,
-} from "@/components/marketplace/constants";
+} from "@/lib/costumes";
+import { useMessenger } from "@/lib/MessengerContext";
+import { formatPeso } from "@/lib/money";
+import { sortedPhotos } from "@/lib/photo";
+import { shopName } from "@/lib/shop";
+import { cn } from "@/lib/utils";
+import { addDays, isIsoDay, manilaToday, shortDay, wearDayFrom, wordyDay, type IsoDay } from "@/lib/wearDate";
 
-const currencyFormatter = new Intl.NumberFormat("en-PH", {
-  maximumFractionDigits: 0
-});
+/** How far ahead the calendar knows about bookings. */
+const DAYS_AHEAD = 180;
+const NONE: ReadonlySet<IsoDay> = new Set();
 
-function fmtMoney(value: number) {
-  return `₱${currencyFormatter.format(Number(value) || 0)}`;
-}
+type Loaded = {
+  id: number;
+  detail: CostumeDetailResponse | null;
+  error: string | null;
+  notFound: boolean;
+  taken: ReadonlySet<IsoDay>;
+  reviews: Review[] | null;
+  reviewsFailed: boolean;
+};
 
-function formatReviewDate(value?: string) {
-  if (!value) return null;
+function useCostumePage(id: number) {
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return null;
-
-  return new Intl.DateTimeFormat("en-PH", {
-    month: "short",
-    day: "numeric",
-    year: "numeric"
-  }).format(parsed);
-}
-
-function reviewerInitials(name?: string | null) {
-  if (!name?.trim()) return "G";
-
-  return name
-    .trim()
-    .split(/\s+/)
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-}
-
-function computeStarDistribution(reviewList: Review[]) {
-  const counts = [0, 0, 0, 0, 0];
-
-  for (const review of reviewList) {
-    const star = Math.round(review.rating);
-    if (star >= 1 && star <= 5) {
-      counts[star - 1] += 1;
-    }
-  }
-
-  return counts;
-}
-
-function costumeFulfillmentLine(
-  prefs: FulfillmentPreferences | null,
-  locations: SavedLocation[]
-): string {
-  if (!prefs) return "Ships to you, then you send it back";
-
-  const locationId = normalizeSavedLocationId(prefs.default_saved_location_id);
-  const location = locationId ? locations.find((item) => item.id === locationId) : undefined;
-  const city = location?.city?.trim();
-
-  const outbound = prefs.default_delivery_window_slot
-    ? `Ships to you · ${FULFILLMENT_WINDOW_LABELS[prefs.default_delivery_window_slot]}`
-    : "Ships to you";
-  const inbound = prefs.default_return_window_slot
-    ? `You send it back · ${FULFILLMENT_WINDOW_LABELS[prefs.default_return_window_slot]}`
-    : "You send it back";
-
-  return [outbound, inbound, city].filter(Boolean).join(" · ");
-}
-
-function ownerIsApprovedVendor(owner: Costume["owner"]): boolean {
-  if (!owner) return false;
-  const status = "vendor_status" in owner ? (owner as { vendor_status?: string | null }).vendor_status : undefined;
-  return status === "APPROVED";
-}
-
-export default function CostumeDetailPage() {
-  const params = useParams<{ id: string }>();
-  const id = Number(params.id);
-
-  const { user, isLoading: isAuthLoading } = useAuth();
-  const { openThread } = useMessenger();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const messageIntentConsumed = useRef(false);
-
-  const [data, setData] = useState<CostumeDetailResponse | null>(null);
-  const [reviews, setReviews] = useState<Review[]>([]);
-  const [reviewsError, setReviewsError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [relatedItems, setRelatedItems] = useState<Costume[]>([]);
-  const [savedIds, setSavedIds] = useState<Set<number>>(() => new Set());
-  const [savedLocations, setSavedLocations] = useState<SavedLocation[]>([]);
-  const [fulfillmentPreferences, setFulfillmentPreferences] = useState<FulfillmentPreferences | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
-  const [isWishlisted, setIsWishlisted] = useState(false);
-
-  const [wizardOpen, setWizardOpen] = useState(false);
-  const [wizardIntent, setWizardIntent] = useState<ReservationWizardIntent>("reserve");
-  const [isAddingToCart, setIsAddingToCart] = useState(false);
-  const [startDate, setStartDate] = useState<Date | undefined>();
-  const [endDate, setEndDate] = useState<Date | undefined>();
-
-  useEffect(() => {
-    if (isAuthLoading) return;
-    if (user?.role === "ADMIN") {
-      router.replace("/admin");
-    }
-  }, [user, isAuthLoading, router]);
+  const refreshTaken = useCallback(async () => {
+    const today = manilaToday();
+    const { days } = await getBookedDays(id, today, addDays(today, DAYS_AHEAD));
+    setLoaded((prev) => (prev?.id === id ? { ...prev, taken: new Set(days) } : prev));
+  }, [id]);
 
   useEffect(() => {
     let cancelled = false;
-    setIsLoading(true);
-    setError(null);
-
-    getCostume(id)
-      .then((detail) => {
+    const today = manilaToday();
+    Promise.all([
+      getCostume(id),
+      getBookedDays(id, today, addDays(today, DAYS_AHEAD)).catch(() => ({ days: [] as string[] })),
+      listCostumeReviews(id).catch(() => null)
+    ])
+      .then(([detail, booked, reviews]) => {
         if (cancelled) return;
-        setData(detail);
+        setLoaded({
+          id,
+          detail,
+          error: null,
+          notFound: false,
+          taken: new Set(booked.days),
+          reviews,
+          reviewsFailed: reviews === null
+        });
       })
-      .catch((nextError: unknown) => {
+      .catch((error: unknown) => {
         if (cancelled) return;
-        setData(null);
-        setError(nextError instanceof ApiError ? nextError.message : "Failed to load costume");
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
+        const notFound = error instanceof ApiError && /not found/i.test(error.message);
+        setLoaded({
+          id,
+          detail: null,
+          error: error instanceof ApiError ? error.message : "Check your connection and try again.",
+          notFound,
+          taken: NONE,
+          reviews: null,
+          reviewsFailed: false
+        });
       });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, attempt]);
 
-    listCostumeReviews(id)
-      .then((nextReviews) => {
-        if (cancelled) return;
-        setReviews(nextReviews);
-        setReviewsError(null);
+  return {
+    page: loaded?.id === id ? loaded : null,
+    refreshTaken,
+    retry: () => {
+      setLoaded(null);
+      setAttempt((count) => count + 1);
+    }
+  };
+}
+
+function useOthers(costume: Costume | undefined, wear: IsoDay) {
+  const [others, setOthers] = useState<Costume[]>([]);
+  const id = costume?.id;
+  const category = browseCategoryParam(costume?.category) ?? undefined;
+
+  useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+    listCostumes({ category, wearDate: wear, pageSize: 6 })
+      .then((result) => {
+        if (!cancelled) setOthers(result.data.filter((other) => other.id !== id).slice(0, 5));
       })
       .catch(() => {
-        if (cancelled) return;
-        setReviews([]);
-        setReviewsError("Reviews did not load. The look is still here.");
+        // Extra suggestions; the page stands without them.
       });
-
     return () => {
       cancelled = true;
     };
-  }, [id, reloadKey]);
+  }, [id, category, wear]);
 
-  useEffect(() => {
-    if (!user || user.role === "ADMIN") {
-      setSavedLocations([]);
-      setFulfillmentPreferences(null);
-      return;
+  return others;
+}
+
+export default function CostumePage() {
+  const id = Number(useParams<{ id: string }>().id);
+  const router = useRouter();
+  const params = useSearchParams();
+  const { user, isLoading: isAuthLoading } = useAuth();
+  const { openThread } = useMessenger();
+  const { triggerRefresh } = useCart();
+  const { page, refreshTaken, retry } = useCostumePage(id);
+
+  const [picked, setPicked] = useState<IsoDay | null>(null);
+  const [wearDays, setWearDays] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [inCartFor, setInCartFor] = useState<IsoDay | null>(null);
+  const [bookingError, setBookingError] = useState<string | null>(null);
+  const messageHandled = useRef(false);
+
+  const taken = page?.taken ?? NONE;
+  const asked = params.get("wear");
+  const wear = useMemo(() => {
+    if (picked) return picked;
+    const start = wearDayFrom(asked);
+    if (isIsoDay(asked) && asked === start) return start;
+    // Nobody chose a day yet, so open on the first one that works.
+    for (let day = start, tries = 0; tries < DAYS_AHEAD; tries++, day = addDays(day, 1)) {
+      if (isWearable(day, taken)) return day;
     }
+    return start;
+  }, [picked, asked, taken]);
 
-    let cancelled = false;
-    Promise.all([listSavedLocations(), getFulfillmentPreferences()])
-      .then(([locations, prefs]) => {
-        if (cancelled) return;
-        setSavedLocations(locations);
-        setFulfillmentPreferences(prefs);
-      })
-      .catch(() => {});
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
+  const costume = page?.detail?.costume;
+  const others = useOthers(costume, wear);
+  const ownerId = Number(costume?.owner_id);
+  const isOwn = Boolean(user && ownerId === Number(user.id));
+  const shop = shopName(costume);
+  const here = `/costumes/${id}?wear=${wear}`;
 
   useEffect(() => {
-    if (!user || user.role === "ADMIN") {
-      setIsWishlisted(false);
-      setSavedIds(new Set());
-      return;
-    }
+    if (!isAuthLoading && user?.role === "ADMIN") router.replace("/admin/inventory");
+  }, [user, isAuthLoading, router]);
 
-    let cancelled = false;
-    myWishlist()
-      .then((items) => {
-        if (cancelled) return;
-        const ids = new Set(items.map((item) => item.costume_id));
-        setSavedIds(ids);
-        setIsWishlisted(ids.has(id));
-      })
-      .catch(() => {});
-
-    return () => {
-      cancelled = true;
-    };
-  }, [user, id]);
-
-  useEffect(() => {
-    const filterCategory = browseCategoryParam(data?.costume.category);
-    if (!filterCategory) {
-      setRelatedItems([]);
-      return;
-    }
-
-    let cancelled = false;
-    listCostumes({ category: filterCategory, pageSize: 8 })
-      .then((response) => {
-        if (cancelled) return;
-        setRelatedItems(response.data.filter((costume) => costume.id !== id).slice(0, 4));
-      })
-      .catch(() => {});
-
-    return () => {
-      cancelled = true;
-    };
-  }, [data, id]);
-
-  useEffect(() => {
-    const startDateParam = searchParams.get("startDate");
-    const endDateParam = searchParams.get("endDate");
-
-    if (startDateParam) {
-      const parsed = new Date(startDateParam);
-      if (!Number.isNaN(parsed.getTime())) {
-        setStartDate(parsed);
-      }
-    }
-
-    if (endDateParam) {
-      const parsed = new Date(endDateParam);
-      if (!Number.isNaN(parsed.getTime())) {
-        setEndDate(parsed);
-      }
-    }
-  }, [searchParams]);
-
-  const images = data?.costume.CostumeImages ?? [];
-  const galleryImages = images.map((image) => ({
-    src: resolveApiAsset(image.image_url),
-    alt: data?.costume.name || "Costume image",
-    isPrimary: image.is_primary
-  }));
-  const isOwnCostume = Boolean(user && Number(data?.costume.owner_id) === Number(user.id));
-
-  useEffect(() => {
-    setSelectedImageIndex((currentIndex) => (currentIndex >= galleryImages.length ? 0 : currentIndex));
-  }, [galleryImages.length]);
-
-  const pricingSummary = useMemo(
-    () => (data ? getCostumePricingSummary(data.costume) : null),
-    [data]
-  );
-  const rentalDayCount = startDate && endDate ? countRentalDaysInclusive(startDate, endDate) : 0;
-  const quote = data && rentalDayCount > 0 ? calculateCostumePrice(data.costume, rentalDayCount) : null;
-
-  const starDistribution = useMemo(() => computeStarDistribution(reviews), [reviews]);
-  const highRatingPercent = useMemo(() => {
-    if (reviews.length === 0) return null;
-    const highCount = reviews.filter((review) => review.rating >= 4).length;
-    return Math.round((highCount / reviews.length) * 100);
-  }, [reviews]);
-
-  const vendorDisplayName = useMemo(() => {
-    if (!data?.costume.owner) return "Vendor";
-    return (
-      data.costume.owner.VendorProfile?.business_name?.trim() ||
-      data.costume.owner.name?.trim() ||
-      "Vendor"
-    );
-  }, [data]);
-
-  const ownerId = Number(data?.costume.owner_id);
-  const canMessageVendor =
-    !isOwnCostume && user?.role !== "ADMIN" && Number.isFinite(ownerId) && ownerId > 0;
-
-  useEffect(() => {
-    if (messageIntentConsumed.current) return;
-    if (!searchParams.get("message")) return;
-    if (isAuthLoading || !data) return;
-    if (!user || isOwnCostume || user.role === "ADMIN") return;
-    if (!Number.isFinite(ownerId) || ownerId <= 0) return;
-
-    messageIntentConsumed.current = true;
-    void (async () => {
-      try {
-        await openThread(
-          { as: "renter", vendor_user_id: ownerId, costume_id: id },
-          vendorDisplayName
-        );
-      } catch (error: unknown) {
-        toast.error(error instanceof Error ? error.message : "Could not open conversation");
-      } finally {
-        const next = new URLSearchParams(searchParams.toString());
-        next.delete("message");
-        const query = next.toString();
-        router.replace(query ? `/costumes/${id}?${query}` : `/costumes/${id}`, { scroll: false });
-      }
-    })();
-  }, [
-    searchParams,
-    isAuthLoading,
-    data,
-    user,
-    isOwnCostume,
-    ownerId,
-    id,
-    vendorDisplayName,
-    openThread,
-    router
-  ]);
-
-  async function handleMessageVendor() {
+  const messageShop = useCallback(async () => {
     if (!user) {
       router.push(`/login?next=${encodeURIComponent(`/costumes/${id}?message=1`)}`);
       return;
     }
-    if (!Number.isFinite(ownerId) || ownerId <= 0) {
-      toast.error("This listing has no vendor to message.");
-      return;
-    }
     try {
-      await openThread(
-        { as: "renter", vendor_user_id: ownerId, costume_id: id },
-        vendorDisplayName
-      );
+      await openThread({ as: "renter", vendor_user_id: ownerId, costume_id: id }, shop);
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "Could not open conversation");
+      toast.error(error instanceof Error ? error.message : "The chat didn't open. Try again.");
     }
+  }, [id, openThread, ownerId, router, shop, user]);
+
+  // Coming back from the log in page after tapping "Ask the shop".
+  useEffect(() => {
+    if (messageHandled.current || !params.get("message") || isAuthLoading || !costume || !user || isOwn) return;
+    messageHandled.current = true;
+    void messageShop().finally(() => router.replace(`/costumes/${id}`, { scroll: false }));
+  }, [params, isAuthLoading, costume, user, isOwn, messageShop, router, id]);
+
+  function pick(day: IsoDay) {
+    setPicked(day);
+    setBookingError(null);
+    if (!isWearable(day, taken, wearDays)) setWearDays(1);
   }
 
-  function hasRentalDates() {
-    if (startDate && endDate) return true;
-    toast.message("Choose rental dates", {
-      description: "Pick a start and end date before reserving this look."
-    });
-    return false;
-  }
-
-  function openWizard(intent: ReservationWizardIntent) {
-    if (isOwnCostume) return;
-    if (!hasRentalDates()) return;
+  async function add() {
     if (!user) {
-      const next = `/costumes/${id}`;
-      toast.message(intent === "reserve" ? "Reserve this look" : "Add to cart", {
-        description: "Log in to reserve costumes and manage your cart.",
-        action: {
-          label: "Log in",
-          onClick: () => window.location.assign(`/login?next=${encodeURIComponent(next)}`)
-        }
-      });
+      router.push(`/login?next=${encodeURIComponent(here)}`);
       return;
     }
-    setWizardIntent(intent);
-    setWizardOpen(true);
-  }
-
-  function handleAddToCart() {
-    openWizard("cart");
+    setBusy(true);
+    setBookingError(null);
+    try {
+      await addCostumeToCart(id, wear, wearDays > 1 ? addDays(wear, wearDays - 1) : undefined);
+      setInCartFor(wear);
+      triggerRefresh();
+      toast(`${costume?.name} is in your cart for ${shortDay(wear)}.`, {
+        action: { label: "Go to cart", onClick: () => router.push("/cart") }
+      });
+    } catch (error: unknown) {
+      setBookingError(error instanceof ApiError ? error.message : "That didn't go through. Try again.");
+      void refreshTaken().catch(() => undefined);
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (user?.role === "ADMIN") {
     return (
-      <p role="status" className="px-6 py-16 font-display text-2xl text-foreground">
-        Opening Housekeeping
+      <p role="status" className="shell font-display py-16 text-3xl">
+        Opening the team page
       </p>
     );
   }
 
-  if (isLoading) {
-    return <CostumeDetailLoadingStage />;
-  }
-
-  if (error || !data) {
+  if (!page) {
     return (
-      <div className="costume-detail-shell marketplace-shell flex flex-1 flex-col">
-        <div className="marketplace-content">
-          <nav aria-label="Breadcrumb" className="mb-8">
-            <ol className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-              <li>
-                <Link href="/" className="transition-colors hover:text-primary">
-                  Home
-                </Link>
-              </li>
-            </ol>
-          </nav>
-          <LoadFailure
-            title={error ? "This look did not load" : "This look is not on the floor"}
-            message={error ?? "It may be unpublished or the link is out of date."}
-            onRetry={error ? () => {
-              setIsLoading(true);
-              setReloadKey((key) => key + 1);
-            } : undefined}
-          />
+      <div aria-busy="true">
+        <div className="bg-coral pb-[66px] pt-4">
+          <div className="shell shell-narrow">
+            <span className="block h-[clamp(48px,7.6vw,96px)] w-2/3 animate-pulse rounded-3xl bg-coral-hover" />
+            <span className="mt-4 block h-6 w-64 animate-pulse rounded-full bg-coral-hover" />
+          </div>
+        </div>
+        <CurvedHem tone="coral" />
+        <div className="shell shell-narrow relative -mt-28 flex gap-11 pb-16">
+          <Skeleton className="h-[560px] flex-1 rounded-2xl" />
+          <Skeleton className="hidden h-[640px] w-[420px] rounded-3xl bg-ink-soft lg:block" />
         </div>
       </div>
     );
   }
 
-  const packagePricingNote =
-    data.costume.pricing_mode === "PACKAGE"
-      ? `${fmtMoney(Number(data.costume.package_unused_day_discount))} off per unused day and ${fmtMoney(Number(data.costume.package_extra_day_charge))} per extra day`
-      : null;
-
-  const shownCategory = displayCategory(data.costume);
-  const browseCategory = browseCategoryParam(data.costume.category);
-
-  const callSheetDetails = [
-    { label: "Category", value: shownCategory || "Not specified" },
-    { label: "Theme", value: data.costume.theme || "Not specified" },
-    { label: "Size", value: data.costume.size || "Not specified" },
-    { label: "Audience", value: data.costume.gender || "Flexible fit" }
-  ];
-
-  const metaLine = [shownCategory, data.costume.size, data.costume.theme].filter(Boolean).join(" · ");
-  const categoryHref = browseCategory
-    ? `/?category=${encodeURIComponent(browseCategory)}`
-    : "/";
-
-  const fulfillmentFee = data.effective_fulfillment
-    ? fulfillmentFeesForBookingMethods(
-        data.effective_fulfillment,
-        resolveDeliveryBookingMethods(data.effective_fulfillment)
-      )
-    : 0;
-  const pricingNote =
-    data.costume.pricing_mode === "PACKAGE"
-      ? `Look price covers ${data.costume.package_included_days} day${data.costume.package_included_days === 1 ? "" : "s"}. ${packagePricingNote}. ${
-          fulfillmentFee > 0
-            ? `Delivery and return add ${fmtMoney(fulfillmentFee)}.`
-            : "Delivery and return are included."
-        }`
-      : fulfillmentFee > 0
-        ? `The quote is the look only. Delivery and return add ${fmtMoney(fulfillmentFee)}.`
-        : "Delivery and return are included. Choose dates to see the look price.";
-
-  const purchasePanelProps = {
-    name: data.costume.name,
-    metaLine,
-    priceAmount: pricingSummary?.amount ?? 0,
-    priceLabel: pricingSummary?.label ?? "",
-    pricingNote,
-    quoteAmount: quote?.subtotal ?? null,
-    rentalDayCount,
-    startDate,
-    endDate,
-    onStartDateChange: setStartDate,
-    onEndDateChange: setEndDate,
-    vendorDisplayName,
-    hasVendor: Boolean(data.costume.owner),
-    vendorVerified: ownerIsApprovedVendor(data.costume.owner),
-    fulfillmentLine: costumeFulfillmentLine(fulfillmentPreferences, savedLocations),
-    breadcrumb: (
-      <nav className="text-xs text-muted-foreground" aria-label="Breadcrumb">
-        <Link href="/" className="hover:text-primary">
-          Marketplace
-        </Link>
-        <span className="mx-1.5">/</span>
-        {shownCategory ? (
-          <Link href={categoryHref} className="hover:text-primary">
-            {shownCategory}
-          </Link>
+  if (!page.detail || !costume) {
+    return (
+      <main className="shell shell-narrow py-10">
+        {page.notFound ? (
+          <div className="grid justify-items-start gap-5">
+            <h1 className="m-0 text-5xl">This costume has left the rack.</h1>
+            <p className="m-0">The shop may have taken it down.</p>
+            <Link href="/" className={buttonVariants()}>
+              Find another
+            </Link>
+          </div>
         ) : (
-          <span>Costume</span>
+          <LoadFailure message={page.error ?? ""} onRetry={retry} />
         )}
-        <span className="mx-1.5">/</span>
-        <span className="text-foreground">{data.costume.name}</span>
-      </nav>
-    ),
-    isOwnCostume,
-    isAddingToCart,
-    onReserve: () => openWizard("reserve"),
-    onAddToCart: () => void handleAddToCart(),
-    onMessageVendor: canMessageVendor ? () => void handleMessageVendor() : undefined,
-    formatMoney: fmtMoney
-  };
+      </main>
+    );
+  }
 
-  const stickyPriceAmount = fmtMoney(quote?.subtotal ?? pricingSummary?.amount ?? 0);
-  const stickyPriceLabel =
-    quote && rentalDayCount > 0
-      ? `${rentalDayCount} day${rentalDayCount === 1 ? "" : "s"}`
-      : pricingSummary?.label ?? "";
+  const quote = quoteFor(page.detail, wearDays);
+  const free = isWearable(wear, taken, wearDays);
+  const long = costume.name.length > 18;
+  const barButton = cn(buttonVariants(), "min-h-[52px] shrink-0 px-5");
 
   return (
-    <div className="costume-detail-shell marketplace-shell flex flex-1 flex-col">
-      <div className="marketplace-content pb-28 xl:pb-16">
-        <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1.15fr)_minmax(19rem,23rem)] xl:gap-12">
-          <div className="space-y-10 xl:space-y-12">
-            <CostumeStageGallery
-              images={galleryImages}
-              selectedIndex={selectedImageIndex}
-              onSelect={setSelectedImageIndex}
-              costumeId={id}
-              ownerId={data.costume.owner_id}
-              isWishlisted={isWishlisted}
-              isOwnCostume={isOwnCostume}
-            />
-
-            <CostumePurchasePanel className="xl:hidden" showActions={false} {...purchasePanelProps} />
-
-            <CostumeActSection title="What’s in the look" headingId="costume-description">
-              {data.costume.description ? (
-                <p className="max-w-prose whitespace-pre-line text-base leading-7 text-muted-foreground">
-                  {data.costume.description}
-                </p>
-              ) : (
-                <p className="max-w-prose text-base leading-7 text-muted-foreground">
-                  No description has been added for this costume yet.
-                </p>
-              )}
-            </CostumeActSection>
-
-            <CostumeActSection
-              title="Details"
-              subtitle="Fit and listing facts, once."
-              headingId="costume-details"
-            >
-              <CostumeCallSheet details={callSheetDetails} />
-            </CostumeActSection>
-
-            <CostumeActSection
-              title="Reviews"
-              subtitle={
-                data.ratingCount > 0
-                  ? `Based on ${data.ratingCount} review${data.ratingCount === 1 ? "" : "s"}`
-                  : undefined
-              }
-              headingId="costume-reviews"
-            >
-              {reviewsError ? (
-                <p role="status" className="mb-4 max-w-[62ch] text-sm leading-relaxed text-muted-foreground">
-                  {reviewsError}
-                </p>
-              ) : null}
-              <CostumeReviewsSection
-                reviews={reviews}
-                avgRating={data.avgRating}
-                ratingCount={data.ratingCount}
-                starDistribution={starDistribution}
-                highRatingPercent={highRatingPercent}
-                formatReviewDate={formatReviewDate}
-                reviewerInitials={reviewerInitials}
-              />
-            </CostumeActSection>
-
-            {relatedItems.length > 0 ? (
-              <CostumeActSection title="You may also like" headingId="costume-related">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  {shownCategory ? (
-                    <Link
-                      href={categoryHref}
-                      className="text-sm font-medium text-primary transition-colors hover:text-primary/80"
-                    >
-                      More in {shownCategory}
-                    </Link>
-                  ) : (
-                    <span />
-                  )}
-                </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                  {relatedItems.map((costume) => (
-                    <CostumeCard key={costume.id} costume={costume} savedIds={savedIds} compact />
-                  ))}
-                </div>
-              </CostumeActSection>
-            ) : null}
+    <>
+      {isOwn ? null : (
+        <div className="sticky top-0 z-30 flex items-center justify-between gap-4 bg-ink px-4 py-3 text-white lg:hidden">
+          <div className="min-w-0">
+            <strong className="font-display text-[22px] font-normal leading-tight">{formatPeso(quote.rental)}</strong>
+            <div className="truncate text-sm">
+              {quote.days} days, wear it {shortDay(wear)}
+            </div>
           </div>
-
-          <CostumePurchasePanel className="hidden xl:block" {...purchasePanelProps} />
+          {inCartFor === wear ? (
+            <Link href="/cart" className={barButton}>
+              Go pay
+            </Link>
+          ) : free ? (
+            <Button className={barButton} disabled={busy} onClick={add}>
+              Snap it up
+            </Button>
+          ) : (
+            <a href="#book" className={barButton}>
+              Pick a day
+            </a>
+          )}
+        </div>
+      )}
+      <div className="bg-coral">
+        <div className="shell shell-narrow pb-[66px] pt-4">
+          <h1
+            data-testid="costume-name"
+            className={cn("m-0 break-words", long ? "text-[clamp(40px,6vw,76px)]" : "text-[clamp(48px,7.6vw,98px)]", "leading-[.92]")}
+          >
+            {costume.name}
+          </h1>
+          <p className="m-0 mt-3.5 text-[19px] font-medium">
+            {costume.size ? `Size ${costume.size}, from ` : "From "}
+            <Link href={`/vendors/${ownerId}`} className="font-bold">
+              {shop}
+            </Link>
+          </p>
         </div>
       </div>
+      <CurvedHem tone="coral" />
 
-      {!isOwnCostume ? (
-        <CostumeMobileActionBar
-          priceAmount={stickyPriceAmount}
-          priceLabel={stickyPriceLabel}
-          isAddingToCart={isAddingToCart}
-          onReserve={() => openWizard("reserve")}
-          onAddToCart={() => void handleAddToCart()}
-          onMessageVendor={canMessageVendor ? () => void handleMessageVendor() : undefined}
-        />
-      ) : null}
-
-      <ReservationWizard
-        costumeId={id}
-        data={data}
-        savedLocations={savedLocations}
-        fulfillmentPreferences={fulfillmentPreferences}
-        open={wizardOpen}
-        onOpenChange={setWizardOpen}
-        intent={wizardIntent}
-        initialStartDate={startDate}
-        initialEndDate={endDate}
-      />
-    </div>
+      <main className="shell shell-narrow pb-16">
+        <div className="relative -mt-[100px] flex flex-col gap-8 lg:-mt-28 lg:flex-row lg:items-start lg:gap-11">
+          <div className="grid min-w-0 flex-1 gap-10">
+            <CostumeGallery
+              photos={sortedPhotos(costume)}
+              name={costume.name}
+              askForMore={
+                isOwn ? null : (
+                  <button type="button" onClick={messageShop} className="text-link border-0 bg-transparent p-0">
+                    Ask the shop for more
+                  </button>
+                )
+              }
+            >
+              <CostumeFacts costume={costume} />
+            </CostumeGallery>
+            {isOwn ? null : (
+              <div className="flex flex-wrap items-center gap-x-7 gap-y-2">
+                <Button variant="secondary" data-testid="message-vendor" onClick={messageShop}>
+                  Ask {shop}
+                </Button>
+                <SaveButton costumeId={id} name={costume.name} labelled />
+              </div>
+            )}
+            <div className="max-lg:hidden">
+              <CostumeReviews
+                reviews={page.reviews}
+                failed={page.reviewsFailed}
+                avgRating={page.detail.avgRating}
+                ratingCount={page.detail.ratingCount}
+              />
+            </div>
+          </div>
+          <div className="w-full lg:w-[min(38%,440px)] lg:shrink-0 lg:self-stretch">
+            <BookingPanel
+              detail={page.detail}
+              wear={wear}
+              wearDays={wearDays}
+              takenDays={taken}
+              onPick={pick}
+              onWearDays={setWearDays}
+              inCartFor={inCartFor}
+              busy={busy}
+              onAdd={add}
+              isOwn={isOwn}
+              error={bookingError}
+            />
+          </div>
+          <div className="lg:hidden">
+            <CostumeReviews
+              reviews={page.reviews}
+              failed={page.reviewsFailed}
+              avgRating={page.detail.avgRating}
+              ratingCount={page.detail.ratingCount}
+            />
+          </div>
+        </div>
+        {others.length ? (
+          <section className="pt-[52px]">
+            <h2 className="m-0 mb-5 text-[34px]">Or be someone else on {wordyDay(wear)}</h2>
+            <div className="rack">
+              {others.map((other) => (
+                <CostumeTile key={other.id} costume={other} wearDate={wear} />
+              ))}
+            </div>
+          </section>
+        ) : null}
+      </main>
+    </>
   );
 }

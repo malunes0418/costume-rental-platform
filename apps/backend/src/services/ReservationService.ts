@@ -235,7 +235,10 @@ export class ReservationService {
     body: AddCostumeToCartRequest
   ): Promise<CartConfiguration | null> {
     if (!body.wearDate) return null;
-    const window = rentalWindowForWearDate(parseIsoDate(body.wearDate, "Wear date"));
+    const window = rentalWindowForWearDate(
+      parseIsoDate(body.wearDate, "Wear date"),
+      body.lastWearDate ? parseIsoDate(body.lastWearDate, "Last wear date") : undefined
+    );
     const fulfillment = body.fulfillment ?? (await this.fulfillmentService.suggestSelection(userId, costume));
     return { ...window, fulfillment };
   }
@@ -457,7 +460,7 @@ export class ReservationService {
                 {
                   association: "owner",
                   attributes: ["id", "name"],
-                  include: [{ model: VendorProfile, attributes: ["business_name"] }]
+                  include: [{ model: VendorProfile, attributes: ["business_name", "checkout_method"] }]
                 }
               ]
             }
