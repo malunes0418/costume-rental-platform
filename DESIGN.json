@@ -1,141 +1,165 @@
 {
   "schemaVersion": 4,
-  "generatedAt": "2026-06-26T15:35:00Z",
+  "generatedAt": "2026-12-30T00:00:00Z",
   "title": "Design System: SnapCos",
   "extensions": {
     "colorMeta": {
-      "spotlight-coral": {
+      "coral": {
         "role": "primary",
-        "token": "--primary",
-        "displayName": "Spotlight Coral",
-        "canonical": "oklch(0.68 0.16 28)",
-        "hover": "oklch(0.60 0.17 28)",
-        "tonalRamp": [
-          "oklch(0.45 0.16 28)",
-          "oklch(0.55 0.16 28)",
-          "oklch(0.60 0.17 28)",
-          "oklch(0.68 0.16 28)",
-          "oklch(0.75 0.14 28)",
-          "oklch(0.85 0.10 28)",
-          "oklch(0.93 0.05 28)",
-          "oklch(0.98 0.02 28)"
-        ]
+        "token": "--coral",
+        "displayName": "Coral",
+        "canonical": "#f36b5a"
       },
-      "stage-gold": {
-        "role": "accent",
-        "token": "--accent",
-        "displayName": "Stage Gold",
-        "canonical": "oklch(0.80 0.12 80)",
-        "tonalRamp": [
-          "oklch(0.40 0.10 80)",
-          "oklch(0.55 0.11 80)",
-          "oklch(0.65 0.12 80)",
-          "oklch(0.80 0.12 80)",
-          "oklch(0.88 0.10 80)",
-          "oklch(0.93 0.08 80)",
-          "oklch(0.97 0.04 80)",
-          "oklch(0.99 0.02 80)"
-        ]
+      "coral-text": {
+        "role": "primary text",
+        "token": "--coral-text",
+        "displayName": "Written coral",
+        "canonical": "#b5382a"
       },
-      "curtain-black": {
+      "ink": {
         "role": "ink",
-        "token": "--foreground",
-        "displayName": "Curtain Black",
-        "canonical": "oklch(0.17 0.02 30)",
-        "tonalRamp": [
-          "oklch(0.10 0.02 30)",
-          "oklch(0.17 0.02 30)",
-          "oklch(0.25 0.02 30)",
-          "oklch(0.35 0.02 30)",
-          "oklch(0.50 0.02 30)",
-          "oklch(0.65 0.02 30)",
-          "oklch(0.80 0.02 30)",
-          "oklch(0.95 0.01 30)"
-        ]
+        "token": "--ink",
+        "displayName": "Ink",
+        "canonical": "#17151a"
       },
-      "warm-canvas": {
+      "ink-soft": {
+        "role": "ink",
+        "token": "--ink-soft",
+        "displayName": "Soft ink",
+        "canonical": "#322e38"
+      },
+      "on-ink": {
         "role": "neutral",
-        "token": "--background",
-        "displayName": "Warm Canvas",
-        "canonical": "oklch(0.98 0.012 60)",
-        "tonalRamp": [
-          "oklch(0.16 0.015 30)",
-          "oklch(0.25 0.012 60)",
-          "oklch(0.40 0.012 60)",
-          "oklch(0.60 0.012 60)",
-          "oklch(0.75 0.012 60)",
-          "oklch(0.88 0.012 60)",
-          "oklch(0.94 0.012 60)",
-          "oklch(0.98 0.012 60)"
-        ]
+        "token": "--on-ink",
+        "displayName": "Quiet text on ink",
+        "canonical": "#c9c3d0"
       },
-      "destructive-crimson": {
+      "gold": {
+        "role": "accent",
+        "token": "--gold",
+        "displayName": "Gold",
+        "canonical": "#ffc857"
+      },
+      "cream": {
+        "role": "accent",
+        "token": "--cream",
+        "displayName": "Cream",
+        "canonical": "#fff0d2"
+      },
+      "near": {
+        "role": "accent",
+        "token": "--near",
+        "displayName": "Courier day",
+        "canonical": "#ffe9bd"
+      },
+      "tile": {
+        "role": "neutral",
+        "token": "--tile",
+        "displayName": "Tile",
+        "canonical": "#f1eff3"
+      },
+      "tile-hover": {
+        "role": "neutral",
+        "token": "--tile-hover",
+        "displayName": "Tile, hovered",
+        "canonical": "#e3dfe7"
+      },
+      "line": {
+        "role": "neutral",
+        "token": "--line",
+        "displayName": "Line",
+        "canonical": "#ddd9e1"
+      },
+      "danger": {
         "role": "semantic",
-        "token": "--destructive",
-        "displayName": "Destructive Crimson",
-        "canonical": "oklch(0.53 0.21 16)",
-        "tonalRamp": [
-          "oklch(0.30 0.21 16)",
-          "oklch(0.40 0.21 16)",
-          "oklch(0.53 0.21 16)",
-          "oklch(0.62 0.19 16)",
-          "oklch(0.72 0.15 16)",
-          "oklch(0.82 0.10 16)",
-          "oklch(0.92 0.05 16)",
-          "oklch(0.97 0.02 16)"
-        ]
+        "token": "--danger",
+        "displayName": "Danger",
+        "canonical": "#b3261e"
       }
     },
     "typographyMeta": {
       "display": {
-        "displayName": "Fraunces",
+        "displayName": "Tilt Warp",
         "token": "--font-display",
         "loader": "next/font/google",
-        "purpose": "Page titles, card names, pricing emphasis, compact brand strip (h1–h4)."
+        "purpose": "Headings, prices and tabs. One weight only."
       },
       "body": {
-        "displayName": "DM Sans",
+        "displayName": "Red Hat Text",
         "token": "--font-sans",
         "loader": "next/font/google",
-        "purpose": "UI text, forms, tables, filters, and functional copy."
+        "purpose": "Everything else, 16px and up."
       }
     },
     "layoutMeta": {
-      "marketplaceShell": {
-        "class": "marketplace-shell",
-        "pageBackground": "bg-muted/40",
-        "maxWidth": "1400px",
-        "navbarHeight": "7.5rem"
+      "shell": {
+        "class": "shell",
+        "maxWidth": "1360px",
+        "padding": "16px on phones, 40px from 640px"
       },
-      "dashboardShell": {
-        "class": "page-bg",
-        "pageBackground": "color-mix(in oklch, muted 40%, background)",
-        "sidebarWidth": "16rem",
-        "activeNav": "bg-primary text-primary-foreground rounded-lg"
+      "narrow": {
+        "class": "shell shell-narrow",
+        "maxWidth": "1280px"
+      },
+      "stage": {
+        "component": "Stage",
+        "renter": "bg-coral",
+        "shopAndTeam": "bg-ink",
+        "endsIn": "CurvedHem"
       },
       "urlParams": {
-        "browse": ["q", "category", "size", "gender", "theme", "sort", "view", "page", "priceMin", "priceMax"],
-        "serverBacked": ["q", "category", "size", "gender", "theme", "sort", "page"],
-        "clientOnly": ["priceMin", "priceMax", "view"]
+        "browse": [
+          "q",
+          "wear",
+          "size",
+          "category",
+          "gender",
+          "theme",
+          "sort"
+        ]
       }
     },
     "shadows": [
       {
-        "name": "coral-hover",
-        "token": "--shadow-coral",
-        "value": "0 8px 24px oklch(0.68 0.16 28 / 0.12)",
-        "purpose": "Card and interactive surface hover elevation."
+        "name": "pop",
+        "token": "--shadow-pop",
+        "value": "0 10px 36px rgb(23 21 26 / 0.24)",
+        "purpose": "Only things that float: menus, dialogs, the chat dock."
       }
     ],
     "motion": [
-      { "name": "ease-out-expo", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Default easing for state transitions." },
-      { "name": "dur-slow", "value": "400ms", "purpose": "Duration for smooth UI transitions." },
-      { "name": "snap", "value": "scale(0.97) on active", "purpose": "Button press micro-interaction." },
-      { "name": "sparkle", "value": "opacity + scale pulse 2.4s", "purpose": "Gold accent star animation." }
+      {
+        "name": "ease-snap",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Every movement."
+      },
+      {
+        "name": "photo-snap, hand-snap, spark-pop",
+        "value": "450 to 550ms",
+        "purpose": "The featured costume changing."
+      },
+      {
+        "name": "rise",
+        "value": "8px over 300ms",
+        "purpose": "New content."
+      }
     ],
     "breakpoints": [
-      { "name": "md", "value": "768px", "purpose": "Filter sidebar visible; two-row navbar fully expanded." },
-      { "name": "lg", "value": "1024px", "purpose": "Wider filter sidebar (w-60)." }
+      {
+        "name": "sm",
+        "value": "640px",
+        "purpose": "Wider page edges, three costumes a row."
+      },
+      {
+        "name": "lg",
+        "value": "1024px",
+        "purpose": "Header links instead of phone tabs, side panels."
+      },
+      {
+        "name": "rack",
+        "value": "1100px",
+        "purpose": "The uneven five-column grid."
+      }
     ]
   },
   "components": [
@@ -143,103 +167,80 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Spotlight Coral button for primary actions with snap hover.",
-      "html": "<button class=\"ds-btn-primary\">Search</button>",
-      "css": ".ds-btn-primary { background: oklch(0.68 0.16 28); color: oklch(0.99 0.01 60); padding: 0 1rem; height: 2.25rem; font-family: 'DM Sans', sans-serif; font-size: 0.875rem; font-weight: 600; border: none; border-radius: 0.75rem; transition: background 0.2s, transform 0.15s; cursor: pointer; } .ds-btn-primary:hover { background: oklch(0.60 0.17 28); transform: scale(1.02); } .ds-btn-primary:active { transform: scale(0.97); }"
+      "description": "Coral pill with ink text. One per screen.",
+      "html": "<button class=\"ds-btn\">Snap it up</button>",
+      "css": ".ds-btn { min-height: 50px; padding: 8px 24px; border: 0; border-radius: 9999px; background: #f36b5a; color: #17151a; font-weight: 700; } .ds-btn:hover { background: #ff8676; } .ds-btn:active { transform: scale(0.98); } .ds-btn:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }"
     },
     {
-      "name": "Gold Button",
-      "kind": "button",
-      "refersTo": "button-gold",
-      "description": "Stage Gold button for premium CTAs.",
-      "html": "<button class=\"ds-btn-gold\">Featured</button>",
-      "css": ".ds-btn-gold { background: oklch(0.80 0.12 80); color: oklch(0.17 0.02 30); padding: 0 1rem; height: 2.25rem; font-family: 'DM Sans', sans-serif; font-size: 0.875rem; font-weight: 600; border: none; border-radius: 0.75rem; transition: background 0.2s; cursor: pointer; } .ds-btn-gold:hover { background: oklch(0.75 0.13 80); }"
+      "name": "Stage",
+      "kind": "header",
+      "refersTo": "stage",
+      "description": "The coloured top of a page, ending in the curved gold hem.",
+      "html": "<header class=\"ds-stage\"><h1>Your rentals</h1></header>",
+      "css": ".ds-stage { background: #f36b5a; color: #17151a; padding: 16px 40px 40px; border-bottom: 8px solid #ffc857; border-radius: 0 0 50% 50% / 0 0 32px 32px; } .ds-stage h1 { margin: 0; font: 400 clamp(38px, 5.6vw, 72px)/.96 'Tilt Warp', sans-serif; letter-spacing: -0.015em; }"
     },
     {
-      "name": "Listing Card (Grid)",
-      "kind": "card",
-      "refersTo": "costume-card-grid",
-      "description": "Dense marketplace listing card with coral price and circular action.",
-      "html": "<article class=\"ds-listing-card\"><div class=\"ds-listing-image\"></div><p class=\"ds-listing-price\">₱1,200</p><h3 class=\"ds-listing-title\">Costume Name</h3></article>",
-      "css": ".ds-listing-card { border-radius: 0.75rem; border: 1px solid oklch(0.88 0.012 60); background: oklch(0.99 0.01 60); overflow: hidden; transition: box-shadow 0.3s; } .ds-listing-card:hover { box-shadow: 0 8px 24px oklch(0.68 0.16 28 / 0.12); } .ds-listing-price { color: oklch(0.68 0.16 28); font-family: 'Fraunces', serif; font-weight: 600; } .ds-listing-title { font-family: 'Fraunces', serif; font-size: 1rem; }"
-    },
-    {
-      "name": "Filter Sidebar Panel",
+      "name": "Pay Panel",
       "kind": "panel",
-      "refersTo": "filter-sidebar",
-      "description": "Sticky left filter panel with checkbox facets and price range.",
-      "html": "<aside class=\"ds-filter-sidebar\"><h3>Category</h3></aside>",
-      "css": ".ds-filter-sidebar { position: sticky; width: 15rem; border-radius: 0.75rem; border: 1px solid oklch(0.88 0.012 60); background: oklch(0.99 0.01 60); padding: 1.25rem; } .ds-filter-sidebar input[type=checkbox] { accent-color: oklch(0.68 0.16 28); }"
+      "refersTo": "pay-panel",
+      "description": "Near-black panel for anything about money.",
+      "html": "<aside class=\"ds-pay\"><p>5 days <b>₱350</b></p><p>Total <strong>₱450</strong></p></aside>",
+      "css": ".ds-pay { background: #17151a; color: #fff; border-radius: 24px; padding: 24px; } .ds-pay p { display: flex; justify-content: space-between; margin: 0 0 8px; } .ds-pay strong { font: 400 32px/1 'Tilt Warp', sans-serif; }"
     },
     {
-      "name": "Results Toolbar",
-      "kind": "toolbar",
-      "refersTo": "results-toolbar",
-      "description": "Result count, sort select, and grid/list view toggle.",
-      "html": "<div class=\"ds-results-toolbar\"><span>12 results</span></div>",
-      "css": ".ds-results-toolbar { display: flex; align-items: center; justify-content: space-between; border-radius: 0.75rem; border: 1px solid oklch(0.88 0.012 60); background: oklch(0.99 0.01 60); padding: 0.75rem 1rem; }"
-    },
-    {
-      "name": "Pill Search",
-      "kind": "input",
-      "refersTo": "navbar-search",
-      "description": "Rounded-full search bar in marketplace top bar.",
-      "html": "<form class=\"ds-pill-search\"><input placeholder=\"Search costumes…\" /><button>Search</button></form>",
-      "css": ".ds-pill-search { display: flex; align-items: center; border-radius: 9999px; border: 1px solid oklch(0.88 0.012 60); background: color-mix(in oklch, oklch(0.94 0.012 60) 50%, transparent); padding: 0 0.375rem 0 1rem; } .ds-pill-search:focus-within { border-color: oklch(0.68 0.16 28 / 0.4); background: oklch(0.99 0.01 60); }"
+      "name": "Status Pill",
+      "kind": "badge",
+      "refersTo": "status-pill",
+      "description": "Coral needs you, gold is waiting, ink is good, grey is over.",
+      "html": "<span class=\"ds-pill\">Waiting on the shop</span>",
+      "css": ".ds-pill { display: inline-flex; border-radius: 9999px; padding: 4px 12px; background: #ffc857; color: #17151a; font-weight: 700; font-size: 14px; }"
     }
   ],
   "narrative": {
-    "northStar": "Snap Into Character",
-    "overview": "SnapCos is a playful, theatrical costume rental marketplace. Brand colors (coral, gold, curtain black) come from the logo. The storefront uses a utility-forward marketplace layout: two-row top bar with pill search, left filter sidebar, results toolbar, filter chips, and dense listing cards. Vendor and admin dashboards share the same surface language — rounded-xl panels, muted page backgrounds, coral active nav — without the full browse sidebar.\n\nReal data only on listing cards. No fabricated ratings, sold counts, or sale prices.",
+    "northStar": "Snap into character",
+    "overview": "SnapCos is made from its own logo: a coral dress form, a snapping hand and a gold spark. Coral page tops are for renting, near-black ones for running a shop. Everything starts from the day you wear it, and four photos keep every rental fair.",
     "keyCharacteristics": [
-      "Spotlight Coral primary actions and active states",
-      "Stage Gold sparkle accents used sparingly",
-      "Fraunces theatrical display typography",
-      "Utility-forward marketplace browse layout",
-      "URL-driven filter state for shareable views",
-      "Soft coral-tinted hover shadows on cards",
-      "Rounded-xl dashboard surfaces on muted page backgrounds"
+      "Solid coloured page tops that end in a curved gold hem",
+      "The snapping hand and gold spark",
+      "Tilt Warp headings with Red Hat Text",
+      "An uneven grid that suits the photos shops really post",
+      "Near-black pay panels",
+      "Pills instead of boxes"
     ],
     "rules": [
       {
-        "name": "The Spotlight Rule",
-        "body": "Coral owns primary actions and active navigation. Gold accents sparkle moments — never compete with coral on the same control.",
+        "name": "Two sides, two colours",
+        "body": "Coral is the renter side. Ink is the shop and team side.",
         "section": "colors"
       },
       {
-        "name": "The Snap Contrast Rule",
-        "body": "Headlines use Fraunces at bold weights; body stays in DM Sans. Do not mix display font in dense data tables.",
-        "section": "typography"
+        "name": "One main button",
+        "body": "A screen has one coral button, or an ink one on a coral top.",
+        "section": "components"
       },
       {
-        "name": "The Warm Depth Rule",
-        "body": "Elevation responds to interaction with coral-tinted shadows on hover. Surfaces are warm and approachable at rest.",
-        "section": "elevation"
+        "name": "Any photo works",
+        "body": "Always show the whole costume. Fill gaps with a softened copy, and only enlarge photos that stay sharp.",
+        "section": "photos"
       },
       {
-        "name": "The Real Data Rule",
-        "body": "Listing cards show only fields the API provides: price, name, category, size, theme. Never fabricate ratings, sold counts, or discount prices.",
+        "name": "Real data only",
+        "body": "No invented ratings, counts or old prices. Leave out what the shop skipped.",
         "section": "content"
-      },
-      {
-        "name": "The URL State Rule",
-        "body": "Browse filters live in URL search params so filtered views are shareable and back-button friendly.",
-        "section": "marketplace"
       }
     ],
     "dos": [
-      "Do use Spotlight Coral for primary buttons, active nav, filter chips, and focus states.",
-      "Do use the marketplace shell (muted page bg + card panels) on browse surfaces.",
-      "Do drive browse state from URL search params.",
-      "Do use Fraunces for h1–h4 and display moments.",
-      "Do show only real listing data on cards."
+      "Do start from the day.",
+      "Do say what happens next.",
+      "Do keep text on coral in ink.",
+      "Do keep taps at 44px or more."
     ],
     "donts": [
-      "Don't use monochrome bg-foreground for primary actions — use coral tokens.",
-      "Don't fabricate ratings, sold counts, or sale prices on listing cards.",
-      "Don't overuse gold — it should sparkle, not dominate.",
-      "Don't revert to tall hero-only browse or flat colorless editorial minimalism.",
-      "Don't use glassmorphism as a default treatment."
+      "Don't make Tilt Warp bold.",
+      "Don't write coral words on white with the button coral.",
+      "Don't put borders or shadows on things that don't float.",
+      "Don't use all-caps labels.",
+      "Don't rely on perfect photos."
     ]
   }
 }

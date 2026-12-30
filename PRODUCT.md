@@ -3,32 +3,28 @@
 ## Design Context
 
 ### Users
-- **Renters:** Enthusiasts, cosplayers, and event-goers. They browse a dense marketplace with filters, search, and sort — then book rentals. They need fast discovery, clear pricing, and a theatrical but utility-forward experience.
-- **Vendors:** Independent costume owners and small businesses. They manage listings, subscriptions, and reservations in a dashboard that feels premium and on-brand without sacrificing operational clarity.
-- **Admins:** Platform operators who review vendors, moderate inventory, and oversee reservations in a refined console matching the same surface language.
+- **Renters:** cosplayers, party-goers and parents with a school play next week. They start with a character and a day. They want to know if it fits, what it really costs and that it will arrive in time.
+- **Shops:** people renting out their own costumes, and small businesses. Many run the shop from a phone. They want to see what to do today, and to know when the money comes.
+- **The team:** approves shops, checks flagged costumes, settles disputes, sends payouts and picks up refunds that didn't go through by themselves.
 
 ### Brand Personality
 **Playful, Theatrical, Trustworthy.**
-SnapCos balances the functional robustness of a modern marketplace with the energetic personality of a fashion-forward stage brand. It should feel "snap-ready" and intentional — never generic.
+The snap is the joke and the promise: you snap your fingers and you're someone else, and you snap photos so nobody gets blamed for damage they didn't do.
+
+### How it works
+- **The day comes first.** A renter picks the day they wear it. It arrives the day before and goes back the day after.
+- **Shops choose how they get paid.** *Through SnapCos* (PayMongo: we hold the deposit, refund automatically and pay out) or *straight to the shop* (the renter sends a receipt, and the shop holds the deposit and sends any refund itself).
+- **Free to cancel until the shop says yes.** After that it goes through the shop or a dispute.
+- **Deposits** are charged at checkout and go back after the return. A setting turns them on.
+- **SnapCos keeps 10%** of the rental and extra fees, never of the courier.
+- **Four snaps** (packed, arrived, sent back, checked) decide disputes.
 
 ### Aesthetic Direction
-- **Visual Tone:** Playful theatrical brand (coral, gold, curtain black) wrapped in a **utility-forward marketplace layout**.
-- **North Star:** **"Snap Into Character"** — derived from the logo (coral dress form, snapping hand, gold sparkle).
-- **Storefront Layout:** Two-row top bar (logo + pill search + utilities, then category nav), left filter sidebar, results toolbar (count + sort + grid/list), removable filter chips, dense listing card grid. Browse state is URL-driven.
-- **Dashboard Layout:** Rounded-xl card panels on muted page backgrounds; coral pill active nav in vendor/admin sidebars. Inventory reuses marketplace toolbar and card grid patterns.
-- **Theme:** **System/Both** — warm canvas (light) / dark stage (dark).
-- **Key Elements:** Spotlight Coral CTAs, Stage Gold accents (sparingly), Fraunces display + DM Sans body, sparkle motifs, coral-tinted hover shadows, `0.75rem` radius, `rounded-xl` dashboard surfaces.
-- **Data Honesty:** Listing cards show real API fields only (price, name, category, size, theme). No fabricated ratings, sold counts, or discount prices.
+See `DESIGN.md`. In short: solid coral page tops for renters and near-black ones for shops, a curved gold hem, the snapping hand, Tilt Warp headings with Red Hat Text, and light mode only.
 
 ### Design Principles
-1. **Color With Purpose:** Coral drives action; gold sparkles premium moments; black structures the stage. Color is encouraged, not banished.
-2. **Discovery-First Browse:** Renters filter, sort, and switch views quickly. Shareable URL state keeps filtered views bookmarkable.
-3. **Content-Forward Cards:** Costume photography is the visual anchor; metadata and pricing are scannable beneath.
-4. **Web-First Consistency:** Visual language is defined for the Next.js web platform (`apps/web`). No separate mobile app in this repo.
-5. **SaaS-Grade Precision:** Vendor and admin workflows remain responsive and stateful — approvals, listing states, and reservation actions must read clearly.
-
-### Marketplace UX Notes
-- **Server-backed filters:** `q`, `category`, `size`, `gender`, `theme`, `sort`, `page`.
-- **Client-side refinements:** price range (applied to loaded page results); facet options for size/gender/theme derived from current results.
-- **View modes:** grid (default) and list layouts on `CostumeCard`.
-- **Mobile:** category nav and pill search available in navbar; filter sidebar is desktop-only (`lg:block`). Mobile filter drawer is a future enhancement.
+1. **It could only be SnapCos.** Build with the hand, the spark and the hem before reaching for a standard pattern.
+2. **Any photo works.** Shops post what their phone took. The layout has to make small, dark and sideways photos look placed.
+3. **Say what happens next.** Every status tells you what you're waiting for and what you can do.
+4. **Money in the open.** Rental, courier and deposit are separate lines before anyone pays.
+5. **Data honesty.** Show only what the API knows. No made-up ratings, sold counts or discounts.

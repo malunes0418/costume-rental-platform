@@ -11,6 +11,7 @@ import '../schemas/health.schema';
 import '../schemas/costume.schema';
 import '../schemas/fulfillment.schema';
 import '../schemas/other.schema';
+import '../schemas/booking.schema';
 
 // Configure security schemes
 registry.registerComponent('securitySchemes', 'bearerAuth', {

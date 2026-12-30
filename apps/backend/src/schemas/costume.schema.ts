@@ -41,6 +41,7 @@ export const CostumeListQuerySchema = registry.register(
     size: z.string().optional(),
     gender: z.string().optional(),
     theme: z.string().optional(),
+    wearDate: z.string().optional().openapi({ format: 'date', description: 'Only costumes that are free to wear that day' }),
     ownerId: z.string().optional(),
     sort: z.string().optional(),
     page: z.string().optional(),
@@ -112,7 +113,7 @@ registry.registerPath({
   },
   responses: {
     200: {
-      description: 'List of reservations for availability checking',
+      description: 'Whether those dates are free. It never says who booked them',
     },
   },
 });

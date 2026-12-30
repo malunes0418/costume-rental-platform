@@ -231,6 +231,11 @@
           "theme": {
             "type": "string"
           },
+          "wearDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Only costumes that are free to wear that day"
+          },
           "ownerId": {
             "type": "string"
           },
@@ -394,6 +399,17 @@
           },
           {
             "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Only costumes that are free to wear that day"
+            },
+            "required": false,
+            "description": "Only costumes that are free to wear that day",
+            "name": "wearDate",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "string"
             },
             "required": false,
@@ -547,7 +563,7 @@
         ],
         "responses": {
           "200": {
-            "description": "List of reservations for availability checking"
+            "description": "Whether those dates are free. It never says who booked them"
           }
         }
       }
@@ -919,6 +935,75 @@
         }
       }
     },
+    "/account/fulfillment-preferences": {
+      "get": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Get user fulfillment preferences",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User fulfillment preferences"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Account"
+        ],
+        "summary": "Create or update user fulfillment preferences",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "default_saved_location_id": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "default_delivery_window_slot": {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": [
+                      "MORNING",
+                      "AFTERNOON",
+                      "EVENING",
+                      null
+                    ]
+                  },
+                  "default_return_window_slot": {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": [
+                      "MORNING",
+                      "AFTERNOON",
+                      "EVENING",
+                      null
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "User fulfillment preferences saved"
+          }
+        }
+      }
+    },
     "/wishlist": {
       "post": {
         "tags": [
@@ -1097,6 +1182,214 @@
                   "description": {
                     "type": "string"
                   },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "Superheroes",
+                      "Horror & Halloween",
+                      "Historical & Fantasy",
+                      "Anime & Gaming",
+                      "Movies & TV",
+                      "Theatrical",
+                      "Sci-Fi",
+                      "Other"
+                    ]
+                  },
+                  "category_label": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 100
+                  },
+                  "pricing_mode": {
+                    "type": "string",
+                    "enum": [
+                      "PER_DAY",
+                      "PACKAGE"
+                    ]
+                  },
+                  "base_price_per_day": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "package_price": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "package_included_days": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "package_unused_day_discount": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "package_extra_day_charge": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "deposit_amount": {
+                    "type": "number"
+                  },
+                  "stock": {
+                    "type": "number"
+                  },
+                  "height_min_cm": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "height_max_cm": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "chest_max_cm": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "waist_max_cm": {
+                    "type": "number",
+                    "nullable": true
+                  },
+                  "runs_hot": {
+                    "type": "boolean",
+                    "nullable": true
+                  },
+                  "box_contents": {
+                    "type": "array",
+                    "nullable": true,
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "condition_note": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 500
+                  },
+                  "images": {
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "image_url": {
+                              "type": "string"
+                            },
+                            "slot": {
+                              "type": "string",
+                              "nullable": true,
+                              "enum": [
+                                "FRONT",
+                                "BACK",
+                                "CLOSE_UP",
+                                "EVERYTHING",
+                                null
+                              ]
+                            }
+                          },
+                          "required": [
+                            "image_url"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "fulfillment_override": {
+                    "type": "object",
+                    "nullable": true,
+                    "properties": {
+                      "outbound_mode": {
+                        "type": "string",
+                        "enum": [
+                          "PICKUP",
+                          "DELIVERY",
+                          "BOTH"
+                        ]
+                      },
+                      "return_mode": {
+                        "type": "string",
+                        "enum": [
+                          "PICKUP",
+                          "DELIVERY",
+                          "BOTH"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "outbound_mode",
+                      "return_mode"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "category"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Costume created"
+          }
+        }
+      }
+    },
+    "/vendors/costumes/{id}": {
+      "put": {
+        "tags": [
+          "Vendor"
+        ],
+        "summary": "Update costume",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "Superheroes",
+                      "Horror & Halloween",
+                      "Historical & Fantasy",
+                      "Anime & Gaming",
+                      "Movies & TV",
+                      "Theatrical",
+                      "Sci-Fi",
+                      "Other"
+                    ]
+                  },
+                  "category_label": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 100
+                  },
                   "pricing_mode": {
                     "type": "string",
                     "enum": [
@@ -1156,42 +1449,11 @@
                       "return_mode"
                     ]
                   }
-                },
-                "required": [
-                  "name"
-                ]
+                }
               }
             }
           }
         },
-        "responses": {
-          "200": {
-            "description": "Costume created"
-          }
-        }
-      }
-    },
-    "/vendors/costumes/{id}": {
-      "put": {
-        "tags": [
-          "Vendor"
-        ],
-        "summary": "Update costume",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
         "responses": {
           "200": {
             "description": "Costume updated"
@@ -1377,6 +1639,29 @@
             "in": "path"
           }
         ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "proof": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "by_hand": {
+                    "type": "string",
+                    "enum": [
+                      "true",
+                      "false"
+                    ],
+                    "description": "true skips Lalamove, for a shop that sends it itself"
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Reservation dispatched"
@@ -2482,12 +2767,12 @@
         }
       }
     },
-    "/subscriptions/subscribe": {
+    "/subscriptions/checkout": {
       "post": {
         "tags": [
           "Subscriptions"
         ],
-        "summary": "Subscribe to a plan",
+        "summary": "Start PayMongo checkout for Pro Vendor",
         "security": [
           {
             "bearerAuth": []
@@ -2499,12 +2784,15 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "planId": {
-                    "type": "number"
+                  "planName": {
+                    "type": "string",
+                    "enum": [
+                      "PRO"
+                    ]
                   }
                 },
                 "required": [
-                  "planId"
+                  "planName"
                 ]
               }
             }
@@ -2512,7 +2800,1395 @@
         },
         "responses": {
           "200": {
-            "description": "Subscribed successfully"
+            "description": "Checkout session created"
+          }
+        }
+      }
+    },
+    "/subscriptions/sync": {
+      "post": {
+        "tags": [
+          "Subscriptions"
+        ],
+        "summary": "Confirm a PayMongo subscription checkout",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reference": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reference"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Subscription checkout status"
+          }
+        }
+      }
+    },
+    "/costumes/meta": {
+      "get": {
+        "tags": [
+          "Costumes"
+        ],
+        "summary": "Categories and sizes to filter by",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "The day it is worn. It arrives the day before and goes back the day after."
+            },
+            "required": false,
+            "description": "The day it is worn. It arrives the day before and goes back the day after.",
+            "name": "wearDate",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Counts per category and the sizes in use"
+          }
+        }
+      }
+    },
+    "/costumes/snap": {
+      "get": {
+        "tags": [
+          "Costumes"
+        ],
+        "summary": "One random costume that is free that day",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "The day it is worn. It arrives the day before and goes back the day after."
+            },
+            "required": false,
+            "description": "The day it is worn. It arrives the day before and goes back the day after.",
+            "name": "wearDate",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Costume ids already shown, with commas between them"
+            },
+            "required": false,
+            "description": "Costume ids already shown, with commas between them",
+            "name": "exclude",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A costume, or null when nothing is free, and how many there are"
+          }
+        }
+      }
+    },
+    "/costumes/{id}/booked-days": {
+      "get": {
+        "tags": [
+          "Costumes"
+        ],
+        "summary": "Days that are fully booked",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Today when left out"
+            },
+            "required": false,
+            "description": "Today when left out",
+            "name": "from",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Six months on when left out"
+            },
+            "required": false,
+            "description": "Six months on when left out",
+            "name": "to",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dates only. It never says who booked them"
+          }
+        }
+      }
+    },
+    "/reservations/cart/items": {
+      "post": {
+        "tags": [
+          "Reservations"
+        ],
+        "summary": "Add a costume to the cart, with the day it is worn",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "costumeId": {
+                    "type": "number"
+                  },
+                  "wearDate": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The day it is worn. It arrives the day before and goes back the day after."
+                  },
+                  "lastWearDate": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The last day it is worn, when that is more than one day."
+                  },
+                  "fulfillment": {
+                    "type": "object",
+                    "properties": {
+                      "outbound_method": {
+                        "type": "string",
+                        "enum": [
+                          "PICKUP",
+                          "DELIVERY"
+                        ]
+                      },
+                      "return_method": {
+                        "type": "string",
+                        "enum": [
+                          "PICKUP",
+                          "DELIVERY"
+                        ]
+                      },
+                      "pickup_window_slot": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": [
+                          "MORNING",
+                          "AFTERNOON",
+                          "EVENING",
+                          null
+                        ]
+                      },
+                      "delivery_window_slot": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": [
+                          "MORNING",
+                          "AFTERNOON",
+                          "EVENING",
+                          null
+                        ]
+                      },
+                      "return_window_slot": {
+                        "type": "string",
+                        "enum": [
+                          "MORNING",
+                          "AFTERNOON",
+                          "EVENING"
+                        ]
+                      },
+                      "outbound_location": {
+                        "type": "object",
+                        "nullable": true,
+                        "properties": {
+                          "saved_location_id": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "new_location": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "contact_name": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "phone_number": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "address_line_1": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "address_line_2": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "barangay": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "city": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "province": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "postal_code": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "country": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "area": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "notes": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "is_default": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "contact_name",
+                              "phone_number",
+                              "address_line_1",
+                              "city"
+                            ]
+                          },
+                          "save_as_default": {
+                            "type": "boolean"
+                          }
+                        }
+                      },
+                      "return_location": {
+                        "type": "object",
+                        "nullable": true,
+                        "properties": {
+                          "saved_location_id": {
+                            "type": "number",
+                            "nullable": true
+                          },
+                          "new_location": {
+                            "type": "object",
+                            "nullable": true,
+                            "properties": {
+                              "label": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "contact_name": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "phone_number": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "address_line_1": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "address_line_2": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "barangay": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "city": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "province": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "postal_code": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "country": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "area": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "notes": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "is_default": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "contact_name",
+                              "phone_number",
+                              "address_line_1",
+                              "city"
+                            ]
+                          },
+                          "save_as_default": {
+                            "type": "boolean"
+                          }
+                        }
+                      },
+                      "use_same_location_for_return": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "outbound_method",
+                      "return_method",
+                      "return_window_slot"
+                    ]
+                  }
+                },
+                "required": [
+                  "costumeId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The cart booking"
+          }
+        }
+      }
+    },
+    "/reservations/{id}/disputes": {
+      "get": {
+        "tags": [
+          "Disputes"
+        ],
+        "summary": "Problems reported on a booking",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Disputes with their messages, for the renter and the shop on this booking"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Disputes"
+        ],
+        "summary": "Report a problem",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "message"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The new dispute. A booking can have one open dispute at a time"
+          }
+        }
+      }
+    },
+    "/reservations/{id}/disputes/{disputeId}/messages": {
+      "post": {
+        "tags": [
+          "Disputes"
+        ],
+        "summary": "Reply to a dispute",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "disputeId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "message"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved message"
+          }
+        }
+      }
+    },
+    "/payments/paymongo/checkout": {
+      "post": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Start a PayMongo payment",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reservationIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "reservationAdjustmentId": {
+                    "type": "number"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The PayMongo page to send the renter to. Refused when the shop takes receipts"
+          }
+        }
+      }
+    },
+    "/payments/paymongo/sync": {
+      "post": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Check a PayMongo payment",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reference": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reference"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "PAID, FAILED or PENDING"
+          }
+        }
+      }
+    },
+    "/refunds/{id}/sent": {
+      "post": {
+        "tags": [
+          "Refunds"
+        ],
+        "summary": "The shop says it sent the money back",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "proof": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "The transfer receipt"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "proof"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The refund, waiting for the renter to say it arrived"
+          }
+        }
+      }
+    },
+    "/refunds/{id}/arrived": {
+      "post": {
+        "tags": [
+          "Refunds"
+        ],
+        "summary": "The renter says the refund arrived",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The settled refund"
+          }
+        }
+      }
+    },
+    "/refunds/{id}/missing": {
+      "post": {
+        "tags": [
+          "Refunds"
+        ],
+        "summary": "The renter says the refund did not arrive",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The refund, back with the shop and in the team queue"
+          }
+        }
+      }
+    },
+    "/refunds/{id}/proof": {
+      "get": {
+        "tags": [
+          "Refunds"
+        ],
+        "summary": "The transfer receipt",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file"
+          }
+        }
+      }
+    },
+    "/reviews/my": {
+      "get": {
+        "tags": [
+          "Reviews"
+        ],
+        "summary": "Your own reviews",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reviews you wrote"
+          }
+        }
+      }
+    },
+    "/vendors/costume-images": {
+      "post": {
+        "tags": [
+          "Vendor"
+        ],
+        "summary": "Upload a costume photo",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "photo": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "A JPEG, PNG or WebP photo"
+                  }
+                },
+                "required": [
+                  "photo"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Its address, width and height. It is turned upright, made at most 2000px and loses its location data"
+          }
+        }
+      }
+    },
+    "/vendors/costumes/{id}/publish": {
+      "post": {
+        "tags": [
+          "Vendor"
+        ],
+        "summary": "Put a costume on the site",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The costume"
+          }
+        }
+      }
+    },
+    "/vendors/costumes/{id}/unpublish": {
+      "post": {
+        "tags": [
+          "Vendor"
+        ],
+        "summary": "Take a costume off the site",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The costume"
+          }
+        }
+      }
+    },
+    "/vendors/checkout-method": {
+      "put": {
+        "tags": [
+          "Vendor"
+        ],
+        "summary": "Choose how renters pay the shop",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "checkout_method": {
+                    "type": "string",
+                    "enum": [
+                      "PAYMONGO",
+                      "RECEIPT"
+                    ]
+                  }
+                },
+                "required": [
+                  "checkout_method"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved choice. Bookings that are already checked out keep the old one"
+          }
+        }
+      }
+    },
+    "/vendors/earnings": {
+      "get": {
+        "tags": [
+          "Vendor"
+        ],
+        "summary": "What the shop earned and is owed",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Balance, payouts, fee rate and one line per finished booking"
+          }
+        }
+      }
+    },
+    "/vendors/reservations/{id}/dispatch-quote": {
+      "get": {
+        "tags": [
+          "Vendor"
+        ],
+        "summary": "What a Lalamove rider costs right now",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The provider and a price, or no price"
+          }
+        }
+      }
+    },
+    "/vendors/reservations/{id}/accept-return": {
+      "post": {
+        "tags": [
+          "Vendor"
+        ],
+        "summary": "The costume came back fine",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "proof": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "A photo, if there is one"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The finished booking. The deposit goes back"
+          }
+        }
+      }
+    },
+    "/vendors/reservations/{id}/report-damage": {
+      "post": {
+        "tags": [
+          "Vendor"
+        ],
+        "summary": "The costume came back damaged",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "proof": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "A photo of the damage"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "proof",
+                  "message"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The booking with an open dispute. The deposit waits for the decision"
+          }
+        }
+      }
+    },
+    "/admin/overview": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "What is waiting for the team",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Counts and the oldest items of each queue, including what receipt shops owe SnapCos"
+          }
+        }
+      }
+    },
+    "/admin/reservations/{id}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "One booking with its money, photos and disputes",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The booking"
+          }
+        }
+      }
+    },
+    "/admin/refunds": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Refunds that need the team",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "attention",
+                "all"
+              ]
+            },
+            "required": false,
+            "name": "view",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Refunds PayMongo turned down, and shop refunds that are late"
+          }
+        }
+      }
+    },
+    "/admin/refunds/{id}/retry": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Ask PayMongo again",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The refund"
+          }
+        }
+      }
+    },
+    "/admin/refunds/{id}/settle": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Mark a refund as sent by hand",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "note"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The refund"
+          }
+        }
+      }
+    },
+    "/admin/disputes": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Disputes",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Disputes, newest first"
+          }
+        }
+      }
+    },
+    "/admin/disputes/{id}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "One dispute with all four photos",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The dispute"
+          }
+        }
+      }
+    },
+    "/admin/disputes/{id}/messages": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Write to both sides, or leave a note for the team",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string"
+                  },
+                  "internal": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "body"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved message"
+          }
+        }
+      }
+    },
+    "/admin/disputes/{id}/decision": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Decide where the money goes",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "deposit_to_shop": {
+                    "type": "number"
+                  },
+                  "rental_refund": {
+                    "type": "number"
+                  },
+                  "note": {
+                    "type": "string"
+                  },
+                  "end_booking": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "deposit_to_shop",
+                  "rental_refund",
+                  "note"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The decided dispute. Refunds start straight away"
+          }
+        }
+      }
+    },
+    "/admin/settings": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Platform settings",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The fee rate and whether deposits are on"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Change platform settings",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "platform_fee_rate": {
+                    "type": "number"
+                  },
+                  "feature_flags": {
+                    "type": "object",
+                    "properties": {
+                      "deposits_enabled": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "deposits_enabled"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The saved settings"
           }
         }
       }
