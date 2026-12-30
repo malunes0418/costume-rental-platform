@@ -138,12 +138,6 @@ export function getCostume(id: number) {
   return apiFetch<CostumeDetailResponse>(`/api/costumes/${id}`);
 }
 
-export function getAvailability(id: number, startDate: string, endDate: string) {
-  return apiFetch<{ available: boolean; left: number }>(
-    `/api/costumes/${id}/availability${toQueryString({ startDate, endDate })}`
-  );
-}
-
 /** One random costume that is free and matches the filters, avoiding the ones just shown. */
 export function snapCostume(
   query: Pick<CostumeListQuery, "q" | "category" | "size" | "wearDate">,

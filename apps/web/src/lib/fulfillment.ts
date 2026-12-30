@@ -3,12 +3,7 @@ export type FulfillmentMethod = "PICKUP" | "DELIVERY";
 
 /** Temporary product focus: hide pickup options and copy across the web app. */
 export const DELIVERY_ONLY = true;
-
-export const SELECTABLE_FULFILLMENT_MODES: FulfillmentMode[] = DELIVERY_ONLY
-  ? ["DELIVERY"]
-  : ["BOTH", "PICKUP", "DELIVERY"];
 export type FulfillmentWindowSlot = "MORNING" | "AFTERNOON" | "EVENING";
-export type PaymentPurpose = "INITIAL_RESERVATION" | "RESERVATION_ADJUSTMENT";
 export type ReservationAdjustmentStatus = "PENDING" | "PAID" | "WAIVED" | "REJECTED";
 export type ReservationFulfillmentApprovalStatus = "PENDING_VENDOR_REVIEW" | "APPROVED" | "REJECTED";
 
@@ -61,23 +56,6 @@ export type LalamoveDispatchQuote = {
 export type LalamoveDispatchQuoteResponse = {
   provider: "LALAMOVE" | "MANUAL";
   quote: LalamoveDispatchQuote | null;
-};
-
-export const FULFILLMENT_MODE_LABELS: Record<FulfillmentMode, string> = {
-  PICKUP: DELIVERY_ONLY ? "Delivery" : "Pickup only",
-  DELIVERY: DELIVERY_ONLY ? "Delivery" : "Delivery only",
-  BOTH: DELIVERY_ONLY ? "Delivery" : "Pickup or delivery"
-};
-
-export const FULFILLMENT_METHOD_LABELS: Record<FulfillmentMethod, string> = {
-  PICKUP: DELIVERY_ONLY ? "Delivery" : "Pickup",
-  DELIVERY: "Delivery"
-};
-
-export const FULFILLMENT_WINDOW_LABELS: Record<FulfillmentWindowSlot, string> = {
-  MORNING: "Morning",
-  AFTERNOON: "Afternoon",
-  EVENING: "Evening"
 };
 
 export type ServiceAreaDefinition = {
@@ -144,86 +122,6 @@ export type FulfillmentPreferencesInput = {
   default_delivery_window_slot?: FulfillmentWindowSlot | null;
   default_return_window_slot?: FulfillmentWindowSlot | null;
 };
-
-export function normalizeSavedLocationId(value: number | string | null | undefined): number | null {
-  if (value === null || value === undefined || value === "") return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-}
-
-export function hasCompleteDeliveryProfile(
-  prefs: FulfillmentPreferences | null | undefined,
-  locations: SavedLocation[]
-): boolean {
-  const locationId = normalizeSavedLocationId(prefs?.default_saved_location_id);
-  return Boolean(
-    locationId &&
-      prefs?.default_delivery_window_slot &&
-      prefs?.default_return_window_slot &&
-      locations.some((location) => location.id === locationId)
-  );
-}
-
-export function locationSelectionFromPreferences(
-  prefs: FulfillmentPreferences,
-  overrides?: {
-    saved_location_id?: number | null;
-    outbound_location?: ReservationFulfillmentLocationSelectionInput | null;
-  }
-): ReservationFulfillmentLocationSelectionInput {
-  if (overrides?.outbound_location) {
-    return overrides.outbound_location;
-  }
-
-  const savedLocationId =
-    normalizeSavedLocationId(overrides?.saved_location_id) ??
-    normalizeSavedLocationId(prefs.default_saved_location_id);
-
-  if (!savedLocationId) {
-    throw new Error("Choose a default delivery address in account settings.");
-  }
-
-  return { saved_location_id: savedLocationId };
-}
-
-export function buildFulfillmentPayloadFromPreferences(
-  prefs: FulfillmentPreferences,
-  effective: Pick<EffectiveCostumeFulfillment, "outbound_mode" | "return_mode">,
-  overrides?: {
-    saved_location_id?: number | null;
-    delivery_window_slot?: FulfillmentWindowSlot;
-    return_window_slot?: FulfillmentWindowSlot;
-    outbound_location?: ReservationFulfillmentLocationSelectionInput | null;
-    return_location?: ReservationFulfillmentLocationSelectionInput | null;
-  }
-): ReservationFulfillmentSelectionInput {
-  const { outbound_method, return_method, use_same_location_for_return } =
-    resolveDeliveryBookingMethods(effective);
-  const deliverySlot = overrides?.delivery_window_slot ?? prefs.default_delivery_window_slot!;
-  const returnSlot = overrides?.return_window_slot ?? prefs.default_return_window_slot!;
-  const locationSelection = locationSelectionFromPreferences(prefs, overrides);
-
-  const payload: ReservationFulfillmentSelectionInput = {
-    outbound_method,
-    return_method,
-    return_window_slot: returnSlot,
-    return_location: null,
-    use_same_location_for_return
-  };
-
-  if (outbound_method === "DELIVERY") {
-    payload.delivery_window_slot = deliverySlot;
-    payload.outbound_location = locationSelection;
-  } else {
-    payload.pickup_window_slot = deliverySlot;
-  }
-
-  if (return_method === "DELIVERY" && !use_same_location_for_return) {
-    payload.return_location = overrides?.return_location ?? locationSelection;
-  }
-
-  return payload;
-}
 
 export type VendorFulfillmentSettings = {
   id: number;
@@ -392,21 +290,6 @@ export function fulfillmentFeesForBookingMethods(
   return outboundFee + returnFee;
 }
 
-export function narrowingOptionsForMode(mode: FulfillmentMode) {
-  if (DELIVERY_ONLY) {
-    return ["DELIVERY"] as FulfillmentMode[];
-  }
-
-  if (mode === "PICKUP") {
-    return ["PICKUP"] as FulfillmentMode[];
-  }
-  if (mode === "DELIVERY") {
-    return ["DELIVERY"] as FulfillmentMode[];
-  }
-
-  return ["BOTH", "PICKUP", "DELIVERY"] as FulfillmentMode[];
-}
-
 export function inferFulfillmentWindowSlot(
   start?: string | null,
   end?: string | null
@@ -423,44 +306,4 @@ export function inferFulfillmentWindowSlot(
   if (startHour === 17 && endHour === 20) return "EVENING";
 
   return null;
-}
-
-export function locationMatchesServiceArea(
-  location: Pick<LocationSnapshot, "area" | "city" | "province"> | null | undefined,
-  serviceArea: ServiceAreaDefinition
-) {
-  if (!location) return false;
-
-  const normalize = (value?: string | null) => value?.trim().toLocaleLowerCase() || null;
-  const locationArea = normalize(location.area);
-  const locationCity = normalize(location.city);
-  const locationProvince = normalize(location.province);
-  const serviceLabel = normalize(serviceArea.label);
-  const serviceAreaValue = normalize(serviceArea.area);
-  const serviceCity = normalize(serviceArea.city);
-  const serviceProvince = normalize(serviceArea.province);
-
-  if (serviceAreaValue && locationArea === serviceAreaValue) return true;
-  if (serviceCity && locationCity === serviceCity) return true;
-  if (serviceProvince && locationProvince === serviceProvince) return true;
-  if (serviceLabel && (locationArea === serviceLabel || locationCity === serviceLabel)) return true;
-
-  return false;
-}
-
-export function isLocationOutsideServiceAreas(
-  location: Pick<LocationSnapshot, "area" | "city" | "province"> | null | undefined,
-  serviceAreas: ServiceAreaDefinition[] | null | undefined
-) {
-  if (!location || !serviceAreas?.length) return false;
-  return !serviceAreas.some((area) => locationMatchesServiceArea(location, area));
-}
-
-export function formatLocationSummary(location: LocationSnapshot | null | undefined) {
-  if (!location) return "Location pending";
-
-  const headline = location.label || location.area || location.city || "Saved location";
-  const line = [location.address_line_1, location.barangay, location.city].filter(Boolean).join(", ");
-
-  return line ? `${headline} - ${line}` : headline;
 }

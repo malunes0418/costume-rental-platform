@@ -13,7 +13,6 @@ import { CostumeImage } from "../models/CostumeImage";
 import { User } from "../models/User";
 import { VendorProfile } from "../models/VendorProfile";
 import { Reservation } from "../models/Reservation";
-import type { CostumeImageRef } from "../domain/costumeImage";
 import { getPagination } from "../utils/pagination";
 import { HandoffService } from "./HandoffService";
 import { NotificationService } from "./NotificationService";
@@ -57,7 +56,7 @@ function presentInventoryCostume(costume: Costume) {
       vendor_status?: string;
       VendorProfile?: { business_name?: string | null; bio?: string | null } | null;
     } | null;
-    CostumeImages?: CostumeImageRef[];
+    CostumeImages?: { image_url?: string | null; is_primary?: boolean | null }[];
   };
   const owner = json.owner;
   const { owner: _owner, ...rest } = json;
