@@ -128,11 +128,15 @@ The idea: the spark opens a new look.
 - **The snap.** The hand winds back when you ask. Once the photo is ready it snaps, and a gold-rimmed spark grows from the fingertips with the next costume inside it. The name follows, word by word. About 0.65 seconds.
 - **The door, on phones.** The hand button in the tab bar opens the same spark across the whole screen and grows into the big hand. Close sends it back into the button, faster than it opened.
 - **The curtain.** On the first load only, the solid coral screen lifts to the gold hem. The first snap waits for it.
+- **"It worked".** Three moments get the hand and the spark too. They play once, only after the server says yes, and nothing waits for them.
+  - *In the cart.* The way to pay opens through a gold spark, over the button that was pressed. If the count in the header goes up, it throws one spark.
+  - *Paid.* The hand winds back while we check with PayMongo and snaps when the money is in. With a receipt, the gold card is the spark: it opens from the hand's fingertips, and the page goes to it first if it's out of sight.
+  - *Snap saved.* The photo opens out of its gold slot. The message at the top holds up the photo as well, because the slot can be further down or on another page. Bad news, such as damage or no rider, stays plain.
 - **Small answers.** Buttons press in slightly. The tab underline draws itself, a saved spark pops, new content rises 8px. On phones the tab bar hand snaps once per visit.
 - Nothing loops, and nothing moves out of the way when a longer name lands: the home page and the phone snap page keep room for a three-line name.
-- With "reduce motion" on, nothing travels. A new look, the curtain and the door change with a short fade.
+- With "reduce motion" on, nothing travels. A new look, the three answers, the curtain and the door change with a short fade.
 
-Only the opening spark uses `clip-path`, and it stays inside the photo except for the door.
+Only the opening spark (`.spark-iris`) uses `clip-path`, and it stays inside the thing it opens except for the door. Something that opens sets `--spark-x`, `--spark-y`, `--spark-to` and `--spark-trail` in its style. If the shape stays on afterwards, `--spark-to` has to reach past the far corner at every width.
 
 ## 8. For everyone
 

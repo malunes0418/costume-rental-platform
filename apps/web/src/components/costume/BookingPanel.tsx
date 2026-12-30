@@ -6,6 +6,7 @@ import { useRef } from "react";
 import { BookedDaysNotice } from "@/components/snap/BookedDaysNotice";
 import { DateTrio } from "@/components/snap/DateTrio";
 import { MoneyRows } from "@/components/snap/PayPanel";
+import { SparkLink } from "@/components/snap/SparkLink";
 import { WearCalendar, isWearable } from "@/components/snap/WearCalendar";
 import { WearDays } from "@/components/snap/WearPicker";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -62,6 +63,9 @@ type BookingPanelProps = {
   onRetryTaken?: () => Promise<unknown>;
   /** These exact days are already in the cart. */
   inCart: boolean;
+  /** They went in a moment ago, so the button opens into the way to pay. */
+  justAdded: boolean;
+  onOpened: () => void;
   busy: boolean;
   onAdd: () => void;
   isOwn: boolean;
@@ -79,6 +83,8 @@ export function BookingPanel({
   onWearDays,
   onRetryTaken,
   inCart,
+  justAdded,
+  onOpened,
   busy,
   onAdd,
   isOwn,
@@ -157,9 +163,15 @@ export function BookingPanel({
             This one&apos;s yours. Edit it
           </Link>
         ) : inCart ? (
-          <Link href="/cart" className={cn(buttonVariants({ size: "lg" }), "w-full")}>
+          <SparkLink
+            href="/cart"
+            before={`Snap it up for ${shortDay(wear)}`}
+            fresh={justAdded}
+            onOpened={onOpened}
+            linkClassName={buttonVariants({ size: "lg" })}
+          >
             It&apos;s in your cart. Go pay
-          </Link>
+          </SparkLink>
         ) : (
           <Button data-testid="reserve-cta" size="lg" className="w-full" disabled={!free || busy} onClick={onAdd}>
             {free ? `Snap it up for ${shortDay(wear)}` : `Booked on ${shortDay(wear)}`}

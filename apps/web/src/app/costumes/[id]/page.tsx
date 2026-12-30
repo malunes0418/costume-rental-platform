@@ -13,6 +13,7 @@ import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { CurvedHem } from "@/components/snap/art";
 import { CostumeTile } from "@/components/snap/CostumeTile";
 import { SaveButton } from "@/components/snap/SaveButton";
+import { SparkLink } from "@/components/snap/SparkLink";
 import { isWearable } from "@/components/snap/WearCalendar";
 import { MAX_WEAR_DAYS } from "@/components/snap/WearPicker";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -161,6 +162,8 @@ export default function CostumePage() {
   const [calendar, setCalendar] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<{ wear: IsoDay; wearDays: number } | null>(null);
+  /** Only until the button has opened, so coming back to the same day doesn't play it again. */
+  const [justAdded, setJustAdded] = useState(false);
   const [bookingError, setBookingError] = useState<string | null>(null);
   const messageHandled = useRef(false);
 
@@ -212,12 +215,14 @@ export default function CostumePage() {
     setPicked(day);
     setCalendar(null);
     setBookingError(null);
+    setJustAdded(false);
     if (!isWearable(day, taken, wearDays)) setWearDays(1);
   }
 
   function changeDays(days: number) {
     setWearDays(days);
     setBookingError(null);
+    setJustAdded(false);
   }
 
   async function add() {
@@ -232,6 +237,7 @@ export default function CostumePage() {
     try {
       await addCostumeToCart(id, wear, wearDays > 1 ? addDays(wear, wearDays - 1) : undefined);
       setAdded({ wear, wearDays });
+      setJustAdded(true);
       triggerRefresh();
       toast(`${costume?.name} is in your cart for ${shortDay(wear)}.`, {
         action: { label: "Go to cart", onClick: () => router.push("/cart") }
@@ -309,9 +315,16 @@ export default function CostumePage() {
             </span>
           </a>
           {inCart ? (
-            <Link href="/cart" className={barButton}>
+            <SparkLink
+              href="/cart"
+              before="Snap it up"
+              fresh={justAdded}
+              onOpened={() => setJustAdded(false)}
+              className="shrink-0"
+              linkClassName={barButton}
+            >
               Go pay
-            </Link>
+            </SparkLink>
           ) : free ? (
             <Button className={barButton} disabled={busy} onClick={add}>
               Snap it up
@@ -397,6 +410,8 @@ export default function CostumePage() {
               onWearDays={changeDays}
               onRetryTaken={page.takenFailed ? refreshTaken : undefined}
               inCart={inCart}
+              justAdded={justAdded}
+              onOpened={() => setJustAdded(false)}
               busy={busy}
               onAdd={add}
               isOwn={isOwn}

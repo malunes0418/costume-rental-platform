@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { PhotoField } from "@/components/snap/PhotoField";
 import { SnapDialog } from "@/components/snap/SnapDialog";
+import { snapSaved } from "@/components/snap/SnapSaved";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -247,7 +248,7 @@ function PackDialog({ job, onClose, onDone }: StepProps) {
       onClose={onClose}
       onSubmit={async (photo) => {
         await dispatchReservation(reservation.id, photo, lalamove && !books);
-        toast(pickup ? `${renter} knows it's ready.` : `${renter} knows it's coming.`);
+        snapSaved(photo, pickup ? `${renter} knows it's ready.` : `${renter} knows it's coming.`);
         await onDone();
       }}
     >
@@ -379,7 +380,7 @@ function ReturnDialog({ job, onClose, onDone, damaged }: StepProps & { damaged: 
       onClose={onClose}
       onSubmit={async (photo) => {
         await acceptReturn(reservation.id, photo);
-        toast("Finished. It's ready for the next one.");
+        snapSaved(photo, "Finished. It's ready for the next one.");
         await onDone();
       }}
     />

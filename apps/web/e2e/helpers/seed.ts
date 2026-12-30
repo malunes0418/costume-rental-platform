@@ -45,6 +45,7 @@ export const COSTUMES = {
   mandalorian: { id: 25, name: "Mandalorian Armor", shop: "Alice's Wardrobe" },
   miles: { id: 2, name: "Spider-Man Miles Morales", shop: "Cosplay Crafters" },
   captain: { id: 14, name: "Captain America", shop: "Cosplay Crafters" },
+  knight: { id: 3, name: "Medieval Knight Armor", shop: "Fantasy Threads" },
   deadpool: { id: 26, name: "Deadpool Mercenary", shop: "Cosplay Crafters" }
 } as const;
 

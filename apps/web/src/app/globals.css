@@ -258,7 +258,8 @@
     animation-delay: calc(min(var(--deal, 0), 7) * 25ms);
   }
 
-  /* A new look opens from the fingertips, just inside the top right corner of the print. */
+  /* A new look opens from the fingertips, just inside the top right corner of the print.
+     Anything else that opens sets where from and how far in its style. */
   .spark-iris {
     --spark-x: 97%;
     --spark-y: 14%;
@@ -266,15 +267,15 @@
     animation: spark-open 0.6s var(--ease-open) both;
   }
 
-  /* The photo trails the gold, which leaves a rim like the one on the hem. */
+  /* What opens trails the gold, which leaves a rim like the one on the hem. */
   .spark-iris-look {
-    animation-delay: 45ms;
+    animation-delay: var(--spark-trail, 45ms);
   }
 
   .name-in {
     display: inline-block;
     animation: name-in 0.2s var(--ease-snap) both;
-    animation-delay: calc(120ms + var(--word, 0) * 80ms);
+    animation-delay: calc(var(--name-wait, 120ms) + var(--word, 0) * 80ms);
   }
 
   /* The first load is a solid coral screen. This lifts it off the costumes. The drop is from the

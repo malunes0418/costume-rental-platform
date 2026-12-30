@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { SnapHand } from "@/components/snap/art";
+import { SnapHand, SnapRays } from "@/components/snap/art";
 import type { HeaderTone } from "@/components/snap/SnapHeader";
+import { NameIn } from "@/components/snap/SnapPrint";
 import { Stage } from "@/components/snap/Stage";
 import { buttonVariants } from "@/components/ui/button";
 import { settlePayMongoReturn, type PaymentView } from "@/lib/paymongoReturnView";
+import { cn } from "@/lib/utils";
 
 const MAX_CHECKS = 5;
 const CHECK_EVERY_MS = 2000;
@@ -26,6 +28,26 @@ type PaymentReturnProps = {
 /** Development only: `?preview=paid` shows a state without paying. */
 function previewOf(value: string | null) {
   return process.env.NODE_ENV === "development" ? (VIEWS.find((view) => view === value) ?? null) : null;
+}
+
+/** Winds back while we ask, and only lets go once the payment is in. */
+function PayingHand({ paid }: { paid: boolean }) {
+  return (
+    <div className="relative -mb-8 pr-10 pt-10 sm:pr-14 sm:pt-14">
+      {paid ? (
+        <SnapRays className="absolute left-[13px] top-0 h-[64px] w-[87px] origin-[43px_19px] animate-spark-pop sm:left-[22px] sm:h-[102px] sm:w-[139px] sm:origin-[70px_30px]" />
+      ) : null}
+      <SnapHand
+        key={paid ? "paid" : "asking"}
+        className={cn(
+          "h-40 origin-[15%_100%] sm:h-64",
+          paid
+            ? "animate-hand-snap"
+            : "rotate-[16deg] transition-[rotate] duration-150 ease-(--ease-snap) starting:rotate-0 motion-reduce:rotate-0"
+        )}
+      />
+    </div>
+  );
 }
 
 /** Where PayMongo sends people back to. It never says "paid" until our server has checked. */
@@ -76,9 +98,18 @@ export function PaymentReturn({ check, copy, tone = "coral" }: PaymentReturnProp
       <Stage
         live
         tone={tone}
-        title={title}
+        title={
+          view === "paid" ? (
+            // Nothing stands in for the title here, so the first word doesn't wait for the hand.
+            <span className="[--name-wait:0ms]">
+              <NameIn>{title}</NameIn>
+            </span>
+          ) : (
+            title
+          )
+        }
         lead={body}
-        aside={happy ? <SnapHand className="-mb-8 h-40 sm:h-64" /> : null}
+        aside={happy ? <PayingHand paid={view === "paid"} /> : null}
       >
         <Link href={href} className={buttonVariants({ variant: tone === "coral" ? "ink" : "default", size: "lg" })}>
           {action}
