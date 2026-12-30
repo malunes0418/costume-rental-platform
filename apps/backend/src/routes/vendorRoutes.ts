@@ -46,6 +46,9 @@ router.post("/costumes/:id/unpublish", ensureApprovedVendor, (req, res) => vendo
 router.get("/fulfillment-settings", (req, res) => fulfillmentController.getVendorSettings(req, res));
 router.put("/fulfillment-settings", (req, res) => fulfillmentController.upsertVendorSettings(req, res));
 
+router.get("/earnings", ensureApprovedVendor, (req, res) => vendorController.getEarnings(req, res));
+router.put("/checkout-method", (req, res) => vendorController.setCheckoutMethod(req, res));
+
 router.get("/reservations", ensureApprovedVendor, (req, res) => vendorController.listReservations(req, res));
 router.post("/payments/review", ensureApprovedVendor, (req, res) => vendorController.reviewPayment(req, res));
 router.post("/reservations/:id/approve", ensureApprovedVendor, (req, res) => vendorController.approveReservation(req, res));

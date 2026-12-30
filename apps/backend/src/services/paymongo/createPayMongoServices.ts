@@ -3,6 +3,7 @@ import { PaymentService } from "../PaymentService";
 import { PayMongoCheckoutService } from "./PayMongoCheckoutService";
 import { PayMongoClient } from "./PayMongoClient";
 import { PayMongoSubscriptionService } from "./PayMongoSubscriptionService";
+import { refundService } from "../refunds/refundServiceSingleton";
 import { readPayMongoConfig } from "./payMongoConfig";
 
 export function createPayMongoCheckoutService() {
@@ -12,7 +13,8 @@ export function createPayMongoCheckoutService() {
     new PayMongoClient(config),
     new PaymentService(notificationService),
     notificationService,
-    config
+    config,
+    refundService
   );
 }
 

@@ -7,6 +7,8 @@ export type PlatformFeatureFlags = {
   moderation_enabled: boolean;
   disputes_enabled: boolean;
   payouts_enabled: boolean;
+  /** Off until a real PayMongo payment and refund have been tested. */
+  deposits_enabled: boolean;
 };
 
 export type PlatformSettingsView = {
@@ -17,7 +19,8 @@ export type PlatformSettingsView = {
 const DEFAULT_FLAGS: PlatformFeatureFlags = {
   moderation_enabled: true,
   disputes_enabled: true,
-  payouts_enabled: true
+  payouts_enabled: true,
+  deposits_enabled: false
 };
 
 function asNumber(value: unknown, fallback: number) {
@@ -30,7 +33,8 @@ function asFlags(value: unknown): PlatformFeatureFlags {
   return {
     moderation_enabled: obj.moderation_enabled !== false,
     disputes_enabled: obj.disputes_enabled !== false,
-    payouts_enabled: obj.payouts_enabled !== false
+    payouts_enabled: obj.payouts_enabled !== false,
+    deposits_enabled: obj.deposits_enabled === true
   };
 }
 
@@ -50,6 +54,11 @@ export class PlatformSettingsService {
     const rate = asNumber(row.value, DEFAULT_PLATFORM_FEE_RATE);
     if (rate < 0 || rate > 1) return DEFAULT_PLATFORM_FEE_RATE;
     return rate;
+  }
+
+  async areDepositsEnabled(): Promise<boolean> {
+    const row = await PlatformSetting.findOne({ where: { key: "feature_flags" } });
+    return asFlags(row?.value).deposits_enabled;
   }
 
   async update(

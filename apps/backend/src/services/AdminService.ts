@@ -2,7 +2,6 @@ import { Op, type Order, type WhereOptions } from "sequelize";
 import {
   assertReservationTransition,
   deriveVendorReservationStatus,
-  isPreWithRenterStatus,
   isReservationStatus
 } from "../domain/reservationLifecycle";
 import { presentFulfillmentHandoffProofs } from "../domain/handoffProofs";
@@ -15,6 +14,10 @@ import { VendorProfile } from "../models/VendorProfile";
 import { Reservation } from "../models/Reservation";
 import { pickPrimaryCostumeImageUrl, type CostumeImageRef } from "../domain/costumeImage";
 import { getPagination } from "../utils/pagination";
+import { HandoffService } from "./HandoffService";
+import { NotificationService } from "./NotificationService";
+import { bookingCancellationService } from "./refunds/bookingCancellationSingleton";
+import { shopIdForReservation } from "./reservationOwner";
 import { adminAuditService } from "./AdminAuditService";
 import type { AdminInventoryListQuery, AdminOverviewResponse } from "../dto/admin.dto";
 
@@ -185,15 +188,27 @@ export class AdminService {
     });
   }
 
+  private handoffService = new HandoffService();
+  private notificationService = new NotificationService();
+
+  private async notifyBothSidesOfCancel(reservation: Reservation) {
+    const shopId = await shopIdForReservation(reservation.id);
+    for (const userId of [reservation.user_id, shopId]) {
+      if (!userId) continue;
+      await this.notificationService.create(
+        userId,
+        "RESERVATION_CANCELLED",
+        "Reservation cancelled",
+        `SnapCos cancelled reservation #${reservation.id}. Anything paid goes back to the renter.`
+      );
+    }
+  }
+
   async updateReservationStatus(reservationId: number, status: string, actorId: number, reason?: string) {
     const reservation = await Reservation.findByPk(reservationId);
     if (!reservation) throw new Error("Reservation not found");
     if (!isReservationStatus(status)) {
       throw new Error("Invalid reservation status");
-    }
-
-    if (status === "CANCELLED" && !isPreWithRenterStatus(reservation.status)) {
-      throw new Error("Admin can only cancel reservations before the costume is with the renter");
     }
 
     if (reservation.status === "PENDING_PAYMENT" && status === "PENDING_VENDOR_REVIEW") {
@@ -205,10 +220,22 @@ export class AdminService {
       vendor_status: reservation.vendor_status
     };
 
-    assertReservationTransition(reservation.status, status, "Reservation");
-    reservation.status = status;
-    reservation.vendor_status = deriveVendorReservationStatus(status, reservation.vendor_status);
-    await reservation.save();
+    if (status === "CANCELLED") {
+      // Ending a booking also returns its money, so it goes through the same path as a renter's cancel.
+      const ended = await bookingCancellationService.cancelByAdmin(actorId, reservationId);
+      reservation.set({ status: ended.reservation.status, vendor_status: ended.reservation.vendor_status });
+      await this.notifyBothSidesOfCancel(ended.reservation);
+    } else if (status === "REJECTED_BY_VENDOR") {
+      throw new Error("Only the shop can decline a booking. Cancel it instead, and the renter is refunded.");
+    } else if (status === "COMPLETED") {
+      const completed = await this.handoffService.completeReturned(reservationId, actorId);
+      reservation.set({ status: completed.status, vendor_status: completed.vendor_status });
+    } else {
+      assertReservationTransition(reservation.status, status, "Reservation");
+      reservation.status = status;
+      reservation.vendor_status = deriveVendorReservationStatus(status, reservation.vendor_status);
+      await reservation.save();
+    }
 
     await adminAuditService.record({
       actorId,

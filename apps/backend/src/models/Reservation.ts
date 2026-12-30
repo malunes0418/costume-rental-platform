@@ -4,6 +4,12 @@ import {
   type ReservationStatus,
   type ReservationVendorStatus
 } from "../domain/reservationLifecycle";
+import {
+  CHECKOUT_METHODS,
+  DEPOSIT_STATUSES,
+  type CheckoutMethod,
+  type DepositStatus
+} from "../domain/bookingMoney";
 import type { ReservationFulfillmentAttributes } from "./ReservationFulfillment";
 
 export interface ReservationAttributes {
@@ -11,7 +17,12 @@ export interface ReservationAttributes {
   user_id: number;
   status: ReservationStatus;
   vendor_status: ReservationVendorStatus;
+  /** Rental and courier. The refundable deposit is kept apart in `deposit_amount`. */
   total_price: number;
+  deposit_amount: number;
+  deposit_status: DepositStatus;
+  /** Copied from the shop at checkout, so later settings changes never affect this booking. */
+  checkout_method: CheckoutMethod | null;
   currency: string;
   start_date: string | null;
   end_date: string | null;
@@ -21,7 +32,7 @@ export interface ReservationAttributes {
 }
 
 export interface ReservationCreationAttributes
-  extends Optional<ReservationAttributes, "id" | "status" | "vendor_status" | "total_price" | "currency"> {}
+  extends Optional<ReservationAttributes, "id" | "status" | "vendor_status" | "total_price" | "deposit_amount" | "deposit_status" | "checkout_method" | "currency"> {}
 
 export class Reservation extends Model<ReservationAttributes, ReservationCreationAttributes> implements ReservationAttributes {
   public id!: number;
@@ -29,6 +40,9 @@ export class Reservation extends Model<ReservationAttributes, ReservationCreatio
   public status!: ReservationStatus;
   public vendor_status!: ReservationVendorStatus;
   public total_price!: number;
+  public deposit_amount!: number;
+  public deposit_status!: DepositStatus;
+  public checkout_method!: CheckoutMethod | null;
   public currency!: string;
   public start_date!: string;
   public end_date!: string;
@@ -64,6 +78,9 @@ Reservation.init(
       defaultValue: "NOT_REQUIRED"
     },
     total_price: { type: DataTypes.DECIMAL(10, 2), allowNull: false, defaultValue: 0 },
+    deposit_amount: { type: DataTypes.DECIMAL(10, 2), allowNull: false, defaultValue: 0 },
+    deposit_status: { type: DataTypes.ENUM(...DEPOSIT_STATUSES), allowNull: false, defaultValue: "NONE" },
+    checkout_method: { type: DataTypes.ENUM(...CHECKOUT_METHODS), allowNull: true },
     currency: { type: DataTypes.STRING(10), allowNull: false, defaultValue: "PHP" },
     start_date: { type: DataTypes.DATEONLY, allowNull: true },
     end_date: { type: DataTypes.DATEONLY, allowNull: true },

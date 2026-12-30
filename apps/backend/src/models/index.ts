@@ -32,6 +32,12 @@ import { DisputeMessage } from "./DisputeMessage";
 import { VendorEarningEntry } from "./VendorEarningEntry";
 import { VendorPayout } from "./VendorPayout";
 import { PlatformSetting } from "./PlatformSetting";
+import { Refund } from "./Refund";
+
+Reservation.hasMany(Refund, { foreignKey: "reservation_id", as: "refunds" });
+Refund.belongsTo(Reservation, { foreignKey: "reservation_id", as: "reservation" });
+Payment.hasMany(Refund, { foreignKey: "payment_id", as: "refunds" });
+Refund.belongsTo(Payment, { foreignKey: "payment_id", as: "payment" });
 
 Reservation.hasMany(DeliveryOrder, { foreignKey: "reservation_id", as: "deliveryOrders" });
 DeliveryOrder.belongsTo(Reservation, { foreignKey: "reservation_id" });

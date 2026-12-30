@@ -23,6 +23,11 @@ import { ReservationItem } from "../models/ReservationItem";
 import { User } from "../models/User";
 import { VendorProfile } from "../models/VendorProfile";
 import { VendorPaymentMethod } from "../models/VendorPaymentMethod";
+import { sequelize } from "../config/db";
+import { isCheckoutMethod } from "../domain/bookingMoney";
+import { readPayMongoConfig } from "./paymongo/payMongoConfig";
+import { bookingCancellationService } from "./refunds/bookingCancellationSingleton";
+import { presentRefundForParticipants } from "./refunds/RefundService";
 import { NotificationService } from "./NotificationService";
 import {
   normalizeCostumePricingConfig,
@@ -49,6 +54,7 @@ type BlockingReason =
   | "PAYMENT_DETAILS_REQUIRED";
 
 type VendorCapabilityResponse = {
+  paymongo_available: boolean;
   profile: VendorProfile | null;
   status: VendorStatus;
   vendorStatus: VendorStatus;
@@ -92,7 +98,7 @@ export class VendorService {
   private buildCapabilities(
     status: VendorStatus,
     hasPaymentMethod = false
-  ): Omit<VendorCapabilityResponse, "profile" | "status" | "vendorStatus"> {
+  ): Omit<VendorCapabilityResponse, "paymongo_available" | "profile" | "status" | "vendorStatus"> {
     if (status === "APPROVED") {
       if (!hasPaymentMethod) {
         return {
@@ -378,6 +384,7 @@ export class VendorService {
       profile: safeProfile as any,
       status: user.vendor_status,
       vendorStatus: user.vendor_status,
+      paymongo_available: readPayMongoConfig().enabled,
       ...capabilities
     };
   }
@@ -515,7 +522,8 @@ export class VendorService {
           attributes: ["id", "name", "email"]
         },
         { association: "fulfillment" },
-        { association: "adjustments" }
+        { association: "adjustments" },
+        { association: "refunds" }
       ],
       order: [["created_at", "DESC"]]
     });
@@ -530,7 +538,7 @@ export class VendorService {
       : [];
 
     return reservations.map((reservation) => {
-      const reservationJson = reservation.toJSON();
+      const reservationJson = reservation.toJSON() as any;
       const matchingPayments = payments
         .filter((payment) =>
           Array.isArray(payment.reservation_ids) &&
@@ -544,46 +552,63 @@ export class VendorService {
       return {
         ...reservationJson,
         fulfillment: presentFulfillmentHandoffProofs(reservation.id, reservationJson.fulfillment),
+        refunds: (reservationJson.refunds ?? []).map(presentRefundForParticipants),
         payments: matchingPayments
       };
     });
   }
 
-  async updateReservationStatus(vendorId: number, reservationId: number, status: "CONFIRMED" | "REJECTED_BY_VENDOR") {
-    const { reservation, ownsItem } = await this.findReservationForParticipant(reservationId, vendorId);
+  async approveReservation(vendorId: number, reservationId: number) {
+    const { ownsItem } = await this.findReservationForParticipant(reservationId, vendorId);
     if (!ownsItem) {
       throw new Error("Reservation not found or unauthorized");
     }
 
-    assertReservationTransition(reservation.status, status, "Reservation");
-    await assertInitialPaymentApprovedForVendorReview(reservation);
+    const reservation = await sequelize.transaction(async (transaction) => {
+      const locked = await Reservation.findByPk(reservationId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!locked) throw new Error("Reservation not found or unauthorized");
+      assertReservationTransition(locked.status, "CONFIRMED", "Reservation");
+      if (locked.status === "AWAITING_SURCHARGE_PAYMENT") {
+        throw new Error(
+          "Cannot confirm while a surcharge is pending. Waive the surcharge or wait for the renter to pay it."
+        );
+      }
+      await assertInitialPaymentApprovedForVendorReview(locked);
+      locked.status = "CONFIRMED";
+      locked.vendor_status = deriveVendorReservationStatus(locked.status, locked.vendor_status);
+      await locked.save({ transaction });
+      return locked;
+    });
 
-    if (status === "CONFIRMED" && reservation.status === "AWAITING_SURCHARGE_PAYMENT") {
-      throw new Error(
-        "Cannot confirm while a surcharge is pending. Waive the surcharge or wait for the renter to pay it."
-      );
-    }
-
-    reservation.status = status;
-    reservation.vendor_status = deriveVendorReservationStatus(status, reservation.vendor_status);
-    await reservation.save();
-
-    await this.updateFulfillmentApproval(
-      reservation.id,
-      status === "CONFIRMED" ? "APPROVED" : "REJECTED",
-      status === "REJECTED_BY_VENDOR" ? "Vendor declined the fulfillment request." : null
-    );
-
+    await this.updateFulfillmentApproval(reservation.id, "APPROVED", null);
     await this.notificationService.create(
       reservation.user_id,
       "RESERVATION_VENDOR_REVIEW",
-      status === "CONFIRMED" ? "Reservation approved" : "Reservation declined",
-      status === "CONFIRMED"
-        ? `Your fulfillment request for reservation #${reservation.id} has been approved by the vendor.`
-        : `Your fulfillment request for reservation #${reservation.id} was declined by the vendor.`
+      "Reservation approved",
+      `Your fulfillment request for reservation #${reservation.id} has been approved by the vendor.`
     );
-
     return (await this.hydrateReservationForVendor(vendorId, reservation.id)) || reservation;
+  }
+
+  async declineReservation(vendorId: number, reservationId: number) {
+    const { reservation } = await bookingCancellationService.declineByShop(vendorId, reservationId);
+    await this.updateFulfillmentApproval(reservation.id, "REJECTED", "Vendor declined the fulfillment request.");
+    await this.notificationService.create(
+      reservation.user_id,
+      "RESERVATION_VENDOR_REVIEW",
+      "Reservation declined",
+      `The shop couldn't take reservation #${reservation.id}. Everything you paid is being refunded.`
+    );
+    return (await this.hydrateReservationForVendor(vendorId, reservation.id)) || reservation;
+  }
+
+  async setCheckoutMethod(userId: number, method: unknown) {
+    if (!isCheckoutMethod(method)) throw new Error("Choose PayMongo or receipt");
+    const profile = await VendorProfile.findOne({ where: { user_id: userId } });
+    if (!profile) throw new Error("Shop profile not found");
+    profile.checkout_method = method;
+    await profile.save();
+    return { checkout_method: profile.checkout_method, paymongo_available: readPayMongoConfig().enabled };
   }
 
   async requestReservationSurcharge(

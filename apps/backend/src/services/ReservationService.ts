@@ -30,6 +30,9 @@ import {
 } from "../utils/rentalDates";
 import { loadBookedByDay, peakBooked } from "./costumeAvailability";
 import { FulfillmentService } from "./FulfillmentService";
+import { checkoutMethodForShop, depositDue, effectiveCheckoutMethod } from "./checkoutTerms";
+import { bookingCancellationService } from "./refunds/bookingCancellationSingleton";
+import { presentRefundForParticipants } from "./refunds/RefundService";
 import { HandoffService } from "./HandoffService";
 import { presentFulfillmentHandoffProofs } from "../domain/handoffProofs";
 
@@ -73,7 +76,7 @@ export class ReservationService {
                 {
                   association: "owner",
                   attributes: ["id", "name"],
-                  include: [{ model: VendorProfile, attributes: ["business_name"] }]
+                  include: [{ model: VendorProfile, attributes: ["business_name", "checkout_method"] }]
                 }
               ]
             }
@@ -416,6 +419,9 @@ export class ReservationService {
       for (const item of items) {
         await this.assertAvailable(item.costume_id, found.start_date, found.end_date, item.quantity, transaction);
       }
+      const shopId = Number((items[0] as ReservationItem & { Costume?: Costume }).Costume?.owner_id);
+      found.checkout_method = await checkoutMethodForShop(shopId);
+      found.deposit_amount = await depositDue(items);
       found.status = "PENDING_PAYMENT";
       found.vendor_status = deriveVendorReservationStatus("PENDING_PAYMENT", found.vendor_status);
       await found.save({ transaction });
@@ -458,18 +464,27 @@ export class ReservationService {
           ]
         },
         { association: "fulfillment" },
-        { association: "adjustments" }
+        { association: "adjustments" },
+        { association: "refunds" }
       ],
       order: [["created_at", "DESC"]]
     });
 
-    return reservations.map((reservation) => {
-      const json = reservation.toJSON();
+    return Promise.all(reservations.map(async (reservation) => {
+      const json = reservation.toJSON() as any;
       return {
         ...json,
+        // Cart rows show what checkout will copy onto the booking.
+        ...(reservation.status === "CART"
+          ? {
+              checkout_method: effectiveCheckoutMethod(json.items?.[0]?.Costume?.owner?.VendorProfile?.checkout_method),
+              deposit_amount: await depositDue(json.items ?? [])
+            }
+          : {}),
+        refunds: (json.refunds ?? []).map(presentRefundForParticipants),
         fulfillment: presentFulfillmentHandoffProofs(reservation.id, json.fulfillment)
       };
-    });
+    }));
   }
 
   async removeReservation(userId: number, reservationId: number) {
@@ -515,8 +530,8 @@ export class ReservationService {
   }
 
   async cancelReservation(userId: number, reservationId: number) {
-    const reservation = await this.handoffService.cancelReservationByRenter(userId, reservationId);
-    return this.loadReservationWithItems(reservation.id);
+    await bookingCancellationService.cancelByRenter(userId, reservationId);
+    return this.loadReservationWithItems(reservationId);
   }
 
   async getHandoffProofFileForViewer(viewer: { id: number; role: string }, reservationId: number, type: string) {

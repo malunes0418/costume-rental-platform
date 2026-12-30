@@ -34,6 +34,15 @@ vi.mock("../models/Reservation", () => ({
 vi.mock("../models/ReservationItem", () => ({
   ReservationItem: { create: vi.fn(), destroy: vi.fn() }
 }));
+vi.mock("./checkoutTerms", () => ({
+  checkoutMethodForShop: vi.fn(async () => "PAYMONGO"),
+  effectiveCheckoutMethod: vi.fn(() => "PAYMONGO"),
+  depositDue: vi.fn(async () => 500)
+}));
+vi.mock("./refunds/bookingCancellationSingleton", () => ({
+  bookingCancellationService: { cancelByRenter: vi.fn() }
+}));
+vi.mock("./refunds/RefundService", () => ({ presentRefundForParticipants: vi.fn((refund) => refund) }));
 vi.mock("../models/Costume", () => ({
   Costume: { findByPk: vi.fn() }
 }));
@@ -116,6 +125,7 @@ describe("ReservationService", () => {
     const service = new ReservationService();
     const result = await service.checkout(4, { reservationId: 55 });
     expect(result.status).toBe("PENDING_PAYMENT");
+    expect(result).toMatchObject({ checkout_method: "PAYMONGO", deposit_amount: 500 });
     expect(save).toHaveBeenCalled();
   });
 

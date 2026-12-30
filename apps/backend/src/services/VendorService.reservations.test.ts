@@ -17,6 +17,16 @@ vi.mock("./conversationServiceSingleton", () => ({
 vi.mock("./reservationPaymentGuards", () => ({
   assertInitialPaymentApprovedForVendorReview: vi.fn(async () => undefined)
 }));
+const lockTx = vi.hoisted(() => ({ LOCK: { UPDATE: "UPDATE" } }));
+vi.mock("../config/db", () => ({
+  sequelize: { transaction: vi.fn(async (work: (t: typeof lockTx) => Promise<unknown>) => work(lockTx)) }
+}));
+vi.mock("./refunds/bookingCancellationSingleton", () => ({
+  bookingCancellationService: { declineByShop: vi.fn() }
+}));
+vi.mock("./refunds/RefundService", () => ({ presentRefundForParticipants: vi.fn((refund) => refund) }));
+vi.mock("../models/CostumeImage", () => ({ CostumeImage: {} }));
+vi.mock("../models/VendorFulfillmentSettings", () => ({ VendorFulfillmentSettings: {} }));
 vi.mock("../models/Costume", () => ({ Costume: {} }));
 vi.mock("../models/Payment", () => ({ Payment: { findAll: vi.fn(async () => []) } }));
 vi.mock("../models/Reservation", () => ({
@@ -36,6 +46,7 @@ vi.mock("../models/VendorPaymentMethod", () => ({ VendorPaymentMethod: {} }));
 import { Reservation } from "../models/Reservation";
 import { ReservationAdjustment } from "../models/ReservationAdjustment";
 import { ReservationFulfillment } from "../models/ReservationFulfillment";
+import { bookingCancellationService } from "./refunds/bookingCancellationSingleton";
 import { VendorService } from "./VendorService";
 import { assertInitialPaymentApprovedForVendorReview } from "./reservationPaymentGuards";
 
@@ -62,15 +73,17 @@ describe("VendorService reservation review", () => {
   it("approveReservation moves PENDING_VENDOR_REVIEW to CONFIRMED", async () => {
     const reservation = vendorReservation("PENDING_VENDOR_REVIEW");
     vi.mocked(Reservation.findByPk).mockResolvedValue(reservation as never);
-    const result = await service.updateReservationStatus(7, 55, "CONFIRMED");
+    const result = await service.approveReservation(7, 55);
     expect((result as { status: string }).status).toBe("CONFIRMED");
     expect(assertInitialPaymentApprovedForVendorReview).toHaveBeenCalled();
   });
 
-  it("rejectReservation moves PENDING_VENDOR_REVIEW to REJECTED_BY_VENDOR", async () => {
-    const reservation = vendorReservation("PENDING_VENDOR_REVIEW");
+  it("declineReservation ends the booking through the refund path", async () => {
+    const reservation = vendorReservation("REJECTED_BY_VENDOR");
+    vi.mocked(bookingCancellationService.declineByShop).mockResolvedValue({ reservation, refunds: [] } as never);
     vi.mocked(Reservation.findByPk).mockResolvedValue(reservation as never);
-    const result = await service.updateReservationStatus(7, 55, "REJECTED_BY_VENDOR");
+    const result = await service.declineReservation(7, 55);
+    expect(bookingCancellationService.declineByShop).toHaveBeenCalledWith(7, 55);
     expect((result as { status: string }).status).toBe("REJECTED_BY_VENDOR");
   });
 
@@ -97,7 +110,7 @@ describe("VendorService reservation review", () => {
 
   it("refuses approve from CART", async () => {
     vi.mocked(Reservation.findByPk).mockResolvedValue(vendorReservation("CART") as never);
-    await expect(service.updateReservationStatus(7, 55, "CONFIRMED")).rejects.toThrow(
+    await expect(service.approveReservation(7, 55)).rejects.toThrow(
       /cannot move from CART/
     );
   });
@@ -106,7 +119,7 @@ describe("VendorService reservation review", () => {
     vi.mocked(Reservation.findByPk).mockResolvedValue(
       vendorReservation("PENDING_PAYMENT") as never
     );
-    await expect(service.updateReservationStatus(7, 55, "CONFIRMED")).rejects.toThrow(
+    await expect(service.approveReservation(7, 55)).rejects.toThrow(
       /cannot move from PENDING_PAYMENT/
     );
   });

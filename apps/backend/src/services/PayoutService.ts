@@ -3,6 +3,7 @@ import { sequelize } from "../config/db";
 import { Reservation } from "../models/Reservation";
 import { ReservationItem } from "../models/ReservationItem";
 import { Costume } from "../models/Costume";
+import { CostumeImage } from "../models/CostumeImage";
 import { User } from "../models/User";
 import { VendorProfile } from "../models/VendorProfile";
 import { VendorPaymentMethod } from "../models/VendorPaymentMethod";
@@ -11,6 +12,7 @@ import {
   type VendorEarningEntryStatus
 } from "../models/VendorEarningEntry";
 import { VendorPayout, type VendorPayoutPaymentMethodSnapshot } from "../models/VendorPayout";
+import { shopShare } from "../domain/bookingMoney";
 import { getPagination } from "../utils/pagination";
 import { adminAuditService } from "./AdminAuditService";
 import { platformSettingsService } from "./PlatformSettingsService";
@@ -61,58 +63,66 @@ export function sumEarningBuckets(
   return byVendor;
 }
 
-function grossFromReservation(reservation: {
-  total_price: number | string;
-  adjustments?: Array<{ status: string; amount: number | string }>;
-}) {
-  const surcharge = (reservation.adjustments || [])
-    .filter((a) => a.status === "PAID")
-    .reduce((sum, a) => sum + Number(a.amount || 0), 0);
-  return money(Number(reservation.total_price || 0) + surcharge);
+const CANCELLED_DELIVERY = new Set(["CANCELED", "CANCELLED", "FAILED", "REJECTED", "EXPIRED"]);
+
+export function shareForReservation(json: any, feeRate: number) {
+  const sum = (rows: any[] = []) => rows.reduce((total, row) => total + Number(row.amount || 0), 0);
+  const snapCosBooked = (leg: string) =>
+    (json.deliveryOrders || []).some((order: any) => order.leg === leg && !CANCELLED_DELIVERY.has(String(order.status)));
+  return shopShare({
+    totalPrice: json.total_price,
+    outboundFee: json.fulfillment?.outbound_fee,
+    returnFee: json.fulfillment?.return_fee,
+    snapCosCourier: { outbound: snapCosBooked("OUTBOUND"), back: snapCosBooked("RETURN") },
+    extras: sum((json.adjustments || []).filter((row: any) => row.status === "PAID")),
+    rentalRefund: sum((json.refunds || []).filter((row: any) => row.purpose === "RENTAL")),
+    feeRate
+  });
 }
 
 export class PayoutService {
   async syncEligibleEntries(actorId?: number) {
     const feeRate = await platformSettingsService.getFeeRate();
+    const recorded = await VendorEarningEntry.findAll({ attributes: ["reservation_id"], raw: true });
     const reservations = await Reservation.findAll({
-      where: { status: { [Op.in]: [...ELIGIBLE_STATUSES] } },
+      where: {
+        status: { [Op.in]: [...ELIGIBLE_STATUSES] },
+        id: { [Op.notIn]: recorded.map((entry) => Number(entry.reservation_id)) }
+      },
       include: [
         { model: ReservationItem, as: "items", include: [Costume] },
-        { association: "adjustments" }
+        { association: "adjustments" },
+        { association: "fulfillment" },
+        { association: "refunds" },
+        { association: "deliveryOrders", attributes: ["leg", "status"] }
       ]
     });
 
     let created = 0;
     for (const reservation of reservations) {
-      const existing = await VendorEarningEntry.findOne({
-        where: { reservation_id: reservation.id }
-      });
-      if (existing) continue;
-
       const json = reservation.toJSON() as any;
-      const items = json.items || [];
       const vendorIds = [
-        ...new Set(
-          items
-            .map((item: any) => item.Costume?.owner_id)
-            .filter((id: unknown): id is number => typeof id === "number" && id > 0)
+        ...new Set<number>(
+          (json.items || []).map((item: any) => Number(item.Costume?.owner_id)).filter((id: number) => id > 0)
         )
       ];
       if (vendorIds.length !== 1) continue;
 
-      const vendorId = vendorIds[0] as number;
-      const gross = grossFromReservation(json);
-      const feeAmount = money(gross * feeRate);
-      const netAmount = money(gross - feeAmount);
-
+      const share = shareForReservation(json, feeRate);
       await VendorEarningEntry.create({
-        vendor_id: vendorId,
+        vendor_id: vendorIds[0],
         reservation_id: reservation.id,
-        gross_amount: gross,
+        rental_amount: share.rental,
+        extras_amount: share.extras,
+        courier_amount: share.courier,
+        platform_courier_amount: share.platformCourier,
+        deposit_award: share.depositAward,
+        gross_amount: share.gross,
         fee_rate: feeRate,
-        fee_amount: feeAmount,
-        net_amount: netAmount,
-        status: "AVAILABLE"
+        fee_amount: share.fee,
+        net_amount: share.net,
+        // Only money SnapCos collected can be paid out.
+        status: json.checkout_method === "PAYMONGO" ? "AVAILABLE" : "DIRECT"
       });
       created += 1;
     }
@@ -269,6 +279,67 @@ export class PayoutService {
       entries: entries.map((e) => e.toJSON()),
       payouts: payouts.map((p) => p.toJSON()),
       payment_methods: paymentMethods.map((m) => m.toJSON())
+    };
+  }
+
+  /** The shop's own view: what each finished rental earned, without the renter's private details. */
+  async getEarningsForShop(vendorId: number) {
+    await this.syncEligibleEntries();
+    const entries = await VendorEarningEntry.findAll({
+      where: { vendor_id: vendorId },
+      include: [
+        {
+          model: Reservation,
+          as: "reservation",
+          attributes: ["id", "start_date", "end_date", "checkout_method", "deposit_status"],
+          include: [
+            { model: User, attributes: ["id", "name"] },
+            {
+              model: ReservationItem,
+              as: "items",
+              attributes: ["id"],
+              include: [{ model: Costume, attributes: ["id", "name"], include: [CostumeImage] }]
+            },
+            { association: "fulfillment", attributes: ["vendor_return_received_at"] }
+          ]
+        }
+      ],
+      order: [["created_at", "DESC"]]
+    });
+    const payouts = await VendorPayout.findAll({
+      where: { vendor_id: vendorId },
+      attributes: ["id", "amount", "status", "paid_at", "created_at"],
+      order: [["created_at", "DESC"]]
+    });
+    const total = (statuses: VendorEarningEntryStatus[], field: "net_amount" | "fee_amount" = "net_amount") =>
+      money(
+        entries.filter((entry) => statuses.includes(entry.status)).reduce((sum, entry) => sum + Number(entry[field]), 0)
+      );
+
+    return {
+      fee_rate: await platformSettingsService.getFeeRate(),
+      balances: {
+        ready: total(["AVAILABLE"]),
+        on_the_way: total(["INCLUDED_IN_PAYOUT"]),
+        held: total(["HELD", "PENDING"]),
+        paid: total(["PAID"]),
+        paid_directly: total(["DIRECT"]),
+        fee_owed: total(["DIRECT"], "fee_amount")
+      },
+      entries: entries.map((entry) => {
+        const { reservation, ...rest } = entry.toJSON() as any;
+        const costume = reservation?.items?.[0]?.Costume;
+        return {
+          ...rest,
+          costume: costume ? { id: costume.id, name: costume.name, images: costume.CostumeImages ?? [] } : null,
+          renter_name: reservation?.User?.name ?? null,
+          returned_at: reservation?.fulfillment?.vendor_return_received_at ?? null,
+          start_date: reservation?.start_date ?? null,
+          end_date: reservation?.end_date ?? null,
+          checkout_method: reservation?.checkout_method ?? null
+        };
+      }),
+      payouts: payouts.map((payout) => payout.toJSON())
     };
   }
 

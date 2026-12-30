@@ -20,8 +20,12 @@ vi.mock("./PayoutService", () => ({
 vi.mock("../middleware/uploadMiddleware", () => ({
   uploadPublicPath: vi.fn(() => "/uploads/handoff/a.png")
 }));
-vi.mock("./reservationPaymentGuards", () => ({
-  assertNoBlockingPaymentForRenterCancel: vi.fn(async () => undefined)
+const lockTx = vi.hoisted(() => ({ LOCK: { UPDATE: "UPDATE" } }));
+vi.mock("../config/db", () => ({
+  sequelize: { transaction: vi.fn(async (work: (t: typeof lockTx) => Promise<unknown>) => work(lockTx)) }
+}));
+vi.mock("./refunds/refundServiceSingleton", () => ({
+  refundService: { planDepositRefund: vi.fn(async () => []), deliver: vi.fn(async () => undefined) }
 }));
 vi.mock("../models/Reservation", () => ({
   Reservation: { findOne: vi.fn(), findByPk: vi.fn() }
@@ -42,7 +46,7 @@ import { Reservation } from "../models/Reservation";
 import { ReservationFulfillment } from "../models/ReservationFulfillment";
 import { ReservationItem } from "../models/ReservationItem";
 import { HandoffService } from "./HandoffService";
-import { assertNoBlockingPaymentForRenterCancel } from "./reservationPaymentGuards";
+import { refundService } from "./refunds/refundServiceSingleton";
 
 const proof = {
   path: "/tmp/a.png",
@@ -131,30 +135,22 @@ describe("HandoffService", () => {
     expect(result.status).toBe("RETURNED");
   });
 
-  it("completeReservation moves RETURNED to COMPLETED", async () => {
+  it("completeReservation moves RETURNED to COMPLETED and sends the deposit back", async () => {
     vi.mocked(Reservation.findByPk).mockResolvedValue(reservationForVendor("RETURNED") as never);
+    vi.mocked(refundService.planDepositRefund).mockResolvedValue([{ id: 3 }] as never);
     const result = await service.completeReservation(7, 55);
     expect(result.status).toBe("COMPLETED");
+    expect(refundService.planDepositRefund).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 55 }),
+      { reason: "RETURNED_OK", actorId: 7 },
+      lockTx
+    );
+    expect(refundService.deliver).toHaveBeenCalledWith([{ id: 3 }]);
   });
 
   it("rejects dispatch from CART", async () => {
     vi.mocked(Reservation.findByPk).mockResolvedValue(reservationForVendor("CART") as never);
     await expect(service.dispatchReservation(7, 55)).rejects.toThrow(/cannot move from CART/);
-  });
-
-  it("cancels an unpaid PENDING_PAYMENT reservation", async () => {
-    vi.mocked(Reservation.findOne).mockResolvedValue(reservationForRenter("PENDING_PAYMENT") as never);
-    vi.mocked(Reservation.findByPk).mockResolvedValue(reservationForVendor("PENDING_PAYMENT") as never);
-    const result = await service.cancelReservationByRenter(4, 55);
-    expect(result.status).toBe("CANCELLED");
-    expect(assertNoBlockingPaymentForRenterCancel).toHaveBeenCalled();
-  });
-
-  it("refuses renter cancel from CONFIRMED", async () => {
-    vi.mocked(Reservation.findOne).mockResolvedValue(reservationForRenter("CONFIRMED") as never);
-    await expect(service.cancelReservationByRenter(4, 55)).rejects.toThrow(
-      "Only unpaid reservations can be cancelled by the renter"
-    );
   });
 
   it("shows handoff photos to the renter, the shop and admins only", async () => {

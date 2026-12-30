@@ -9,7 +9,8 @@ vi.mock("../NotificationService", () => ({
   }
 }));
 vi.mock("../PaymentService", () => ({
-  PaymentService: class {}
+  PaymentService: class {},
+  PaymentNoLongerNeededError: class extends Error {}
 }));
 vi.mock("../../models/Payment", () => ({
   Payment: { create: vi.fn(), findByPk: vi.fn(), findAll: vi.fn(), findOne: vi.fn() }
@@ -92,8 +93,10 @@ function paymentRow(overrides: Record<string, unknown> = {}) {
 describe("PayMongoCheckoutService", () => {
   const gateway = {
     createCheckout: vi.fn(),
-    retrieveCheckout: vi.fn()
+    retrieveCheckout: vi.fn(),
+    expireCheckout: vi.fn()
   };
+  const refunds = { refundUnusedPayment: vi.fn(async () => undefined) };
   const paymentService = {
     approveCapturedPayment: vi.fn(),
     rejectOpenPayment: vi.fn()
@@ -103,7 +106,7 @@ describe("PayMongoCheckoutService", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    service = new PayMongoCheckoutService(gateway, paymentService, notifications as never, config);
+    service = new PayMongoCheckoutService(gateway, paymentService, notifications as never, config, refunds);
     vi.mocked(User.findByPk).mockResolvedValue({ id: 4, name: "Juan Dela Cruz", email: "juan@example.com" } as never);
   });
 
@@ -132,6 +135,47 @@ describe("PayMongoCheckoutService", () => {
     expect(Payment.create).toHaveBeenCalledWith(expect.objectContaining({ provider: "PAYMONGO", amount: 1500 }));
     expect(created.paymongo_checkout_session_id).toBe("cs_1");
     expect(created.save).toHaveBeenCalled();
+  });
+
+  it("shows the deposit as its own line and charges it with the rental", async () => {
+    vi.mocked(Reservation.findAll).mockResolvedValue([{ ...reservation(), deposit_amount: "500.00" }] as never);
+    vi.mocked(Payment.findAll).mockResolvedValue([] as never);
+    vi.mocked(Payment.create).mockResolvedValue(paymentRow() as never);
+    gateway.createCheckout.mockResolvedValue({ checkoutId: "cs_1", checkoutUrl: "https://checkout.paymongo.com/cs_1" });
+
+    await service.createCheckout(4, { reservationIds: [55] });
+
+    expect(Payment.create).toHaveBeenCalledWith(expect.objectContaining({ amount: 2000 }));
+    expect(gateway.createCheckout.mock.calls[0][0].lineItems.map((line: any) => [line.name, line.amount])).toEqual([
+      ["Elsa Gown", 150000],
+      ["Deposit for Elsa Gown", 50000]
+    ]);
+  });
+
+  it("refuses PayMongo for a shop that takes receipts", async () => {
+    vi.mocked(Reservation.findAll).mockResolvedValue([{ ...reservation(), checkout_method: "RECEIPT" }] as never);
+    await expect(service.createCheckout(4, { reservationIds: [55] })).rejects.toThrow("takes payments directly");
+  });
+
+  it("sends money back when it arrives after the booking ended", async () => {
+    const payment = paymentRow({ status: "REJECTED" });
+    vi.mocked(Payment.findOne).mockResolvedValue(payment as never);
+    vi.mocked(Payment.findByPk).mockResolvedValue(payment as never);
+    gateway.retrieveCheckout.mockResolvedValue(paidSession());
+
+    expect((await service.syncByReference(4, "crabc")).status).toBe("FAILED");
+    await service.syncByReference(4, "crabc");
+
+    expect(refunds.refundUnusedPayment).toHaveBeenCalledTimes(1);
+    expect(payment).toMatchObject({ provider_status: "PAID_UNUSED", paymongo_payment_id: "pay_1" });
+  });
+
+  it("closes an open checkout so it can't take money any more", async () => {
+    const payment = paymentRow();
+    gateway.retrieveCheckout.mockResolvedValue({ ...paidSession(), payments: [] });
+    await service.closeCheckout(payment as never);
+    expect(gateway.expireCheckout).toHaveBeenCalledWith("cs_1");
+    expect(paymentService.rejectOpenPayment).toHaveBeenCalled();
   });
 
   it("reuses a fresh PayMongo checkout instead of charging twice", async () => {

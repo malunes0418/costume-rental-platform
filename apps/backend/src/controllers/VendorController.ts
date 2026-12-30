@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { PayoutService } from "../services/PayoutService";
 import { VendorService } from "../services/VendorService";
 import { CostumeImageService } from "../services/CostumeImageService";
 import { PaymentService } from "../services/PaymentService";
@@ -10,6 +11,7 @@ import { uploadPublicPath } from "../middleware/uploadMiddleware";
 
 const vendorService = new VendorService();
 const costumeImageService = new CostumeImageService();
+const payoutService = new PayoutService();
 const paymentService = new PaymentService(new NotificationService());
 
 export class VendorController {
@@ -130,7 +132,7 @@ export class VendorController {
   async approveReservation(req: Request, res: Response) {
     try {
       const vendorId = (req as any).user.id;
-      const result = await vendorService.updateReservationStatus(vendorId, Number(req.params.id), "CONFIRMED");
+      const result = await vendorService.approveReservation(vendorId, Number(req.params.id));
       ApiResponse.ok(res, result);
     } catch (e: unknown) {
       ApiResponse.failFromError(res, e);
@@ -140,7 +142,7 @@ export class VendorController {
   async rejectReservation(req: Request, res: Response) {
     try {
       const vendorId = (req as any).user.id;
-      const result = await vendorService.updateReservationStatus(vendorId, Number(req.params.id), "REJECTED_BY_VENDOR");
+      const result = await vendorService.declineReservation(vendorId, Number(req.params.id));
       ApiResponse.ok(res, result);
     } catch (e: unknown) {
       ApiResponse.failFromError(res, e);
@@ -272,6 +274,22 @@ export class VendorController {
         qrImageUrl
       );
       ApiResponse.ok(res, result);
+    } catch (e: unknown) {
+      ApiResponse.failFromError(res, e);
+    }
+  }
+
+  async getEarnings(req: Request, res: Response) {
+    try {
+      ApiResponse.ok(res, await payoutService.getEarningsForShop(req.user!.id));
+    } catch (e: unknown) {
+      ApiResponse.failFromError(res, e);
+    }
+  }
+
+  async setCheckoutMethod(req: Request, res: Response) {
+    try {
+      ApiResponse.ok(res, await vendorService.setCheckoutMethod(req.user!.id, req.body?.checkout_method));
     } catch (e: unknown) {
       ApiResponse.failFromError(res, e);
     }

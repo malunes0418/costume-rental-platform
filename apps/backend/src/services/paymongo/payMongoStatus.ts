@@ -18,6 +18,13 @@ export interface PayMongoPaymentRecord {
   status: string;
 }
 
+export interface PayMongoRefundRecord {
+  id: string;
+  amount: number;
+  status: string;
+  reference: string;
+}
+
 export interface PayMongoCheckoutRecord {
   id: string;
   status: string;
@@ -83,6 +90,18 @@ export function idsOverlap(left: Array<number | string>, right: Array<number | s
 
 export function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+/** Reads which refund or payment a refund event is about. The event itself is never trusted for amounts. */
+export function readWebhookRefund(payload: unknown): { refundId: string; paymentId: string } | null {
+  const event = asRecord(asRecord(asRecord(payload).data).attributes);
+  if (!String(event.type || "").startsWith("payment.refund")) return null;
+  const resource = asRecord(event.data);
+  const id = String(resource.id || "");
+  return {
+    refundId: id.startsWith("ref_") ? id : "",
+    paymentId: id.startsWith("pay_") ? id : String(asRecord(resource.attributes).payment_id || "")
+  };
 }
 
 export function readWebhookCheckout(payload: unknown): { sessionId: string; referenceNumber: string } {

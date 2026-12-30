@@ -1,3 +1,4 @@
+import { sequelize } from "../config/db";
 import { Op } from "sequelize";
 import {
   assertReservationTransition,
@@ -16,8 +17,8 @@ import { ReservationFulfillment } from "../models/ReservationFulfillment";
 import { ReservationItem } from "../models/ReservationItem";
 import { VendorFulfillmentSettings } from "../models/VendorFulfillmentSettings";
 import { User } from "../models/User";
+import { refundService } from "./refunds/refundServiceSingleton";
 import { NotificationService } from "./NotificationService";
-import { assertNoBlockingPaymentForRenterCancel } from "./reservationPaymentGuards";
 import { LalamoveOrderService, type BookedDeliveryResult } from "./lalamove/LalamoveOrderService";
 import { PayoutService } from "./PayoutService";
 import { uploadPublicPath } from "../middleware/uploadMiddleware";
@@ -285,13 +286,28 @@ export class HandoffService {
   }
 
   async completeReservation(vendorId: number, reservationId: number) {
-    const reservation = await this.findReservationForVendor(reservationId, vendorId);
-    assertReservationTransition(reservation.status, "COMPLETED", "Reservation");
+    await this.findReservationForVendor(reservationId, vendorId);
+    return this.completeReturned(reservationId, vendorId);
+  }
 
-    reservation.status = "COMPLETED";
-    reservation.vendor_status = deriveVendorReservationStatus(reservation.status, reservation.vendor_status);
-    await reservation.save();
+  /** Closes a returned booking: the deposit goes back and the shop's earnings are recorded. */
+  async completeReturned(reservationId: number, actorId: number) {
+    const { reservation, refunds } = await sequelize.transaction(async (transaction) => {
+      const reservation = await Reservation.findByPk(reservationId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!reservation) throw new Error("Reservation not found");
+      assertReservationTransition(reservation.status, "COMPLETED", "Reservation");
+      reservation.status = "COMPLETED";
+      reservation.vendor_status = deriveVendorReservationStatus(reservation.status, reservation.vendor_status);
+      await reservation.save({ transaction });
+      const refunds = await refundService.planDepositRefund(
+        reservation,
+        { reason: "RETURNED_OK", actorId },
+        transaction
+      );
+      return { reservation, refunds };
+    });
 
+    await refundService.deliver(refunds);
     await this.payoutService.syncEligibleEntries();
 
     await this.notificationService.create(
@@ -300,32 +316,6 @@ export class HandoffService {
       "Rental completed",
       `Reservation #${reservation.id} is now completed.`
     );
-
-    return reservation;
-  }
-
-  async cancelReservationByRenter(userId: number, reservationId: number) {
-    const reservation = await this.findReservationForRenter(reservationId, userId);
-    if (reservation.status !== "PENDING_PAYMENT") {
-      throw new Error("Only unpaid reservations can be cancelled by the renter");
-    }
-
-    await assertNoBlockingPaymentForRenterCancel(reservation);
-    assertReservationTransition(reservation.status, "CANCELLED", "Reservation");
-
-    reservation.status = "CANCELLED";
-    reservation.vendor_status = deriveVendorReservationStatus(reservation.status, reservation.vendor_status);
-    await reservation.save();
-
-    const vendorId = await this.resolveVendorId(reservation.id);
-    if (vendorId) {
-      await this.notificationService.create(
-        vendorId,
-        "RESERVATION_CANCELLED",
-        "Reservation cancelled",
-        `Reservation #${reservation.id} was cancelled by the renter before payment completed.`
-      );
-    }
 
     return reservation;
   }

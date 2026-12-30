@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { Op } from "sequelize";
 import type { CreatePayMongoCheckoutRequest } from "../../dto/payment.dto";
+import { amountDue } from "../../domain/bookingMoney";
 import { Costume } from "../../models/Costume";
 import { Payment } from "../../models/Payment";
 import type { PaymentAttributes } from "../../models/Payment";
@@ -9,7 +10,8 @@ import { ReservationAdjustment } from "../../models/ReservationAdjustment";
 import { ReservationItem } from "../../models/ReservationItem";
 import { User } from "../../models/User";
 import { NotificationService } from "../NotificationService";
-import { PaymentService } from "../PaymentService";
+import { PaymentNoLongerNeededError, PaymentService } from "../PaymentService";
+import type { RefundService } from "../refunds/RefundService";
 import { HttpError } from "./httpError";
 import { PayMongoClient, type PayMongoCheckoutCreateInput } from "./PayMongoClient";
 import type { PayMongoEnvironmentConfig } from "./payMongoConfig";
@@ -44,12 +46,19 @@ type LoadedReservation = Reservation & {
   items?: Array<ReservationItem & { Costume?: Costume }>;
 };
 
+interface CheckoutLine {
+  name: string;
+  description: string;
+  pesos: number;
+}
+
 export class PayMongoCheckoutService {
   constructor(
-    private gateway: Pick<PayMongoClient, "createCheckout" | "retrieveCheckout">,
+    private gateway: Pick<PayMongoClient, "createCheckout" | "retrieveCheckout" | "expireCheckout">,
     private paymentService: Pick<PaymentService, "approveCapturedPayment" | "rejectOpenPayment">,
     private notificationService: NotificationService,
-    private config: PayMongoEnvironmentConfig
+    private config: PayMongoEnvironmentConfig,
+    private refundService: Pick<RefundService, "refundUnusedPayment">
   ) {}
 
   async createCheckout(userId: number, body: CreatePayMongoCheckoutRequest): Promise<PayMongoCheckoutResult> {
@@ -87,6 +96,21 @@ export class PayMongoCheckoutService {
     return true;
   }
 
+  /** Makes sure an open checkout can no longer take money. If it was just paid, the payment is recorded instead. */
+  async closeCheckout(payment: Payment): Promise<void> {
+    if (payment.paymongo_checkout_session_id && this.config.enabled) {
+      if ((await this.syncPayment(payment)) !== "PENDING") return;
+      try {
+        await this.gateway.expireCheckout(payment.paymongo_checkout_session_id);
+      } catch (error) {
+        if ((await this.syncPayment(payment)) !== "PENDING") return;
+        console.error("[PayMongo] Closing a checkout failed:", error instanceof Error ? error.message : error);
+        throw new HttpError("We couldn't close your open payment page. Try again in a moment.", 502);
+      }
+    }
+    await this.paymentService.rejectOpenPayment(payment.id, "The booking was cancelled before payment", { silent: true });
+  }
+
   private assertConfigured() {
     if (!this.config.enabled) {
       throw new HttpError("PayMongo checkout is not configured", 503);
@@ -102,8 +126,7 @@ export class PayMongoCheckoutService {
     await this.rejectStaleCheckouts(existing, reservationIds);
     this.assertNoBlockingPayment(existing, reservationIds);
 
-    const amounts = lineAmounts(reservations.map((reservation) => Number(reservation.total_price)));
-    const amount = money(amounts.reduce((sum, value) => sum + value, 0));
+    const amount = money(reservations.reduce((sum, reservation) => sum + amountDue(reservation), 0));
     const reference = newReference();
     const payment = await Payment.create({
       reservation_ids: reservationIds,
@@ -116,7 +139,7 @@ export class PayMongoCheckoutService {
       provider_status: "CHECKOUT_PENDING"
     });
 
-    return this.openCheckout(payment, reservations, amounts, reference);
+    return this.openCheckout(payment, this.bookingLines(reservations), reference, "Costume rental");
   }
 
   private async createAdjustmentCheckout(userId: number, adjustmentId: number): Promise<PayMongoCheckoutResult> {
@@ -138,6 +161,7 @@ export class PayMongoCheckoutService {
     if (reservation.status !== "AWAITING_SURCHARGE_PAYMENT") {
       throw new HttpError("Reservation is not awaiting surcharge payment", 400);
     }
+    this.assertPaidOnline(reservation);
     if (adjustment.status !== "PENDING") {
       throw new HttpError("Reservation adjustment is no longer awaiting payment", 400);
     }
@@ -181,22 +205,33 @@ export class PayMongoCheckoutService {
       provider_status: "CHECKOUT_PENDING"
     });
 
-    return this.openCheckout(payment, [reservation as LoadedReservation], [amount], reference, "Supplemental charge");
+    const line = { name: "Supplemental charge", description: "Costume rental", pesos: amount };
+    return this.openCheckout(payment, [line], reference, "Supplemental charge");
+  }
+
+  /** The deposit is its own line, so the renter sees which part comes back. */
+  private bookingLines(reservations: LoadedReservation[]): CheckoutLine[] {
+    return reservations.flatMap((reservation) => {
+      const name = reservation.items?.[0]?.Costume?.name || `Reservation #${reservation.id}`;
+      const rental = { name, description: "Costume rental", pesos: Number(reservation.total_price) };
+      const deposit = Number(reservation.deposit_amount ?? 0);
+      return deposit > 0
+        ? [rental, { name: `Deposit for ${name}`, description: "Comes back after the return", pesos: deposit }]
+        : [rental];
+    });
   }
 
   private async openCheckout(
     payment: Payment,
-    reservations: LoadedReservation[],
-    amounts: number[],
+    lines: CheckoutLine[],
     reference: string,
-    itemNameOverride?: string
+    description: string
   ): Promise<PayMongoCheckoutResult> {
     const buyer = await User.findByPk(payment.user_id);
-    const centavos = lineItemCentavos(amounts);
-    const description = itemNameOverride || "Costume rental";
+    const centavos = lineItemCentavos(lineAmounts(lines.map((line) => line.pesos)));
 
     try {
-      const session = await this.gateway.createCheckout(this.checkoutInput(payment, reservations, centavos, reference, description, buyer));
+      const session = await this.gateway.createCheckout(this.checkoutInput(payment, lines, centavos, reference, description, buyer));
 
       payment.paymongo_checkout_session_id = session.checkoutId;
       payment.checkout_url = session.checkoutUrl;
@@ -222,7 +257,7 @@ export class PayMongoCheckoutService {
 
   private checkoutInput(
     payment: Payment,
-    reservations: LoadedReservation[],
+    lines: CheckoutLine[],
     centavos: number[],
     reference: string,
     description: string,
@@ -230,16 +265,13 @@ export class PayMongoCheckoutService {
   ): PayMongoCheckoutCreateInput {
     const name = (buyer?.name || "").trim();
     return {
-      lineItems: reservations.map((reservation, index) => {
-        const costumeName = reservation.items?.[0]?.Costume?.name;
-        return {
-          name: clip(description === "Supplemental charge" ? description : costumeName || `Reservation #${reservation.id}`, 100),
-          amount: centavos[index],
-          currency: "PHP",
-          quantity: 1,
-          description: "Costume rental"
-        };
-      }),
+      lineItems: lines.map((line, index) => ({
+        name: clip(line.name, 100),
+        amount: centavos[index],
+        currency: "PHP",
+        quantity: 1,
+        description: line.description
+      })),
       successUrl: this.returnUrl("success", reference),
       cancelUrl: this.returnUrl("cancel", reference),
       referenceNumber: reference,
@@ -251,7 +283,7 @@ export class PayMongoCheckoutService {
 
   private async syncPayment(payment: Payment): Promise<"PAID" | "FAILED" | "PENDING"> {
     if (payment.status === "APPROVED") return "PAID";
-    if (payment.status === "REJECTED") return "FAILED";
+    if (payment.status === "REJECTED") return this.checkClosedPayment(payment);
     if (!payment.paymongo_checkout_session_id) return "PENDING";
 
     const retrieved = await this.gateway.retrieveCheckout(payment.paymongo_checkout_session_id);
@@ -278,10 +310,18 @@ export class PayMongoCheckoutService {
       if (paid.id) payment.paymongo_payment_id = paid.id;
       payment.provider_status = "PAYMENT_SUCCESS";
       await payment.save();
-      const result = await this.paymentService.approveCapturedPayment(
-        payment.id,
-        paid.id ? `PayMongo payment ${paid.id}` : "Paid with PayMongo"
-      );
+      let result: Awaited<ReturnType<PaymentService["approveCapturedPayment"]>>;
+      try {
+        result = await this.paymentService.approveCapturedPayment(
+          payment.id,
+          paid.id ? `PayMongo payment ${paid.id}` : "Paid with PayMongo"
+        );
+      } catch (error) {
+        if (!(error instanceof PaymentNoLongerNeededError)) throw error;
+        await this.paymentService.rejectOpenPayment(payment.id, "The booking had already ended", { silent: true });
+        await this.returnUnusedMoney(payment);
+        return "FAILED";
+      }
       if (!result.alreadySettled) {
         await this.notifyVendors(payment);
       }
@@ -298,6 +338,26 @@ export class PayMongoCheckoutService {
     payment.provider_status = "PENDING";
     await payment.save();
     return "PENDING";
+  }
+
+  /** Money can still arrive on a checkout page that was open when the booking ended. It must go back. */
+  private async checkClosedPayment(payment: Payment): Promise<"FAILED"> {
+    if (!payment.paymongo_checkout_session_id || payment.provider_status === "PAID_UNUSED") return "FAILED";
+    const retrieved = await this.gateway.retrieveCheckout(payment.paymongo_checkout_session_id);
+    const paid = this.referenceMatches(retrieved, payment) ? paidPayment(retrieved) : null;
+    if (paid?.id && paid.amount === pesosToCentavos(Number(payment.amount))) {
+      payment.paymongo_payment_id = paid.id;
+      await this.returnUnusedMoney(payment);
+    }
+    return "FAILED";
+  }
+
+  private async returnUnusedMoney(payment: Payment): Promise<void> {
+    await payment.save();
+    await this.refundService.refundUnusedPayment(payment);
+    payment.status = "REJECTED";
+    payment.provider_status = "PAID_UNUSED";
+    await payment.save();
   }
 
   private async notifyVendors(payment: Payment) {
@@ -351,6 +411,7 @@ export class PayMongoCheckoutService {
       if (reservation.status !== "PENDING_PAYMENT") {
         throw new HttpError(`Reservation ${reservation.id} is not awaiting payment`, 400);
       }
+      this.assertPaidOnline(reservation);
     }
 
     const vendorIds = new Set<number>();
@@ -365,6 +426,12 @@ export class PayMongoCheckoutService {
     }
 
     return reservations;
+  }
+
+  private assertPaidOnline(reservation: Reservation) {
+    if (reservation.checkout_method === "RECEIPT") {
+      throw new HttpError("This shop takes payments directly. Pay them, then upload your receipt.", 400);
+    }
   }
 
   private async findOpenPayments(userId: number) {

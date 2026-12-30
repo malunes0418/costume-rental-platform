@@ -1,9 +1,11 @@
+import { RefundController } from "../controllers/RefundController";
 import { Router } from "express";
 import { AdminController } from "../controllers/AdminController";
 import { authMiddleware } from "../middleware/authMiddleware";
 import { adminMiddleware } from "../middleware/adminMiddleware";
 
 const router = Router();
+const refundController = new RefundController();
 const controller = new AdminController();
 
 router.get("/overview", authMiddleware, adminMiddleware, (req, res) => controller.getOverview(req, res));
@@ -53,6 +55,11 @@ router.patch("/moderation/reports/:id/resolve", authMiddleware, adminMiddleware,
 // Audit
 router.get("/audit", authMiddleware, adminMiddleware, (req, res) => controller.listAuditLogs(req, res));
 router.get("/audit/:id", authMiddleware, adminMiddleware, (req, res) => controller.getAuditLog(req, res));
+
+// Refunds
+router.get("/refunds", authMiddleware, adminMiddleware, (req, res) => refundController.listForTeam(req, res));
+router.post("/refunds/:id/retry", authMiddleware, adminMiddleware, (req, res) => refundController.retry(req, res));
+router.post("/refunds/:id/settle", authMiddleware, adminMiddleware, (req, res) => refundController.settle(req, res));
 
 // Disputes
 router.get("/disputes", authMiddleware, adminMiddleware, (req, res) => controller.listDisputes(req, res));

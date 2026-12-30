@@ -86,6 +86,17 @@ describe("PaymentService", () => {
     );
   });
 
+  it("uploadProof refuses a receipt for a shop that takes PayMongo, and expects the deposit too", async () => {
+    vi.mocked(Reservation.findOne).mockResolvedValue(reservationRow({ checkout_method: "PAYMONGO" }) as never);
+    await expect(service.uploadProof(4, { reservationIds: "[55]" }, file)).rejects.toThrow("through PayMongo");
+
+    vi.mocked(Reservation.findOne).mockResolvedValue(
+      reservationRow({ checkout_method: "RECEIPT", deposit_amount: "500.00" }) as never
+    );
+    vi.mocked(Payment.findAll).mockResolvedValue([] as never);
+    await expect(service.uploadProof(4, { reservationIds: "[55]", amount: 1500 }, file)).rejects.toThrow("does not match");
+  });
+
   it("uploadProof rejects another user's reservation", async () => {
     vi.mocked(Reservation.findOne).mockResolvedValue(null);
     await expect(
