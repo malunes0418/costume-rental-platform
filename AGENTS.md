@@ -15,7 +15,7 @@ Project skills live in `.cursor/skills/` so Cursor Cloud Agents (and local Curso
 
 - **Superpowers:** `using-superpowers`, `brainstorming`, `systematic-debugging`, `writing-plans`, `executing-plans`, `test-driven-development`, and related workflow skills
 - **Engineering team:** role skills for architect/frontend/backend/fullstack/QA/devops/security/cloud/data/ML, plus `code-reviewer`, `tdd-guide`, `tech-stack-evaluator`, `a11y-audit`, etc.
-- **Impeccable:** frontend design craft (`impeccable`) for distinctive UI work
+- **Impeccable:** frontend design craft (`impeccable`) for distinctive UI work. Claude Code has its own copy in `.claude/skills/impeccable`, so update both together
 
 ### Overview of engineering skills
 
@@ -36,6 +36,10 @@ Example:
 ```bash
 python .cursor/skills/senior-fullstack/scripts/code_quality_analyzer.py ./
 ```
+
+## 🎨 Design Context
+
+SnapCos has a settled design system. Before any UI work, read `.impeccable.md` (the short version), then `PRODUCT.md` (who it's for and how it works) and `DESIGN.md` (the system). Live tokens are in `apps/web/src/app/globals.css`. When the design changes, update these files in the same change.
 
 ## 📏 General Project Guidelines
 - **TypeScript:** Use strict mode and provide explicit types for DTOs and models.
