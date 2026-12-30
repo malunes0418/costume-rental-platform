@@ -131,42 +131,12 @@
       {
         "name": "ease-snap",
         "value": "cubic-bezier(0.16, 1, 0.3, 1)",
-        "purpose": "Every movement except things leaving."
-      },
-      {
-        "name": "ease-leave",
-        "value": "cubic-bezier(0.5, 0, 0.75, 0)",
-        "purpose": "Things leaving, such as the last look."
+        "purpose": "Every movement."
       },
       {
         "name": "photo-snap, hand-snap, spark-pop",
         "value": "450 to 550ms",
         "purpose": "The featured costume changing."
-      },
-      {
-        "name": "print-drop, name-in",
-        "value": "360 to 500ms",
-        "purpose": "The last look falling away and the new name landing."
-      },
-      {
-        "name": "hem-drop, hem-ripple",
-        "value": "700 to 800ms",
-        "purpose": "The curtain on Explore: once on opening, then with each snap."
-      },
-      {
-        "name": "deal",
-        "value": "rise, 30ms apart, nine at most",
-        "purpose": "Costumes arriving in the rack."
-      },
-      {
-        "name": "hang",
-        "value": "1deg over 350ms",
-        "purpose": "Pointing at a costume. It swings from the spark."
-      },
-      {
-        "name": "spark-fly",
-        "value": "700ms, once",
-        "purpose": "The phone tab bar hand when Explore opens."
       },
       {
         "name": "rise",

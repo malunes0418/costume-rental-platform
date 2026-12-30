@@ -46,11 +46,6 @@
   --animate-hand-snap: hand-snap 0.45s var(--ease-snap);
   --animate-spark-pop: spark-pop 0.55s var(--ease-snap);
   --animate-rise: rise 0.3s var(--ease-snap) both;
-  --animate-print-drop: print-drop 0.36s var(--ease-leave) both;
-  --animate-name-in: name-in 0.5s var(--ease-snap) both;
-  --animate-hem-drop: hem-drop 0.8s var(--ease-snap);
-  --animate-hem-ripple: hem-ripple 0.7s var(--ease-snap);
-  --animate-spark-fly: spark-fly 0.7s var(--ease-snap) both;
 }
 
 @layer base {
@@ -92,7 +87,6 @@
 
     --radius: 1rem;
     --ease-snap: cubic-bezier(0.16, 1, 0.3, 1);
-    --ease-leave: cubic-bezier(0.5, 0, 0.75, 0);
     --shadow-pop: 0 10px 36px rgb(23 21 26 / 0.24);
 
     color-scheme: light;
@@ -245,24 +239,6 @@
     }
   }
 
-  /* Costumes are dealt out in order. Set --deal to the tile's place in its batch. */
-  .deal {
-    animation: rise 0.4s var(--ease-snap) both;
-    animation-delay: calc(min(var(--deal, 0), 8) * 30ms);
-  }
-
-  /* The photo hangs from the spark in its corner, so it swings from there. */
-  .hang {
-    transform-origin: 100% 0;
-    transition: rotate 0.35s var(--ease-snap);
-  }
-
-  @media (hover: hover) {
-    .group:hover .hang {
-      rotate: -1deg;
-    }
-  }
-
   .no-scrollbar {
     scrollbar-width: none;
   }
@@ -305,61 +281,13 @@
   }
 }
 
-/* The last look falls off stage from behind the new one. */
-@keyframes print-drop {
-  to {
-    opacity: 0;
-    transform: translateY(96px) rotate(-13deg);
-    visibility: hidden;
-  }
-}
-
-@keyframes name-in {
-  from {
-    opacity: 0;
-    transform: translateY(0.3em) rotate(4deg);
-  }
-}
-
-@keyframes hem-drop {
-  from {
-    transform: scaleY(0.3);
-  }
-}
-
-/* The snap runs down the curtain. */
-@keyframes hem-ripple {
-  22% {
-    transform: scaleY(1.2);
-  }
-}
-
-@keyframes spark-fly {
-  0% {
-    opacity: 1;
-    transform: translate(-10px, 12px) scale(0.2);
-  }
-
-  45% {
-    opacity: 1;
-    transform: scale(1);
-  }
-
-  100% {
-    opacity: 0;
-    transform: translate(3px, -4px) scale(0.5);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
-    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-    transition-delay: 0s !important;
     scroll-behavior: auto !important;
   }
 }

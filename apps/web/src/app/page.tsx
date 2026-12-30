@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { Fragment, Suspense, useCallback, useEffect, useMemo, useRef } from "react";
 
 import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { HeroSnap } from "@/components/home/HeroSnap";
@@ -19,9 +19,7 @@ import { categoryFilters } from "@/lib/categories";
 import type { CostumeListQuery } from "@/lib/costumes";
 import { isBooked, layRack } from "@/lib/rack";
 import { useBrowse, useBrowseMeta } from "@/lib/useBrowse";
-import { useSeen } from "@/lib/useSeen";
 import { useSnap } from "@/lib/useSnap";
-import { cn } from "@/lib/utils";
 import { wearDayFrom, wordyDay } from "@/lib/wearDate";
 
 /** The wide "snap" tile sits here in the first batch. */
@@ -33,8 +31,6 @@ function toNumber(value: string) {
 }
 
 function SnapTile({ onSnap, href }: { onSnap: () => void; href: string }) {
-  const { ref, seen } = useSeen<HTMLDivElement>();
-  // Waits wound up below the fold and snaps once when you reach it. Pointing at it winds it again.
   const inside = (
     <>
       <strong className="font-display max-w-[6em] text-[32px] font-normal leading-none sm:text-[38px]">
@@ -44,24 +40,15 @@ function SnapTile({ onSnap, href }: { onSnap: () => void; href: string }) {
       <span className="mt-6 inline-flex min-h-[50px] items-center self-start rounded-full bg-coral px-7 text-lg font-bold text-ink md:mt-auto">
         Snap
       </span>
-      <Sparkle
-        className={cn("absolute right-[142px] top-[22px] size-[54px] text-gold", seen ? "animate-spark-pop" : "scale-0")}
-      />
-      <span className="absolute -bottom-14 -right-0.5 origin-[15%_100%] transition-[rotate,translate] duration-300 ease-(--ease-snap) group-hover:-translate-x-9 group-hover:rotate-[7deg] group-active:-rotate-3 group-active:duration-100">
-        <SnapHand
-          className={cn(
-            "h-[300px] origin-[15%_100%] text-white sm:h-[358px]",
-            seen ? "animate-hand-snap" : "rotate-[16deg]"
-          )}
-        />
-      </span>
+      <Sparkle className="absolute right-[142px] top-[22px] size-[54px] text-gold" />
+      <SnapHand className="absolute -bottom-14 -right-0.5 h-[300px] text-white sm:h-[358px]" />
     </>
   );
   const look =
-    "group relative flex-col items-stretch overflow-hidden rounded-xl border-0 bg-ink p-7 text-left text-white no-underline";
+    "relative flex-col items-stretch overflow-hidden rounded-xl border-0 bg-ink p-7 text-left text-white no-underline";
   // Phones have no hero to snap back up to, so the tile opens the full-screen version.
   return (
-    <div ref={ref} className="rack-wide deal grid" style={{ "--deal": WIDE_AFTER } as CSSProperties}>
+    <div className="rack-wide grid">
       <button type="button" onClick={onSnap} className={`${look} hidden md:flex`}>
         {inside}
       </button>
@@ -154,36 +141,27 @@ function Explore() {
     <>
       <HeroSnap
         costume={snap.costume}
-        last={snap.last}
         wearDate={wear}
         turn={snap.turn}
         busy={snap.busy}
-        winding={snap.winding}
         nobody={snap.nobody}
         onSnap={snap.snap}
       />
       <section aria-label="Find a costume" className="bg-coral px-4 pb-1 pt-1 md:hidden">
         <SearchBar q={q} wear={wear} size={size} sizes={meta.sizes} onChange={search} onFind={() => undefined} />
       </section>
-      <div className="origin-top animate-hem-drop">
-        <div key={snap.turn} className={cn("origin-top", snap.turn > 0 && "md:animate-hem-ripple")}>
-          <CurvedHem tone="coral" />
-        </div>
-      </div>
+      <CurvedHem tone="coral" />
 
       <main className="shell shell-narrow pb-14 pt-0">
         <h1 className="sr-only">Rent a costume for the day you need it</h1>
-        <div className="mx-auto hidden max-w-[1080px] animate-rise [animation-delay:120ms] md:-mt-10 md:block">
+        <div className="mx-auto hidden max-w-[1080px] md:-mt-10 md:block">
           <SearchBar
             q={q}
             wear={wear}
             size={size}
             sizes={meta.sizes}
             onChange={search}
-            onFind={() => {
-              const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-              results.current?.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
-            }}
+            onFind={() => results.current?.scrollIntoView({ block: "start" })}
           />
         </div>
 
@@ -263,7 +241,6 @@ function Explore() {
                         big={big}
                         booked={isBooked(costume)}
                         eager={first && index < 4}
-                        deal={index}
                       />
                     </Fragment>
                   )

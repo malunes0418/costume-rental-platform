@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentType } from "react";
 
-import { SnapHand, Sparkle } from "@/components/snap/art";
+import { SnapHand } from "@/components/snap/art";
 import { cn } from "@/lib/utils";
 
 export type PhoneTab = {
@@ -23,8 +23,6 @@ type PhoneTabBarProps = {
 
 export function PhoneTabBar({ tabs, hand }: PhoneTabBarProps) {
   const pathname = usePathname();
-  // Phones have no hero, so on Explore the hand gives one snap to show what it does.
-  const showOff = pathname === "/";
 
   const tab = ({ href, label, icon: Icon, count, exact }: PhoneTab) => {
     const on = exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
@@ -59,14 +57,9 @@ export function PhoneTabBar({ tabs, hand }: PhoneTabBarProps) {
       <Link
         href={hand.href}
         aria-label={hand.label}
-        className="relative -mt-10 grid size-[78px] place-items-center justify-self-center rounded-full border-[5px] border-white bg-coral text-ink active:scale-95"
+        className="-mt-10 grid size-[78px] place-items-center justify-self-center rounded-full border-[5px] border-white bg-coral text-ink active:scale-95"
       >
-        <SnapHand
-          className={cn("h-[54px] origin-[15%_100%]", showOff && "animate-hand-snap [animation-delay:900ms]")}
-        />
-        {showOff ? (
-          <Sparkle className="absolute -right-1 -top-2 size-7 animate-spark-fly text-gold [animation-delay:1080ms]" />
-        ) : null}
+        <SnapHand className="h-[54px]" />
       </Link>
       {tabs.slice(2).map(tab)}
     </nav>
