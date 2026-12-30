@@ -42,7 +42,10 @@ export function shopShare(input: ShopShareInput) {
   const courier = roundMoney(outbound + back - platformCourier);
   const extras = roundMoney(Number(input.extras ?? 0));
   const refunded = Number(input.rentalRefund ?? 0);
-  const rental = roundMoney(Math.max(-extras, Number(input.totalPrice ?? 0) - outbound - back - refunded));
+  // A refund can take back the extras and the shop's courier money too, but never more than the shop earned.
+  const rental = roundMoney(
+    Math.max(-(extras + courier), Number(input.totalPrice ?? 0) - outbound - back - refunded)
+  );
   const depositAward = roundMoney(Number(input.depositAward ?? 0));
   const fee = roundMoney(Math.max(0, rental + extras) * input.feeRate);
   const gross = roundMoney(rental + extras + courier + depositAward);

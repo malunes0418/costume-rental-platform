@@ -105,6 +105,9 @@ export class RefundService {
     transaction: Transaction
   ): Promise<Refund[]> {
     if (input.amount === 0) return [];
+    if (await Refund.count({ where: { reservation_id: reservation.id, purpose: "RENTAL" }, transaction })) {
+      throw new Error("Part of this rental was already refunded");
+    }
     const payment = await this.initialPayment(reservation, transaction);
     return [await this.plan({ payment, reservation, purpose: "RENTAL", ...input }, transaction)];
   }

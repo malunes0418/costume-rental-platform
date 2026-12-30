@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { AdminService } from "../services/AdminService";
 import { moderationService } from "../services/ModerationService";
 import { adminAuditQueryService } from "../services/AdminAuditQueryService";
+import { bookingDisputeService } from "../services/disputes/bookingDisputeSingleton";
 import { disputeService } from "../services/DisputeService";
 import { payoutService } from "../services/PayoutService";
 import { platformSettingsService } from "../services/PlatformSettingsService";
@@ -409,11 +410,21 @@ export class AdminController {
 
   async addDisputeMessage(req: Request, res: Response) {
     try {
-      const data = await disputeService.addMessage(
+      const data = await bookingDisputeService.reply(
+        req.user!,
         Number(req.params.id),
         req.body.body,
-        req.user!.id
+        Boolean(req.body.internal)
       );
+      ApiResponse.ok(res, data);
+    } catch (e: unknown) {
+      ApiResponse.failFromError(res, e);
+    }
+  }
+
+  async decideDispute(req: Request, res: Response) {
+    try {
+      const data = await bookingDisputeService.decide(req.user!.id, Number(req.params.id), req.body ?? {});
       ApiResponse.ok(res, data);
     } catch (e: unknown) {
       ApiResponse.failFromError(res, e);

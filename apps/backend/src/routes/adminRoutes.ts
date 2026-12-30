@@ -68,6 +68,9 @@ router.get("/disputes/:id", authMiddleware, adminMiddleware, (req, res) => contr
 router.patch("/disputes/:id/status", authMiddleware, adminMiddleware, (req, res) =>
   controller.updateDisputeStatus(req, res)
 );
+router.post("/disputes/:id/decision", authMiddleware, adminMiddleware, (req, res) =>
+  controller.decideDispute(req, res)
+);
 router.post("/disputes/:id/messages", authMiddleware, adminMiddleware, (req, res) =>
   controller.addDisputeMessage(req, res)
 );

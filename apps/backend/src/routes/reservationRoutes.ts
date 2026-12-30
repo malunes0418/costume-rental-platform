@@ -2,8 +2,11 @@ import { Router } from "express";
 import { ReservationController } from "../controllers/ReservationController";
 import { authMiddleware } from "../middleware/authMiddleware";
 import { upload, setUploadKind } from "../middleware/uploadMiddleware";
+import { DisputeController } from "../controllers/DisputeController";
+import { uploadRateLimiter } from "../middleware/rateLimitMiddleware";
 
 const router = Router();
+const disputes = new DisputeController();
 const controller = new ReservationController();
 
 router.post("/cart", authMiddleware, (req, res) => controller.addToCart(req, res));
@@ -27,6 +30,9 @@ router.post(
   upload.single("proof"),
   (req, res) => controller.initiateReturn(req, res)
 );
+router.get("/:id/disputes", authMiddleware, (req, res) => disputes.list(req, res));
+router.post("/:id/disputes", authMiddleware, uploadRateLimiter, (req, res) => disputes.open(req, res));
+router.post("/:id/disputes/:disputeId/messages", authMiddleware, (req, res) => disputes.reply(req, res));
 router.post("/:id/cancel", authMiddleware, (req, res) => controller.cancelReservation(req, res));
 router.get("/:id/messages", authMiddleware, (req, res) => controller.listMessages(req, res));
 router.post("/:id/messages", authMiddleware, (req, res) => controller.createMessage(req, res));

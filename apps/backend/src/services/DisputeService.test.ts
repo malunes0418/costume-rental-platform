@@ -27,6 +27,10 @@ vi.mock("../models/User", () => ({
   }
 }));
 
+vi.mock("./disputes/bookingDisputeSingleton", () => ({
+  bookingDisputeService: { view: vi.fn(async (id: number) => ({ id, status: "OPEN" })) }
+}));
+
 vi.mock("./AdminAuditService", () => ({
   adminAuditService: {
     record: vi.fn(async () => ({}))

@@ -279,6 +279,23 @@ export class VendorController {
     }
   }
 
+  async acceptReturn(req: Request, res: Response) {
+    try {
+      ApiResponse.ok(res, await vendorService.acceptReturn(req.user!.id, Number(req.params.id), req.file));
+    } catch (e: unknown) {
+      ApiResponse.failFromError(res, e);
+    }
+  }
+
+  async reportDamage(req: Request, res: Response) {
+    try {
+      const id = Number(req.params.id);
+      ApiResponse.ok(res, await vendorService.reportDamage(req.user!.id, id, req.body?.message, req.file));
+    } catch (e: unknown) {
+      ApiResponse.failFromError(res, e);
+    }
+  }
+
   async getEarnings(req: Request, res: Response) {
     try {
       ApiResponse.ok(res, await payoutService.getEarningsForShop(req.user!.id));

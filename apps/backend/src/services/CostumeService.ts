@@ -6,6 +6,7 @@ import { CostumeImage } from "../models/CostumeImage";
 import { Review } from "../models/Review";
 import { VendorProfile } from "../models/VendorProfile";
 import { getPagination } from "../utils/pagination";
+import { depositDue, effectiveCheckoutMethod } from "./checkoutTerms";
 import { FulfillmentService } from "./FulfillmentService";
 import { buildCostumeListWhere } from "./costumeListWhere";
 import { freeDuring } from "./costumeAvailability";
@@ -14,7 +15,7 @@ import { parseIsoDate, rentalWindowForWearDate } from "../utils/rentalDates";
 const SHOP_NAME = {
   association: "owner",
   attributes: ["id", "name"],
-  include: [{ model: VendorProfile, attributes: ["business_name"] }]
+  include: [{ model: VendorProfile, attributes: ["business_name", "checkout_method"] }]
 };
 
 export class CostumeService {
@@ -151,6 +152,14 @@ export class CostumeService {
     const ratingSum = reviews.reduce((s, r) => s + r.rating, 0);
     const avgRating = ratingCount > 0 ? ratingSum / ratingCount : null;
     const effective_fulfillment = await this.fulfillmentService.getEffectiveCostumeFulfillment(costume);
-    return { costume, ratingCount, avgRating, effective_fulfillment };
+    const shop = (costume as Costume & { owner?: { VendorProfile?: VendorProfile } }).owner;
+    return {
+      costume,
+      ratingCount,
+      avgRating,
+      effective_fulfillment,
+      checkout_method: effectiveCheckoutMethod(shop?.VendorProfile?.checkout_method),
+      deposit_due: await depositDue([{ Costume: costume }])
+    };
   }
 }

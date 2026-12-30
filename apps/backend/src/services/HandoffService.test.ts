@@ -27,6 +27,8 @@ vi.mock("../config/db", () => ({
 vi.mock("./refunds/refundServiceSingleton", () => ({
   refundService: { planDepositRefund: vi.fn(async () => []), deliver: vi.fn(async () => undefined) }
 }));
+vi.mock("./disputes/BookingDisputeService", () => ({ assertNoOpenDispute: vi.fn(async () => undefined) }));
+vi.mock("./disputes/bookingDisputeSingleton", () => ({ bookingDisputeService: { open: vi.fn(async () => ({ id: 1 })) } }));
 vi.mock("../models/Reservation", () => ({
   Reservation: { findOne: vi.fn(), findByPk: vi.fn() }
 }));
@@ -46,6 +48,8 @@ import { Reservation } from "../models/Reservation";
 import { ReservationFulfillment } from "../models/ReservationFulfillment";
 import { ReservationItem } from "../models/ReservationItem";
 import { HandoffService } from "./HandoffService";
+import { assertNoOpenDispute } from "./disputes/BookingDisputeService";
+import { bookingDisputeService } from "./disputes/bookingDisputeSingleton";
 import { refundService } from "./refunds/refundServiceSingleton";
 
 const proof = {
@@ -146,6 +150,23 @@ describe("HandoffService", () => {
       lockTx
     );
     expect(refundService.deliver).toHaveBeenCalledWith([{ id: 3 }]);
+  });
+
+  it("won't complete while a problem is open", async () => {
+    vi.mocked(Reservation.findByPk).mockResolvedValue(reservationForVendor("RETURNED") as never);
+    vi.mocked(assertNoOpenDispute).mockRejectedValueOnce(new Error("open problem"));
+    await expect(service.completeReservation(7, 55)).rejects.toThrow("open problem");
+    expect(refundService.planDepositRefund).not.toHaveBeenCalled();
+  });
+
+  it("reportDamage records the return with its photo and opens a dispute", async () => {
+    const reservation = reservationForVendor("RETURN_PENDING");
+    vi.mocked(Reservation.findByPk).mockResolvedValue(reservation as never);
+    vi.mocked(ReservationFulfillment.findOne).mockResolvedValue(fulfillment() as never);
+    await expect(service.reportDamage(7, 55, "Scratched")).rejects.toThrow("Add a photo");
+    await service.reportDamage(7, 55, "Scratched", proof);
+    expect(reservation.status).toBe("RETURNED");
+    expect(bookingDisputeService.open).toHaveBeenCalledWith(7, 55, "Scratched");
   });
 
   it("rejects dispatch from CART", async () => {

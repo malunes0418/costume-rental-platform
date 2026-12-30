@@ -523,7 +523,8 @@ export class VendorService {
         },
         { association: "fulfillment" },
         { association: "adjustments" },
-        { association: "refunds" }
+        { association: "refunds" },
+        { association: "disputes", attributes: ["id", "status", "opened_by", "created_at", "decided_at"] }
       ],
       order: [["created_at", "DESC"]]
     });
@@ -690,6 +691,15 @@ export class VendorService {
   async confirmVendorReturn(vendorId: number, reservationId: number, file?: Express.Multer.File) {
     await this.handoffService.confirmVendorReturn(vendorId, reservationId, file);
     return (await this.hydrateReservationForVendor(vendorId, reservationId)) || null;
+  }
+
+  async acceptReturn(vendorId: number, reservationId: number, file?: Express.Multer.File) {
+    await this.handoffService.acceptReturn(vendorId, reservationId, file);
+    return (await this.hydrateReservationForVendor(vendorId, reservationId)) || null;
+  }
+
+  async reportDamage(vendorId: number, reservationId: number, message: unknown, file?: Express.Multer.File) {
+    return this.handoffService.reportDamage(vendorId, reservationId, message, file);
   }
 
   async completeReservation(vendorId: number, reservationId: number) {

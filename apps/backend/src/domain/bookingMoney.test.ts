@@ -41,5 +41,6 @@ describe("booking money", () => {
   it("lowers the fee when part of the rental is refunded, and never goes below zero", () => {
     expect(shopShare({ totalPrice: 1000, rentalRefund: 400, feeRate: 0.1 })).toMatchObject({ rental: 600, fee: 60, net: 540 });
     expect(shopShare({ totalPrice: 1000, rentalRefund: 5000, feeRate: 0.1 })).toMatchObject({ fee: 0, net: 0 });
+    expect(shopShare({ totalPrice: 1240, outboundFee: 240, rentalRefund: 1100, feeRate: 0.1 })).toMatchObject({ net: 140 });
   });
 });

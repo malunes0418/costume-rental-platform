@@ -465,7 +465,8 @@ export class ReservationService {
         },
         { association: "fulfillment" },
         { association: "adjustments" },
-        { association: "refunds" }
+        { association: "refunds" },
+        { association: "disputes", attributes: ["id", "status", "opened_by", "created_at", "decided_at"] }
       ],
       order: [["created_at", "DESC"]]
     });

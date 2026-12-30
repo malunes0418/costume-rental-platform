@@ -71,6 +71,20 @@ router.post(
   upload.single("proof"),
   (req, res) => vendorController.confirmVendorReturn(req, res)
 );
+router.post(
+  "/reservations/:id/accept-return",
+  ensureApprovedVendor,
+  setUploadKind("proof"),
+  upload.single("proof"),
+  (req, res) => vendorController.acceptReturn(req, res)
+);
+router.post(
+  "/reservations/:id/report-damage",
+  ensureApprovedVendor,
+  setUploadKind("proof"),
+  upload.single("proof"),
+  (req, res) => vendorController.reportDamage(req, res)
+);
 router.post("/reservations/:id/complete", ensureApprovedVendor, (req, res) => vendorController.completeReservation(req, res));
 router.post("/reservations/:id/adjustments/:adjustmentId/waive", ensureApprovedVendor, (req, res) =>
   vendorController.waiveReservationAdjustment(req, res)

@@ -4,6 +4,7 @@ import { DisputeMessage } from "../models/DisputeMessage";
 import { Reservation } from "../models/Reservation";
 import { User } from "../models/User";
 import { getPagination } from "../utils/pagination";
+import { bookingDisputeService } from "./disputes/bookingDisputeSingleton";
 import { adminAuditService } from "./AdminAuditService";
 
 const DISPUTE_STATUSES: DisputeStatus[] = ["OPEN", "IN_REVIEW", "RESOLVED", "CLOSED"];
@@ -61,28 +62,8 @@ export class DisputeService {
     return { data: rows.map((r) => r.toJSON()), page, pageSize, total: count };
   }
 
-  async getById(id: number) {
-    const dispute = await Dispute.findByPk(id, {
-      include: [
-        { model: User, as: "opener", attributes: ["id", "name", "email"], required: false },
-        { model: User, as: "againstUser", attributes: ["id", "name", "email"], required: false },
-        {
-          model: Reservation,
-          as: "reservation",
-          attributes: ["id", "status", "total_price", "start_date", "end_date", "user_id"],
-          required: false
-        },
-        {
-          model: DisputeMessage,
-          as: "messages",
-          include: [{ model: User, as: "author", attributes: ["id", "name", "email"], required: false }],
-          separate: true,
-          order: [["created_at", "ASC"]]
-        }
-      ]
-    });
-    if (!dispute) throw new Error("Dispute not found");
-    return dispute.toJSON();
+  getById(id: number) {
+    return bookingDisputeService.view(id, "SNAPCOS");
   }
 
   async create(
@@ -115,7 +96,8 @@ export class DisputeService {
       await DisputeMessage.create({
         dispute_id: dispute.id,
         author_id: actorId,
-        body: input.initial_message.trim()
+        body: input.initial_message.trim(),
+        is_internal: true
       });
     }
 
@@ -144,6 +126,7 @@ export class DisputeService {
     if (!isDisputeStatus(status)) throw new Error("Invalid dispute status");
     const dispute = await Dispute.findByPk(id);
     if (!dispute) throw new Error("Dispute not found");
+    if (dispute.decided_at) throw new Error("This dispute has been decided, so it can't be reopened");
 
     const before = { status: dispute.status, resolution_note: dispute.resolution_note };
     dispute.status = status;
@@ -164,32 +147,6 @@ export class DisputeService {
     });
 
     return this.getById(dispute.id);
-  }
-
-  async addMessage(disputeId: number, body: string, actorId: number) {
-    if (!body?.trim()) throw new Error("Message body is required");
-    const dispute = await Dispute.findByPk(disputeId);
-    if (!dispute) throw new Error("Dispute not found");
-    if (dispute.status === "CLOSED") {
-      throw new Error("Cannot add messages to a closed dispute");
-    }
-
-    const message = await DisputeMessage.create({
-      dispute_id: disputeId,
-      author_id: actorId,
-      body: body.trim()
-    });
-
-    await adminAuditService.record({
-      actorId,
-      action: "dispute.message_add",
-      entityType: "dispute",
-      entityId: disputeId,
-      after: { message_id: message.id },
-      metadata: { body_preview: body.trim().slice(0, 120) }
-    });
-
-    return this.getById(disputeId);
   }
 
   async countOpen() {

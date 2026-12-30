@@ -31,6 +31,7 @@ vi.mock("../models/ReservationItem", () => ({
   ReservationItem: {}
 }));
 
+vi.mock("../models/Dispute", () => ({ Dispute: {} }));
 vi.mock("../models/CostumeImage", () => ({ CostumeImage: {} }));
 vi.mock("../models/Costume", () => ({
   Costume: {}

@@ -4,6 +4,7 @@ import { Reservation } from "../models/Reservation";
 import { ReservationItem } from "../models/ReservationItem";
 import { Costume } from "../models/Costume";
 import { CostumeImage } from "../models/CostumeImage";
+import { Dispute } from "../models/Dispute";
 import { User } from "../models/User";
 import { VendorProfile } from "../models/VendorProfile";
 import { VendorPaymentMethod } from "../models/VendorPaymentMethod";
@@ -76,6 +77,10 @@ export function shareForReservation(json: any, feeRate: number) {
     snapCosCourier: { outbound: snapCosBooked("OUTBOUND"), back: snapCosBooked("RETURN") },
     extras: sum((json.adjustments || []).filter((row: any) => row.status === "PAID")),
     rentalRefund: sum((json.refunds || []).filter((row: any) => row.purpose === "RENTAL")),
+    depositAward: (json.disputes || []).reduce(
+      (total: number, row: any) => total + Number(row.deposit_to_shop || 0),
+      0
+    ),
     feeRate
   });
 }
@@ -94,6 +99,7 @@ export class PayoutService {
         { association: "adjustments" },
         { association: "fulfillment" },
         { association: "refunds" },
+        { association: "disputes", attributes: ["deposit_to_shop"] },
         { association: "deliveryOrders", attributes: ["leg", "status"] }
       ]
     });
@@ -363,11 +369,21 @@ export class PayoutService {
         Object.assign(entryWhere, { id: { [Op.in]: input.entry_ids } });
       }
 
-      const entries = await VendorEarningEntry.findAll({
+      const available = await VendorEarningEntry.findAll({
         where: entryWhere,
         transaction,
         lock: transaction.LOCK.UPDATE
       });
+      const disputed = await Dispute.findAll({
+        where: {
+          reservation_id: { [Op.in]: available.map((entry) => entry.reservation_id) },
+          status: { [Op.in]: ["OPEN", "IN_REVIEW"] }
+        },
+        attributes: ["reservation_id"],
+        transaction
+      });
+      const disputedIds = new Set(disputed.map((dispute) => Number(dispute.reservation_id)));
+      const entries = available.filter((entry) => !disputedIds.has(Number(entry.reservation_id)));
       if (entries.length === 0) {
         throw new Error("No available earning entries for payout");
       }

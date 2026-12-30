@@ -17,7 +17,9 @@ import { ReservationFulfillment } from "../models/ReservationFulfillment";
 import { ReservationItem } from "../models/ReservationItem";
 import { VendorFulfillmentSettings } from "../models/VendorFulfillmentSettings";
 import { User } from "../models/User";
+import { assertNoOpenDispute } from "./disputes/BookingDisputeService";
 import { refundService } from "./refunds/refundServiceSingleton";
+import { bookingDisputeService } from "./disputes/bookingDisputeSingleton";
 import { NotificationService } from "./NotificationService";
 import { LalamoveOrderService, type BookedDeliveryResult } from "./lalamove/LalamoveOrderService";
 import { PayoutService } from "./PayoutService";
@@ -285,6 +287,29 @@ export class HandoffService {
     return reservation;
   }
 
+  /** "All good": the costume is back and fine, so the return is recorded and the booking closed together. */
+  async acceptReturn(vendorId: number, reservationId: number, file?: Express.Multer.File) {
+    await assertNoOpenDispute(reservationId);
+    const reservation = await this.findReservationForVendor(reservationId, vendorId);
+    if (reservation.status === "RETURN_PENDING") {
+      await this.confirmVendorReturn(vendorId, reservationId, file);
+    }
+    return this.completeReturned(reservationId, vendorId);
+  }
+
+  /** The costume is back but damaged: record it with the photo, then open the dispute. */
+  async reportDamage(vendorId: number, reservationId: number, message: unknown, file?: Express.Multer.File) {
+    if (!String(message ?? "").trim()) throw new Error("Tell us what's wrong");
+    const reservation = await this.findReservationForVendor(reservationId, vendorId);
+    if (reservation.status === "RETURN_PENDING") {
+      if (!file) throw new Error("Add a photo of the damage");
+      await this.confirmVendorReturn(vendorId, reservationId, file);
+    } else if (reservation.status !== "RETURNED") {
+      throw new Error("Report damage once the costume is back with you");
+    }
+    return bookingDisputeService.open(vendorId, reservationId, message);
+  }
+
   async completeReservation(vendorId: number, reservationId: number) {
     await this.findReservationForVendor(reservationId, vendorId);
     return this.completeReturned(reservationId, vendorId);
@@ -296,6 +321,7 @@ export class HandoffService {
       const reservation = await Reservation.findByPk(reservationId, { transaction, lock: transaction.LOCK.UPDATE });
       if (!reservation) throw new Error("Reservation not found");
       assertReservationTransition(reservation.status, "COMPLETED", "Reservation");
+      await assertNoOpenDispute(reservationId, transaction);
       reservation.status = "COMPLETED";
       reservation.vendor_status = deriveVendorReservationStatus(reservation.status, reservation.vendor_status);
       await reservation.save({ transaction });

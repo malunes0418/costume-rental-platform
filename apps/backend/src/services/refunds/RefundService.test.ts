@@ -23,6 +23,7 @@ vi.mock("../../models/Refund", () => {
     static findAll = vi.fn(async ({ where }: any) =>
       store.refunds.filter((row) => where?.payment_id === undefined || row.payment_id === where.payment_id)
     );
+    static count = vi.fn(async () => 0);
     static create = vi.fn(async (values: any) => {
       const row: any = Object.assign(new Refund(), {
         id: store.refunds.length + 1,
