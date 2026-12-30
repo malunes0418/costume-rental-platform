@@ -7,6 +7,7 @@ import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 import dotenv from "dotenv";
 import mysql from "mysql2/promise";
+import { importSeedCutouts } from "./import-seed-cutouts.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 dotenv.config({ path: join(__dirname, "..", ".env") });
@@ -26,6 +27,7 @@ const connection = await mysql.createConnection({
 try {
   console.log(`Importing ${seedPath}...`);
   await connection.query(sql);
+  console.log(`Cut-outs attached: ${await importSeedCutouts(connection)}`);
   const [[{ cnt }]] = await connection.query("SELECT COUNT(*) AS cnt FROM users");
   console.log(`Seed import complete. Users in database: ${cnt}`);
 } finally {
