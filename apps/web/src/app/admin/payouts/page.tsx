@@ -64,6 +64,7 @@ export default function TeamPayoutsPage() {
       <main className="shell shell-narrow pb-16 pt-4">
         <div className="mb-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_288px] lg:items-center">
           <Tabs
+            heading
             label="Payouts"
             value={view}
             onChange={setView}

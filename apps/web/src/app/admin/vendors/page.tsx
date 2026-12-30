@@ -33,6 +33,7 @@ export default function TeamShopsPage() {
       <main className="shell shell-narrow pb-16 pt-4">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
           <Tabs
+            heading
             label="Shops"
             value={view}
             onChange={setPicked}

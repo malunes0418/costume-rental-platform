@@ -139,7 +139,6 @@ function Explore() {
 
   return (
     <>
-      <h1 className="sr-only">Rent a costume for the day you need it</h1>
       <HeroSnap
         costume={snap.costume}
         wearDate={wear}
@@ -148,12 +147,13 @@ function Explore() {
         nobody={snap.nobody}
         onSnap={snap.snap}
       />
-      <div className="bg-coral px-4 pb-1 pt-1 md:hidden">
+      <section aria-label="Find a costume" className="bg-coral px-4 pb-1 pt-1 md:hidden">
         <SearchBar q={q} wear={wear} size={size} sizes={meta.sizes} onChange={search} onFind={() => undefined} />
-      </div>
+      </section>
       <CurvedHem tone="coral" />
 
       <main className="shell shell-narrow pb-14 pt-0">
+        <h1 className="sr-only">Rent a costume for the day you need it</h1>
         <div className="mx-auto hidden max-w-[1080px] md:-mt-10 md:block">
           <SearchBar
             q={q}

@@ -67,6 +67,7 @@ export function SnapSlots({ photos, onChange }: SnapSlotsProps) {
 
   return (
     <div className="grid grid-cols-1 gap-5">
+      <h2 className="sr-only">Photos</h2>
       <ul className="m-0 grid list-none grid-cols-2 gap-x-3.5 gap-y-6 p-0 sm:grid-cols-4">
         {PHOTO_SLOTS.map(({ slot, title, hint }) => {
           const photo = photos.find((row) => row.slot === slot);

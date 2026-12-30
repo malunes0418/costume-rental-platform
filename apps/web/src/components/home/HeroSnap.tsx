@@ -77,7 +77,7 @@ export function HeroSnap({ costume, wearDate, turn, busy, nobody, onSnap }: Hero
   const long = (costume?.name.length ?? 0) > 20;
 
   return (
-    <div className="hidden bg-coral md:block">
+    <section aria-label="Tonight you could be" className="hidden bg-coral md:block">
       <div className="shell shell-narrow flex items-center justify-between gap-10 pb-3 pt-2">
         <div className="min-w-0 max-w-[690px] flex-1">
           <p
@@ -117,6 +117,6 @@ export function HeroSnap({ costume, wearDate, turn, busy, nobody, onSnap }: Hero
         </div>
         <SnapStage costume={costume} turn={turn} busy={busy} onSnap={onSnap} className="hidden lg:block" />
       </div>
-    </div>
+    </section>
   );
 }

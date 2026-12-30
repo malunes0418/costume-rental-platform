@@ -58,6 +58,7 @@ export default function TeamAuditPage() {
           }}
           className="mb-5 w-full sm:w-80"
         />
+        <h2 className="sr-only">What happened</h2>
         <TeamList list={list} rows={list.data?.data ?? []} empty={term ? "Nothing like that." : "Nothing yet."}>
           {(entry) => (
             <TeamRow key={entry.id} title={auditTitle(entry)}>

@@ -55,6 +55,7 @@ export default function TeamUsersPage() {
           }}
           className="mb-5 w-full sm:w-80"
         />
+        <h2 className="sr-only">People</h2>
         <TeamList list={list} rows={found.slice((page - 1) * PAGE, page * PAGE)} empty="Nobody by that name.">
           {(person) => {
             const name = person.name || person.email || `User ${person.id}`;

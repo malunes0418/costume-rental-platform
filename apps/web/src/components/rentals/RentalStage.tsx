@@ -52,8 +52,8 @@ export function RentalStage({ reservation, payments, onChanged }: RentalStagePro
       </Stage>
       <RiderNote order={tracking} />
       {showSnaps ? (
-        <section className="shell shell-narrow pt-5">
-          <h2 className="m-0 text-[28px] sm:text-4xl">Four snaps keep it fair</h2>
+        <section aria-labelledby="four-snaps" className="shell shell-narrow pt-5">
+          <h2 id="four-snaps" className="m-0 text-[28px] sm:text-4xl">Four snaps keep it fair</h2>
           <p className="m-0 mb-5 mt-1.5 max-w-[52em]">
             Everyone takes a photo when the costume changes hands. If something breaks, we can all see when.
           </p>

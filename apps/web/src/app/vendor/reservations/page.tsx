@@ -37,6 +37,7 @@ export default function ShopRentalsPage() {
       <Stage tone="ink" title={open ? `${countWord(open, "rental", "rentals")} on the go` : "Your rentals"} />
       <main className="shell shell-narrow pb-16 pt-4">
         <Tabs
+          heading
           label="Rentals"
           value={view}
           onChange={setPicked}

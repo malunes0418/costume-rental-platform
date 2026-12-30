@@ -25,6 +25,7 @@ export default function TeamRefundsPage() {
       />
       <main className="shell shell-narrow pb-16 pt-4">
         <Tabs
+          heading
           label="Refunds"
           value={view}
           onChange={setView}

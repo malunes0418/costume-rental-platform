@@ -271,7 +271,10 @@ export default function CostumePage() {
   return (
     <>
       {isOwn ? null : (
-        <div className="sticky top-0 z-30 flex items-center justify-between gap-4 bg-ink px-4 py-3 text-white lg:hidden">
+        <section
+          aria-label="Book it"
+          className="sticky top-0 z-30 flex items-center justify-between gap-4 bg-ink px-4 py-3 text-white lg:hidden"
+        >
           <div className="min-w-0">
             <strong className="font-display text-[22px] font-normal leading-tight">{formatPeso(quote.rental)}</strong>
             <div className="truncate text-sm">
@@ -291,11 +294,12 @@ export default function CostumePage() {
               Pick a day
             </a>
           )}
-        </div>
+        </section>
       )}
-      <div className="bg-coral">
+      <section aria-labelledby="costume-title" className="bg-coral">
         <div className="shell shell-narrow pb-[66px] pt-4">
           <h1
+            id="costume-title"
             data-testid="costume-name"
             className={cn("m-0 break-words", long ? "text-[clamp(40px,6vw,76px)]" : "text-[clamp(48px,7.6vw,98px)]", "leading-[.92]")}
           >
@@ -308,7 +312,7 @@ export default function CostumePage() {
             </Link>
           </p>
         </div>
-      </div>
+      </section>
       <CurvedHem tone="coral" />
 
       <main className="shell shell-narrow pb-16">

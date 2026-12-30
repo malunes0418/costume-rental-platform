@@ -117,6 +117,7 @@ function TeamCostumes() {
   return (
     <>
       <Tabs
+        heading
         label="Costumes"
         value={view}
         onChange={setView}

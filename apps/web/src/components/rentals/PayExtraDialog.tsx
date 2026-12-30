@@ -71,8 +71,8 @@ export function PayExtraDialog({ reservation, onClose, onPaid }: PayExtraDialogP
             Send {shopName(costume)} {formatPeso(Number(extra.amount))} more
           </DialogTitle>
           <DialogDescription>
-            {extra.note?.trim() || "Your address is outside where this shop usually delivers."} If you&apos;d rather not, cancel
-            the rental and you get everything back.
+            {extra.note?.trim() || "Your address is outside where this shop usually delivers."}{" "}
+            If you&apos;d rather not, cancel the rental and you get everything back.
           </DialogDescription>
         </DialogHeader>
         {byReceipt ? (

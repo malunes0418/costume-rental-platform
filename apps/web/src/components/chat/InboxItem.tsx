@@ -18,7 +18,6 @@ export function InboxItem({ row, userId, active, onOpen }: InboxItemProps) {
         type="button"
         onClick={onOpen}
         aria-current={active ? "page" : undefined}
-        aria-label={`Chat with ${name}${row.costume ? ` about ${row.costume.name}` : ""}${unread ? `, ${row.unread_count} new` : ""}`}
         className={cn(
           "grid w-full grid-cols-[60px_minmax(0,1fr)] items-center gap-3.5 rounded-[20px] border-0 p-2.5 text-left",
           active ? "bg-near" : "bg-transparent hover:bg-tile"
@@ -44,11 +43,9 @@ export function InboxItem({ row, userId, active, onOpen }: InboxItemProps) {
               {said ? `${mine ? "You: " : ""}${said}` : "No messages yet"}
             </span>
             {unread ? (
-              <span
-                aria-hidden="true"
-                className="grid h-6 min-w-6 place-items-center rounded-full bg-coral px-1.5 text-[13px] font-bold"
-              >
+              <span className="grid h-6 min-w-6 place-items-center rounded-full bg-coral px-1.5 text-[13px] font-bold">
                 {row.unread_count > 9 ? "9+" : row.unread_count}
+                <span className="sr-only"> new</span>
               </span>
             ) : null}
           </span>

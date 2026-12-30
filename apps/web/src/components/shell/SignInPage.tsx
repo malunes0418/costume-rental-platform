@@ -102,7 +102,7 @@ export function SignInPage({ mode }: { mode: "login" | "register" }) {
 
   return (
     <div className="grid min-h-dvh grid-rows-[auto_1fr] bg-white lg:grid-cols-[minmax(0,1.38fr)_minmax(0,1fr)] lg:grid-rows-1">
-      <div className="relative overflow-hidden bg-coral px-4 pb-6 pt-2 lg:overflow-visible lg:px-10 lg:pb-0 lg:pt-3">
+      <header className="relative overflow-hidden bg-coral px-4 pb-6 pt-2 lg:overflow-visible lg:px-10 lg:pb-0 lg:pt-3">
         <SnapLogo />
         <h1
           aria-live="polite"
@@ -111,7 +111,7 @@ export function SignInPage({ mode }: { mode: "login" | "register" }) {
           {COPY[mode].heading}
         </h1>
         <SnapHand className="absolute -bottom-10 right-2 h-[230px] sm:right-16 lg:hidden" />
-        <Sparkle className="absolute right-[138px] top-[88px] size-10 text-gold sm:right-[200px] lg:hidden" />
+        <Sparkle className="absolute right-[118px] top-4 size-10 text-gold sm:right-[200px] lg:hidden" />
         <div aria-hidden="true" className="relative mt-11 hidden h-[430px] lg:block">
           <div className="absolute left-1.5 top-[34px] w-[250px] -rotate-[7deg] rounded-[14px] bg-white p-[9px]">
             <CostumePhoto photo={mainPhoto(posters[1])} alt="" eager className="rounded-md" />
@@ -123,7 +123,7 @@ export function SignInPage({ mode }: { mode: "login" | "register" }) {
           <Sparkle className="absolute left-[500px] top-5 size-[62px] text-gold" />
         </div>
         <SideHem className="absolute -right-[67px] top-0 hidden h-full w-[70px] lg:block" />
-      </div>
+      </header>
       <main className="px-4 pb-12 pt-6 sm:px-10 lg:pb-10 lg:pl-[126px] lg:pr-14 lg:pt-[104px]">
         <div className="mx-auto grid max-w-[420px] gap-[18px] lg:mx-0">
           <nav aria-label="Log in or join" className="flex gap-[30px]">

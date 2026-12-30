@@ -72,7 +72,7 @@ export function PaymentReturn({ check, copy, tone = "coral" }: PaymentReturnProp
   const happy = view === "confirming" || view === "paid";
 
   return (
-    <>
+    <main>
       <Stage
         live
         tone={tone}
@@ -85,10 +85,10 @@ export function PaymentReturn({ check, copy, tone = "coral" }: PaymentReturnProp
         </Link>
       </Stage>
       {reference ? (
-        <main className="shell shell-narrow pb-16 pt-5">
+        <div className="shell shell-narrow pb-16 pt-5">
           <p className="m-0 break-all text-muted-foreground">Payment reference: {reference}</p>
-        </main>
+        </div>
       ) : null}
-    </>
+    </main>
   );
 }
