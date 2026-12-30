@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Op } from "sequelize";
-import { buildCostumeListWhere, escapeLike } from "./costumeListWhere";
+import { buildCostumeListWhere, escapeLike, freeBetweenSql } from "./costumeListWhere";
 
 describe("escapeLike", () => {
   it("escapes percent, underscore, and backslash as literals", () => {
@@ -75,5 +75,33 @@ describe("buildCostumeListWhere", () => {
       theme: "Frozen",
       owner_id: 9
     });
+  });
+});
+
+describe("raw SQL parts", () => {
+  it("keeps a lone price limit inside Op.and, where Sequelize can read it", () => {
+    const where = buildCostumeListWhere({ priceMin: 1000 });
+    expect(where[Op.and]).toHaveLength(1);
+    expect(where).not.toHaveProperty("comparator");
+  });
+});
+
+describe("freeBetweenSql", () => {
+  it("compares stock with overlapping reservations that hold it", () => {
+    const sql = freeBetweenSql("2027-02-12", "2027-02-14");
+    expect(sql).toContain("r.start_date <= '2027-02-14' AND r.end_date >= '2027-02-12'");
+    expect(sql).toContain("'CONFIRMED'");
+    expect(sql).not.toContain("'CART'");
+    expect(sql).not.toContain("'CANCELLED'");
+  });
+
+  it("refuses anything that is not a real day", () => {
+    expect(() => freeBetweenSql("2027-02-31", "2027-03-01")).toThrow(/valid dates/);
+    expect(() => freeBetweenSql("2027-02-12' OR '1'='1", "2027-02-14")).toThrow(/valid dates/);
+    expect(() => freeBetweenSql("2027-02-14", "2027-02-12")).toThrow(/on or after/);
+  });
+
+  it("needs both dates", () => {
+    expect(() => buildCostumeListWhere({ startDate: "2027-02-12" })).toThrow(/valid dates/);
   });
 });

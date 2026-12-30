@@ -17,6 +17,17 @@ export interface CostumeListQuery {
   pageSize?: number;
   priceMin?: number;
   priceMax?: number;
+  /** Both or neither, as YYYY-MM-DD. Keeps only costumes free for every day in the range. */
+  startDate?: string;
+  endDate?: string;
+}
+
+/** One costume in the home page line-up. */
+export interface LineUpCostume {
+  id: number;
+  name: string;
+  category: string | null;
+  cutout_url: string;
 }
 
 /** Query for `GET /costumes/:id/availability`. */

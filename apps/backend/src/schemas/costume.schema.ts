@@ -45,6 +45,8 @@ export const CostumeListQuerySchema = registry.register(
     sort: z.string().optional(),
     page: z.string().optional(),
     pageSize: z.string().optional(),
+    startDate: z.string().optional().describe('YYYY-MM-DD. With endDate, keeps only costumes free on every day in the range'),
+    endDate: z.string().optional(),
   })
 );
 
@@ -72,6 +74,25 @@ registry.registerPath({
       },
     },
   },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/costumes/line-up',
+  tags: ['Costumes'],
+  summary: 'Newest bookable costumes that have a cut-out picture',
+  responses: { 200: { description: 'Costumes for the home page line-up' } },
+});
+
+registry.registerPath({
+  method: 'get',
+  path: '/costumes/images/{imageId}/{variant}',
+  tags: ['Costumes'],
+  summary: 'Costume picture',
+  request: {
+    params: z.object({ imageId: z.string(), variant: z.enum(['photo', 'cutout']) }),
+  },
+  responses: { 200: { description: 'Image bytes' }, 404: { description: 'No such picture' } },
 });
 
 registry.registerPath({

@@ -1,11 +1,18 @@
 import type { Request } from "express";
-import { literal } from "sequelize";
-import type { CostumeListQuery } from "../dto";
+import { Op, literal, type WhereOptions } from "sequelize";
+import type { CostumeListQuery, LineUpCostume } from "../dto";
+import {
+  COSTUME_IMAGE_LIST_ATTRIBUTES,
+  costumeImagePath,
+  withImageLinks,
+  type CostumeImageVariant
+} from "../domain/costumeImageLinks";
 import { Costume } from "../models/Costume";
 import { CostumeImage } from "../models/CostumeImage";
 import { Review } from "../models/Review";
 import { VendorProfile } from "../models/VendorProfile";
 import { getPagination } from "../utils/pagination";
+import { sortSizes } from "../utils/sizeOrder";
 import { FulfillmentService } from "./FulfillmentService";
 import { buildCostumeListWhere } from "./costumeListWhere";
 
@@ -13,7 +20,7 @@ export class CostumeService {
   private fulfillmentService = new FulfillmentService();
 
   private costumeListQueryFromRequestQuery(q: Request["query"]): CostumeListQuery {
-    const { q: search, category, size, gender, theme, ownerId, sort, page, pageSize, priceMin, priceMax } = q;
+    const { q: search, category, size, gender, theme, ownerId, sort, page, pageSize, priceMin, priceMax, startDate, endDate } = q;
     const str = (v: unknown) => (typeof v === "string" ? v : undefined);
     const num = (v: unknown) => (v !== undefined && v !== "" && v !== null ? Number(v) : undefined);
     const finite = (v: unknown) => {
@@ -31,7 +38,9 @@ export class CostumeService {
       page: num(page),
       pageSize: num(pageSize),
       priceMin: finite(priceMin),
-      priceMax: finite(priceMax)
+      priceMax: finite(priceMax),
+      startDate: str(startDate),
+      endDate: str(endDate)
     };
   }
 
@@ -61,7 +70,7 @@ export class CostumeService {
     const priceMin = prices.length ? Math.floor(Math.min(...prices)) : 0;
     const priceMax = prices.length ? Math.ceil(Math.max(...prices)) : 10000;
     return {
-      sizes: [...sizes].sort(),
+      sizes: sortSizes(sizes),
       genders: [...genders].sort(),
       themes: [...themes].sort(),
       priceMin,
@@ -85,12 +94,65 @@ export class CostumeService {
     else order.push(["created_at", "DESC"]);
     const { rows, count } = await Costume.findAndCountAll({
       where,
-      include: [{ model: CostumeImage }],
+      include: [
+        { model: CostumeImage, attributes: COSTUME_IMAGE_LIST_ATTRIBUTES },
+        {
+          association: "owner",
+          attributes: ["id", "name"],
+          include: [{ model: VendorProfile, attributes: ["business_name"] }]
+        }
+      ],
       offset,
       limit,
       order
     });
-    return { data: rows, page, pageSize, total: count };
+    return { data: rows.map(withImageLinks), page, pageSize, total: count };
+  }
+
+  /** Newest bookable costumes that have a cut-out, for the home page line-up. */
+  async lineUp(limit = 24): Promise<LineUpCostume[]> {
+    const rows = await CostumeImage.findAll({
+      where: { cutout_url: { [Op.ne]: null } } as WhereOptions,
+      attributes: ["id", "costume_id"],
+      include: [
+        {
+          model: Costume,
+          required: true,
+          attributes: ["id", "name", "category"],
+          where: { is_active: true, status: "ACTIVE" }
+        }
+      ],
+      order: [["id", "DESC"]]
+    });
+    const seen = new Set<number>();
+    const result: LineUpCostume[] = [];
+    for (const row of rows) {
+      const costume = (row as CostumeImage & { Costume: Costume }).Costume;
+      if (seen.has(costume.id)) continue;
+      seen.add(costume.id);
+      result.push({
+        id: costume.id,
+        name: costume.name,
+        category: costume.category,
+        cutout_url: costumeImagePath(row.id, "cutout")
+      });
+      if (result.length === limit) break;
+    }
+    return result;
+  }
+
+  /** Stored image for a bookable costume. Null when there is none. */
+  async imageSource(imageId: number, variant: CostumeImageVariant): Promise<string | null> {
+    if (!Number.isInteger(imageId) || imageId < 1) return null;
+    const column = variant === "cutout" ? "cutout_url" : "image_url";
+    const image = await CostumeImage.findOne({
+      where: { id: imageId },
+      attributes: ["id", column],
+      include: [
+        { model: Costume, required: true, attributes: ["id"], where: { is_active: true, status: "ACTIVE" } }
+      ]
+    });
+    return image?.[column] ?? null;
   }
 
   async getByIdFromParams(params: Request["params"]) {
@@ -101,7 +163,7 @@ export class CostumeService {
     const costume = await Costume.findOne({
       where: { id, is_active: true, status: "ACTIVE" },
       include: [
-        CostumeImage,
+        { model: CostumeImage, attributes: COSTUME_IMAGE_LIST_ATTRIBUTES },
         {
           association: "owner",
           attributes: ["id", "name"],
@@ -118,6 +180,6 @@ export class CostumeService {
     const ratingSum = reviews.reduce((s, r) => s + r.rating, 0);
     const avgRating = ratingCount > 0 ? ratingSum / ratingCount : null;
     const effective_fulfillment = await this.fulfillmentService.getEffectiveCostumeFulfillment(costume);
-    return { costume, ratingCount, avgRating, effective_fulfillment };
+    return { costume: withImageLinks(costume), ratingCount, avgRating, effective_fulfillment };
   }
 }
