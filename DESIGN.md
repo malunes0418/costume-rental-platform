@@ -116,9 +116,17 @@ Shape rules: buttons and fields that hold one short answer are pills or 16px cor
 
 ## 7. Movement
 
-- The snap: photo, hand and spark move together for half a second when the featured costume changes.
-- Buttons press in slightly. New content rises 8px.
-- With "reduce motion" on, all of it stops.
+Movement comes from the snap. If something moves, it is because a snap landed, new costumes arrived or someone touched it.
+
+- **The snap, on Explore:** the hand winds up the moment you ask and the spark goes out. When the photo is ready the hand lets go: the new print lands, the old one falls away behind it, the name comes in a word at a time and a ripple runs along the hem. It takes about half a second.
+- **The hem** drops like a curtain when Explore opens. It stays still on other pages.
+- **The rack** is dealt out in order, 30ms apart, for the first nine costumes in a batch. Don't hide costumes until someone scrolls to them.
+- **Photos hang from their spark.** Pointing at a costume swings its photo 1 degree from that corner.
+- **Phones** have no hero, so the hand in the tab bar snaps once when Explore opens.
+- **The "Can't decide?" tile** snaps once when you reach it.
+- The line under a chosen tab draws itself in. Buttons press in slightly. New content rises 8px.
+- Nothing loops, and nothing makes someone wait before they can tap.
+- With "reduce motion" on, all of it stops, delays included.
 
 ## 8. For everyone
 

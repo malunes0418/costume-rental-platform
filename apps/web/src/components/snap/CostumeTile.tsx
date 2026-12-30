@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 
 import { CostumePhoto } from "@/components/snap/CostumePhoto";
 import { SaveButton } from "@/components/snap/SaveButton";
@@ -17,6 +18,8 @@ type CostumeTileProps = {
   booked?: boolean;
   canSave?: boolean;
   eager?: boolean;
+  /** Place in the batch, so a rack is dealt out in order. */
+  deal?: number;
   className?: string;
 };
 
@@ -31,13 +34,17 @@ export function CostumeTile({
   booked = false,
   canSave = true,
   eager = false,
+  deal,
   className
 }: CostumeTileProps) {
   const shop = shopName(costume);
   const facts = [costume.size ? `Size ${costume.size}` : null, shop].filter(Boolean).join(", ");
 
   return (
-    <article className={cn("group relative min-w-0", big && "rack-big", className)}>
+    <article
+      className={cn("group relative min-w-0", big && "rack-big", deal !== undefined && "deal", className)}
+      style={{ "--deal": deal } as CSSProperties}
+    >
       <Link
         href={costumeHref(costume.id, wearDate)}
         className="flex h-full flex-col no-underline focus-visible:rounded-xl"
@@ -47,7 +54,7 @@ export function CostumeTile({
           alt={`${costume.name} costume`}
           faded={booked}
           eager={eager}
-          className={cn("rack-photo", canSave && "bite")}
+          className={cn("rack-photo hang", canSave && "bite")}
         />
         <span className={cn("font-display pt-2.5 leading-[1.1]", big ? "text-xl min-[1100px]:text-[34px]" : "text-xl")}>
           {costume.name}
