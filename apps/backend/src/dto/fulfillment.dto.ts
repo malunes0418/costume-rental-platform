@@ -106,6 +106,7 @@ export interface PreparedReservationFulfillment {
   outbound_fee: number;
   return_fee: number;
   return_fee_is_estimate?: boolean;
+  delivery_provider: ReservationFulfillmentAttributes["delivery_provider"];
   outside_service_area: boolean;
   vendor_approval_status: ReservationFulfillmentAttributes["vendor_approval_status"];
   vendor_approval_note?: string | null;

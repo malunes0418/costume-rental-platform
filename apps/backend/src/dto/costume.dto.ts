@@ -1,8 +1,6 @@
 import type { PaginatedResult } from "./common.dto";
 import type { CostumeAttributes } from "../models/Costume";
 import type { CostumeImageAttributes } from "../models/CostumeImage";
-import type { ReservationAttributes } from "../models/Reservation";
-import type { ReservationItemAttributes } from "../models/ReservationItem";
 
 /** Query for `GET /costumes`. */
 export interface CostumeListQuery {
@@ -17,6 +15,10 @@ export interface CostumeListQuery {
   pageSize?: number;
   priceMin?: number;
   priceMax?: number;
+  /** The day the costume is worn (`YYYY-MM-DD`). Keeps only costumes free from the day before to the day after. */
+  wearDate?: string;
+  /** With `wearDate`, also lists costumes that are taken, after the free ones, marked `is_free: 0`. */
+  includeBooked?: boolean;
 }
 
 /** Query for `GET /costumes/:id/availability`. */
@@ -38,8 +40,13 @@ export interface CostumeDetailResponse {
   avgRating: number | null;
 }
 
-export interface ReservationWithItemsForAvailability extends ReservationAttributes {
-  items?: ReservationItemAttributes[];
+export interface CostumeAvailabilityResponse {
+  available: boolean;
+  left: number;
 }
 
-export type CostumeAvailabilityResponse = ReservationWithItemsForAvailability[];
+export interface CostumeBookedDaysResponse {
+  from: string;
+  to: string;
+  days: string[];
+}

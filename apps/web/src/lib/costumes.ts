@@ -119,7 +119,7 @@ export function getCostume(id: number) {
 }
 
 export function getAvailability(id: number, startDate: string, endDate: string) {
-  return apiFetch<Reservation[]>(
+  return apiFetch<{ available: boolean; left: number }>(
     `/api/costumes/${id}/availability${toQueryString({ startDate, endDate })}`
   );
 }

@@ -156,4 +156,17 @@ describe("HandoffService", () => {
       "Only unpaid reservations can be cancelled by the renter"
     );
   });
+
+  it("shows handoff photos to the renter, the shop and admins only", async () => {
+    vi.mocked(Reservation.findByPk).mockResolvedValue({
+      user_id: 4,
+      items: [{ Costume: { owner_id: 7 } }],
+      fulfillment: { renter_received_proof_url: "/uploads/proofs/1.jpg" }
+    } as never);
+    const open = (id: number, role = "USER") => service.getHandoffProofFileForViewer({ id, role }, 55, "renter_received");
+    await expect(open(4)).resolves.toBe("/uploads/proofs/1.jpg");
+    await expect(open(7)).resolves.toBe("/uploads/proofs/1.jpg");
+    await expect(open(99, "ADMIN")).resolves.toBe("/uploads/proofs/1.jpg");
+    await expect(open(99)).rejects.toThrow("Handoff proof not found");
+  });
 });

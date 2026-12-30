@@ -97,6 +97,12 @@ export class HandoffService {
     fulfillment[column] = this.proofStoragePath(file);
   }
 
+  /** The renter paid for the courier chosen at booking, so a later settings change doesn't apply to it. */
+  private async lalamoveSettingsFor(fulfillment: ReservationFulfillment, vendorId: number) {
+    if (fulfillment.delivery_provider !== "LALAMOVE") return null;
+    return this.lalamoveOrderService.getLalamoveSettings(vendorId);
+  }
+
   async quoteDispatch(vendorId: number, reservationId: number): Promise<{
     provider: string;
     quote: import("./lalamove/LalamoveOrderService").DispatchQuoteResult | null;
@@ -104,7 +110,7 @@ export class HandoffService {
     const reservation = await this.findReservationForVendor(reservationId, vendorId);
     const fulfillment = await this.requireFulfillment(reservation.id);
 
-    const settings = await this.lalamoveOrderService.getLalamoveSettings(vendorId);
+    const settings = await this.lalamoveSettingsFor(fulfillment, vendorId);
     if (!settings || fulfillment.outbound_method !== "DELIVERY") {
       return { provider: "MANUAL", quote: null };
     }
@@ -132,7 +138,7 @@ export class HandoffService {
 
     // Attempt Lalamove booking when the vendor is configured for LALAMOVE delivery
     let deliveryOrder: BookedDeliveryResult | null = null;
-    const settings = await this.lalamoveOrderService.getLalamoveSettings(vendorId);
+    const settings = await this.lalamoveSettingsFor(fulfillment, vendorId);
     if (settings && fulfillment.outbound_method === "DELIVERY") {
       const vendorLoc = settings.primary_location as LocationSnapshot | null;
       const renterLoc = fulfillment.outbound_location_snapshot as LocationSnapshot | null;
@@ -212,7 +218,7 @@ export class HandoffService {
     let deliveryOrder: BookedDeliveryResult | null = null;
     const vendorId = await this.resolveVendorId(reservation.id);
     if (vendorId) {
-      const settings = await this.lalamoveOrderService.getLalamoveSettings(vendorId);
+      const settings = await this.lalamoveSettingsFor(fulfillment, vendorId);
       if (settings && fulfillment.return_method === "DELIVERY") {
         const renterLoc = fulfillment.return_location_snapshot as LocationSnapshot | null;
         const vendorLoc = settings.primary_location as LocationSnapshot | null;
@@ -324,7 +330,7 @@ export class HandoffService {
     return reservation;
   }
 
-  async getHandoffProofFileForViewer(userId: number, reservationId: number, type: string) {
+  async getHandoffProofFileForViewer(viewer: { id: number; role: string }, reservationId: number, type: string) {
     if (!isHandoffProofType(type)) {
       throw new Error("Handoff proof not found");
     }
@@ -354,11 +360,11 @@ export class HandoffService {
       throw new Error("Handoff proof not found");
     }
 
-    const isRenter = Number(reservation.user_id) === Number(userId);
+    const isRenter = Number(reservation.user_id) === Number(viewer.id);
     const items = ((reservation as any).items || []) as Array<ReservationItem & { Costume?: Costume }>;
-    const isVendor = items.some((item) => Number(item.Costume?.owner_id) === Number(userId));
+    const isVendor = items.some((item) => Number(item.Costume?.owner_id) === Number(viewer.id));
 
-    if (!isRenter && !isVendor) {
+    if (!isRenter && !isVendor && viewer.role !== "ADMIN") {
       throw new Error("Handoff proof not found");
     }
 

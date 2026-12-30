@@ -4,6 +4,7 @@ import { ReservationService } from "../services/ReservationService";
 import {
   ApiResponse,
   CostumeAvailabilityResponse,
+  CostumeBookedDaysResponse,
   CostumeDetailResponse,
   CostumeListResponse
 } from "../dto";
@@ -30,6 +31,23 @@ export class CostumeController {
     }
   }
 
+  async snap(req: Request, res: Response) {
+    try {
+      ApiResponse.ok(res, await costumeService.snapFromRequestQuery(req.query));
+    } catch (e: unknown) {
+      ApiResponse.failFromError(res, e);
+    }
+  }
+
+  async bookedDays(req: Request, res: Response) {
+    try {
+      const result: CostumeBookedDaysResponse = await reservationService.bookedDaysForCostumeRoute(req.params, req.query);
+      ApiResponse.ok(res, result);
+    } catch (e: unknown) {
+      ApiResponse.failFromError(res, e);
+    }
+  }
+
   async getById(req: Request, res: Response) {
     try {
       const result = await costumeService.getByIdFromParams(req.params);
@@ -41,8 +59,11 @@ export class CostumeController {
 
   async availability(req: Request, res: Response) {
     try {
-      const reservations = await reservationService.availabilityForCostumeRoute(req.params, req.query);
-      ApiResponse.ok(res, reservations as CostumeAvailabilityResponse);
+      const result: CostumeAvailabilityResponse = await reservationService.availabilityForCostumeRoute(
+        req.params,
+        req.query
+      );
+      ApiResponse.ok(res, result);
     } catch (e: unknown) {
       ApiResponse.failFromError(res, e);
     }

@@ -1,5 +1,5 @@
 import type { Request } from "express";
-import { literal } from "sequelize";
+import { literal, type ProjectionAlias } from "sequelize";
 import type { CostumeListQuery } from "../dto";
 import { Costume } from "../models/Costume";
 import { CostumeImage } from "../models/CostumeImage";
@@ -8,12 +8,21 @@ import { VendorProfile } from "../models/VendorProfile";
 import { getPagination } from "../utils/pagination";
 import { FulfillmentService } from "./FulfillmentService";
 import { buildCostumeListWhere } from "./costumeListWhere";
+import { freeDuring } from "./costumeAvailability";
+import { parseIsoDate, rentalWindowForWearDate } from "../utils/rentalDates";
+
+const SHOP_NAME = {
+  association: "owner",
+  attributes: ["id", "name"],
+  include: [{ model: VendorProfile, attributes: ["business_name"] }]
+};
 
 export class CostumeService {
   private fulfillmentService = new FulfillmentService();
 
   private costumeListQueryFromRequestQuery(q: Request["query"]): CostumeListQuery {
-    const { q: search, category, size, gender, theme, ownerId, sort, page, pageSize, priceMin, priceMax } = q;
+    const { q: search, category, size, gender, theme, ownerId, sort, page, pageSize, priceMin, priceMax, wearDate, includeBooked } =
+      q;
     const str = (v: unknown) => (typeof v === "string" ? v : undefined);
     const num = (v: unknown) => (v !== undefined && v !== "" && v !== null ? Number(v) : undefined);
     const finite = (v: unknown) => {
@@ -31,16 +40,18 @@ export class CostumeService {
       page: num(page),
       pageSize: num(pageSize),
       priceMin: finite(priceMin),
-      priceMax: finite(priceMax)
+      priceMax: finite(priceMax),
+      wearDate: wearDate ? parseIsoDate(wearDate, "Wear date") : undefined,
+      includeBooked: includeBooked === "1" || includeBooked === "true"
     };
   }
 
   async browseMetaFromRequestQuery(q: Request["query"]) {
     const query = this.costumeListQueryFromRequestQuery(q);
-    return this.browseMeta({ q: query.q, category: query.category, ownerId: query.ownerId });
+    return this.browseMeta({ q: query.q, category: query.category, ownerId: query.ownerId, wearDate: query.wearDate });
   }
 
-  async browseMeta(query: Pick<CostumeListQuery, "q" | "category" | "ownerId">) {
+  async browseMeta(query: Pick<CostumeListQuery, "q" | "category" | "ownerId" | "wearDate">) {
     const rows = await Costume.findAll({
       where: buildCostumeListWhere(query),
       attributes: ["size", "gender", "theme", "pricing_mode", "package_price", "base_price_per_day"],
@@ -77,6 +88,13 @@ export class CostumeService {
     const where = buildCostumeListWhere(query);
     const { offset, limit, page, pageSize } = getPagination(query.page, query.pageSize);
     const order: any[] = [];
+    let attributes: { include: ProjectionAlias[] } | undefined;
+    if (query.wearDate && query.includeBooked) {
+      const { startDate, endDate } = rentalWindowForWearDate(query.wearDate);
+      const isFree = freeDuring(startDate, endDate);
+      attributes = { include: [[isFree, "is_free"]] };
+      order.push([isFree, "DESC"]);
+    }
     if (query.sort === "price_asc") {
       order.push([literal("CASE WHEN pricing_mode = 'PACKAGE' THEN package_price ELSE base_price_per_day END"), "ASC"]);
     } else if (query.sort === "price_desc") {
@@ -85,12 +103,31 @@ export class CostumeService {
     else order.push(["created_at", "DESC"]);
     const { rows, count } = await Costume.findAndCountAll({
       where,
-      include: [{ model: CostumeImage }],
+      attributes,
+      include: [{ model: CostumeImage }, SHOP_NAME],
+      distinct: true,
       offset,
       limit,
       order
     });
     return { data: rows, page, pageSize, total: count };
+  }
+
+  /** Picks one costume at random that matches the filters, avoiding the ones just shown when it can. */
+  async snapFromRequestQuery(q: Request["query"], random: () => number = Math.random) {
+    const query = { ...this.costumeListQueryFromRequestQuery(q), includeBooked: false };
+    const seen = new Set(
+      (typeof q.exclude === "string" ? q.exclude.split(",") : []).map(Number).filter(Number.isInteger)
+    );
+    const rows = await Costume.findAll({ where: buildCostumeListWhere(query), attributes: ["id"], raw: true });
+    const ids = rows.map((row) => Number(row.id));
+    const unseen = ids.filter((id) => !seen.has(id));
+    const pool = unseen.length ? unseen : ids;
+    if (!pool.length) return { costume: null, total: 0 };
+    const costume = await Costume.findByPk(pool[Math.floor(random() * pool.length)], {
+      include: [{ model: CostumeImage }, SHOP_NAME]
+    });
+    return { costume, total: ids.length };
   }
 
   async getByIdFromParams(params: Request["params"]) {
@@ -102,11 +139,7 @@ export class CostumeService {
       where: { id, is_active: true, status: "ACTIVE" },
       include: [
         CostumeImage,
-        {
-          association: "owner",
-          attributes: ["id", "name"],
-          include: [{ model: VendorProfile, attributes: ["business_name"] }]
-        },
+        SHOP_NAME,
         { association: "fulfillmentOverride" }
       ]
     });

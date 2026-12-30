@@ -32,6 +32,8 @@ import {
 import { FulfillmentService } from "./FulfillmentService";
 import { conversationService } from "./conversationServiceSingleton";
 import { HandoffService } from "./HandoffService";
+import { CostumeImageService } from "./CostumeImageService";
+import { readListingDetails, type ListingDetails } from "../domain/listingDetails";
 import { assertInitialPaymentApprovedForVendorReview } from "./reservationPaymentGuards";
 import {
   isPlatformCategory,
@@ -60,6 +62,7 @@ export class VendorService {
   private notificationService = new NotificationService();
   private fulfillmentService = new FulfillmentService();
   private handoffService = new HandoffService();
+  private costumeImageService = new CostumeImageService();
 
   private async hydrateReservationForVendor(vendorId: number, reservationId: number) {
     const reservations = await this.listReservations(vendorId);
@@ -247,7 +250,7 @@ export class VendorService {
 
   private sanitizeCostumeUpdateInput(
     data: Record<string, unknown>,
-    options: { requireCategory?: boolean; currentCategory?: string | null } = {}
+    options: { requireCategory?: boolean; currentCategory?: string | null; currentDetails?: Partial<ListingDetails> } = {}
   ): Partial<CostumeCreationAttributes> {
     const sanitized: Partial<CostumeCreationAttributes> = {};
     const nullableNumber = (value: unknown) => {
@@ -273,6 +276,7 @@ export class VendorService {
     }
     if (data.deposit_amount !== undefined) sanitized.deposit_amount = Number(data.deposit_amount);
     if (data.stock !== undefined) sanitized.stock = Number(data.stock);
+    Object.assign(sanitized, readListingDetails(data, options.currentDetails));
 
     this.applyCategoryFields(data, sanitized, {
       requireCategory: options.requireCategory === true,
@@ -379,7 +383,6 @@ export class VendorService {
   }
 
   async listCostumes(vendorId: number) {
-    const { CostumeImage } = require("../models/CostumeImage");
     return Costume.findAll({
       where: { owner_id: vendorId, is_active: true },
       include: [{ model: CostumeImage }, { association: "fulfillmentOverride" }],
@@ -395,14 +398,8 @@ export class VendorService {
       status: "DRAFT"
     });
 
-    const { CostumeImage } = require("../models/CostumeImage");
     if (Array.isArray(images)) {
-      const imagesToCreate = images.slice(0, 15).map((url: string, index: number) => ({
-        costume_id: costume.id,
-        image_url: url,
-        is_primary: index === 0
-      }));
-      await CostumeImage.bulkCreate(imagesToCreate);
+      await this.costumeImageService.replaceImages(costume.id, images);
     }
 
     await this.fulfillmentService.upsertCostumeOverride(
@@ -420,7 +417,8 @@ export class VendorService {
     if (!costume) throw new Error("Costume not found or unauthorized");
 
     const sanitized = this.sanitizeCostumeUpdateInput(updateData, {
-      currentCategory: costume.category
+      currentCategory: costume.category,
+      currentDetails: costume
     });
     const normalizedPricing = this.normalizePricingFields(sanitized, {
       pricing_mode: costume.pricing_mode,
@@ -434,14 +432,7 @@ export class VendorService {
     await costume.update({ ...sanitized, ...normalizedPricing });
 
     if (Array.isArray(images)) {
-      const { CostumeImage } = require("../models/CostumeImage");
-      await CostumeImage.destroy({ where: { costume_id: costume.id } });
-      const imagesToCreate = images.slice(0, 15).map((url: string, index: number) => ({
-        costume_id: costume.id,
-        image_url: url,
-        is_primary: index === 0
-      }));
-      await CostumeImage.bulkCreate(imagesToCreate);
+      await this.costumeImageService.replaceImages(costume.id, images);
     }
 
     await this.fulfillmentService.upsertCostumeOverride(
@@ -450,7 +441,6 @@ export class VendorService {
       fulfillment_override as CostumeFulfillmentOverrideRequest | null | undefined
     );
 
-    const { CostumeImage } = require("../models/CostumeImage");
     return Costume.findByPk(costume.id, { include: [{ model: CostumeImage }, { association: "fulfillmentOverride" }] });
   }
 

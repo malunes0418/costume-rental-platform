@@ -2,7 +2,7 @@ import { Router } from "express";
 import { VendorController } from "../controllers/VendorController";
 import { FulfillmentController } from "../controllers/FulfillmentController";
 import { authMiddleware } from "../middleware/authMiddleware";
-import { upload, setUploadKind } from "../middleware/uploadMiddleware";
+import { upload, uploadPhoto, setUploadKind } from "../middleware/uploadMiddleware";
 import { ensureApprovedVendor, ensureVendorApplicant } from "../middleware/vendorAccessMiddleware";
 import { uploadRateLimiter } from "../middleware/rateLimitMiddleware";
 
@@ -34,6 +34,9 @@ router.put("/payment-methods/:id", upload.single("qr_image"), (req, res) =>
 );
 router.delete("/payment-methods/:id", (req, res) => vendorController.deletePaymentMethod(req, res));
 
+router.post("/costume-images", uploadRateLimiter, uploadPhoto.single("photo"), (req, res) =>
+  vendorController.uploadCostumeImage(req, res)
+);
 router.get("/costumes", (req, res) => vendorController.listCostumes(req, res));
 router.post("/costumes", (req, res) => vendorController.createCostume(req, res));
 router.put("/costumes/:id", (req, res) => vendorController.updateCostume(req, res));

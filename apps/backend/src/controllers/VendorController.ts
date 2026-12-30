@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { VendorService } from "../services/VendorService";
+import { CostumeImageService } from "../services/CostumeImageService";
 import { PaymentService } from "../services/PaymentService";
 import { NotificationService } from "../services/NotificationService";
 import { ApiResponse } from "../dto";
@@ -8,6 +9,7 @@ import { VendorApplyRequest, MessageCreateRequest, VendorPaymentMethodInput } fr
 import { uploadPublicPath } from "../middleware/uploadMiddleware";
 
 const vendorService = new VendorService();
+const costumeImageService = new CostumeImageService();
 const paymentService = new PaymentService(new NotificationService());
 
 export class VendorController {
@@ -39,6 +41,17 @@ export class VendorController {
       const vendorId = (req as any).user.id;
       const result = await vendorService.listCostumes(vendorId);
       ApiResponse.ok(res, result);
+    } catch (e: unknown) {
+      ApiResponse.failFromError(res, e);
+    }
+  }
+
+  async uploadCostumeImage(req: Request, res: Response) {
+    try {
+      if (!req.file) {
+        throw new Error("Choose a photo to upload");
+      }
+      ApiResponse.ok(res, await costumeImageService.store(req.file.buffer));
     } catch (e: unknown) {
       ApiResponse.failFromError(res, e);
     }

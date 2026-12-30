@@ -36,7 +36,7 @@ describe("fulfillment domain", () => {
 
   it("builds fulfillment windows for a date", () => {
     const afternoon = buildWindowRange("2026-06-12", "AFTERNOON");
-    expect(afternoon.start.getHours()).toBe(13);
-    expect(afternoon.end.getHours()).toBe(16);
+    expect(afternoon.start.toISOString()).toBe("2026-06-12T05:00:00.000Z");
+    expect(afternoon.end.toISOString()).toBe("2026-06-12T08:00:00.000Z");
   });
 });

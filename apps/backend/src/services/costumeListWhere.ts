@@ -1,5 +1,7 @@
 import { Op, literal, where as sqlWhere, type WhereOptions } from "sequelize";
 import type { CostumeListQuery } from "../dto";
+import { rentalWindowForWearDate } from "../utils/rentalDates";
+import { freeDuring } from "./costumeAvailability";
 import {
   KNOWN_BROWSE_CATEGORIES,
   OTHER_CATEGORY
@@ -42,6 +44,11 @@ export function buildCostumeListWhere(query: CostumeListQuery): WhereOptions {
   if (query.theme) Object.assign(where, { theme: query.theme });
   if (query.ownerId !== undefined) Object.assign(where, { owner_id: query.ownerId });
 
+  if (query.wearDate && !query.includeBooked) {
+    const { startDate, endDate } = rentalWindowForWearDate(query.wearDate);
+    andParts.push(freeDuring(startDate, endDate) as unknown as WhereOptions);
+  }
+
   const priceExpr = literal(
     "CASE WHEN pricing_mode = 'PACKAGE' THEN COALESCE(package_price, 0) ELSE COALESCE(base_price_per_day, 0) END"
   );
@@ -52,9 +59,11 @@ export function buildCostumeListWhere(query: CostumeListQuery): WhereOptions {
     andParts.push(sqlWhere(priceExpr, { [Op.lte]: query.priceMax }));
   }
 
-  if (andParts.length === 1) {
-    Object.assign(where, andParts[0]);
-  } else if (andParts.length > 1) {
+  // Raw SQL conditions lose their meaning when spread into a plain object, so they always go through AND.
+  const [only] = andParts;
+  if (andParts.length === 1 && Object.getPrototypeOf(only) === Object.prototype) {
+    Object.assign(where, only);
+  } else if (andParts.length > 0) {
     Object.assign(where, { [Op.and]: andParts });
   }
 
