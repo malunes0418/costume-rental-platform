@@ -116,6 +116,16 @@ describe("HandoffService", () => {
     expect(result.reservation.status).toBe("DELIVERY_SCHEDULED");
   });
 
+  it("skips the courier when the shop sends it by hand", async () => {
+    vi.mocked(Reservation.findByPk).mockResolvedValue(reservationForVendor("CONFIRMED") as never);
+    vi.mocked(ReservationFulfillment.findOne).mockResolvedValue(fulfillment() as never);
+    const courier = vi.spyOn(service as never as { lalamoveSettingsFor: () => Promise<null> }, "lalamoveSettingsFor");
+    const result = await service.dispatchReservation(7, 55, proof, { byHand: true });
+    expect(courier).not.toHaveBeenCalled();
+    expect(result.delivery_order).toBeNull();
+    expect(result.reservation.status).toBe("DELIVERY_SCHEDULED");
+  });
+
   it("confirmRenterReceived moves DELIVERY_SCHEDULED to WITH_RENTER", async () => {
     vi.mocked(Reservation.findOne).mockResolvedValue(reservationForRenter("DELIVERY_SCHEDULED") as never);
     vi.mocked(ReservationFulfillment.findOne).mockResolvedValue(fulfillment() as never);

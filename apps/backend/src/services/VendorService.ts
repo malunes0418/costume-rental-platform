@@ -25,6 +25,7 @@ import { VendorProfile } from "../models/VendorProfile";
 import { VendorPaymentMethod } from "../models/VendorPaymentMethod";
 import { sequelize } from "../config/db";
 import { isCheckoutMethod } from "../domain/bookingMoney";
+import { platformSettingsService } from "./PlatformSettingsService";
 import { readPayMongoConfig } from "./paymongo/payMongoConfig";
 import { bookingCancellationService } from "./refunds/bookingCancellationSingleton";
 import { presentRefundForParticipants } from "./refunds/RefundService";
@@ -54,6 +55,7 @@ type BlockingReason =
   | "PAYMENT_DETAILS_REQUIRED";
 
 type VendorCapabilityResponse = {
+  fee_rate: number;
   paymongo_available: boolean;
   profile: VendorProfile | null;
   status: VendorStatus;
@@ -98,7 +100,7 @@ export class VendorService {
   private buildCapabilities(
     status: VendorStatus,
     hasPaymentMethod = false
-  ): Omit<VendorCapabilityResponse, "paymongo_available" | "profile" | "status" | "vendorStatus"> {
+  ): Omit<VendorCapabilityResponse, "fee_rate" | "paymongo_available" | "profile" | "status" | "vendorStatus"> {
     if (status === "APPROVED") {
       if (!hasPaymentMethod) {
         return {
@@ -385,6 +387,7 @@ export class VendorService {
       status: user.vendor_status,
       vendorStatus: user.vendor_status,
       paymongo_available: readPayMongoConfig().enabled,
+      fee_rate: await platformSettingsService.getFeeRate(),
       ...capabilities
     };
   }
@@ -678,8 +681,13 @@ export class VendorService {
     return (await this.hydrateReservationForVendor(vendorId, reservation.id)) || reservation;
   }
 
-  async dispatchReservation(vendorId: number, reservationId: number, file?: Express.Multer.File) {
-    const { delivery_order } = await this.handoffService.dispatchReservation(vendorId, reservationId, file);
+  async dispatchReservation(
+    vendorId: number,
+    reservationId: number,
+    file?: Express.Multer.File,
+    options: { byHand?: boolean } = {}
+  ) {
+    const { delivery_order } = await this.handoffService.dispatchReservation(vendorId, reservationId, file, options);
     const reservation = (await this.hydrateReservationForVendor(vendorId, reservationId)) || null;
     return { reservation, delivery_order };
   }

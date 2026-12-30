@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
 
 import { LoadFailure } from "@/components/feedback/LoadFailure";
 import { RentalDetails } from "@/components/rentals/RentalDetails";
@@ -13,40 +12,16 @@ import { EmptyState } from "@/components/snap/EmptyState";
 import { Stage } from "@/components/snap/Stage";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { ReservationWithItems } from "@/lib/account";
 import { useAuth } from "@/lib/auth";
-import { listDisputes, replyToDispute, type Dispute } from "@/lib/disputes";
+import { useDisputes } from "@/lib/useDisputes";
 import { useRentals } from "@/lib/useRentals";
-
-function useDisputes(reservation: ReservationWithItems | undefined) {
-  const [disputes, setDisputes] = useState<Dispute[]>([]);
-  const id = reservation?.id;
-  const count = reservation?.disputes?.length ?? 0;
-
-  useEffect(() => {
-    if (!id || !count) return;
-    let cancelled = false;
-    listDisputes(id)
-      .then((list) => {
-        if (!cancelled) setDisputes(list);
-      })
-      .catch(() => {
-        // The headline already says there is an open problem.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [id, count]);
-
-  return { disputes: count ? disputes : [], setDisputes };
-}
 
 export default function RentalPage() {
   const id = Number(useParams<{ id: string }>().id);
   const { user, isLoading } = useAuth();
   const { rentals, refresh } = useRentals(user?.id);
   const reservation = rentals?.reservations.find((row) => row.id === id && row.status !== "CART");
-  const { disputes, setDisputes } = useDisputes(reservation);
+  const { disputes, reply } = useDisputes(reservation);
 
   if (!user && !isLoading) return <LoginFirst title="Log in to see this rental" next={`/reservations/${id}`} />;
 
@@ -94,10 +69,7 @@ export default function RentalPage() {
             key={dispute.id}
             dispute={dispute}
             viewer="RENTER"
-            onReply={async (message) => {
-              const next = await replyToDispute(id, dispute.id, message);
-              setDisputes((list) => list.map((row) => (row.id === next.id ? next : row)));
-            }}
+            onReply={(message) => reply(dispute, message)}
           />
         ))}
         <RentalDetails reservation={reservation} payments={rentals.payments} onChanged={refresh} />

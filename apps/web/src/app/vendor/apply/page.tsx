@@ -2,406 +2,265 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ArrowLeftIcon,
-  CheckIcon,
-  Cross2Icon,
-  ExclamationTriangleIcon,
-  FileTextIcon,
-  UploadIcon,
-} from "@radix-ui/react-icons";
-import { toast } from "sonner";
+import { useEffect, useState, type FormEvent } from "react";
 
-import { Sparkle } from "@/components/brand/Sparkle";
-import { VendorApplicationPreview } from "@/components/VendorApplicationPreview";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoadFailure } from "@/components/feedback/LoadFailure";
+import { SnapHand, Sparkle } from "@/components/snap/art";
+import { CostumePhoto } from "@/components/snap/CostumePhoto";
+import { PhotoField } from "@/components/snap/PhotoField";
+import { Stage } from "@/components/snap/Stage";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input, Textarea } from "@/components/ui/input";
 import { useAuth } from "@/lib/auth";
+import { listCostumes, type Costume } from "@/lib/costumes";
+import { mainPhoto } from "@/lib/photo";
 import { applyForVendor, getVendorProfile, type VendorProfile } from "@/lib/vendor";
 
-const AUDITION_CUES = [
-  {
-    step: "01",
-    title: "Human review",
-    copy: "A real person reads your boutique story and identity document before any storefront goes live.",
-  },
-  {
-    step: "02",
-    title: "Drafts while you wait",
-    copy: "Shape private listings during review. Renters only see pieces you publish after approval.",
-  },
-  {
-    step: "03",
-    title: "Curated house",
-    copy: "We optimize for trust and a well-shaped marketplace — not volume at any cost.",
-  },
-] as const;
+const NEXT = encodeURIComponent("/vendor/apply");
 
-function houseInitials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "YH";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-}
-
-export default function VendorApply() {
-  const { user, refreshUser } = useAuth();
-  const router = useRouter();
-
-  const [profile, setProfile] = useState<VendorProfile | null>(null);
-  const [profileLoading, setProfileLoading] = useState(true);
-  const [businessName, setBusinessName] = useState("");
-  const [bio, setBio] = useState("");
-  const [documentFile, setDocumentFile] = useState<File | null>(null);
-  const [loading, setLoading] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+/** The shop card renters get, filled in while someone types. */
+function Preview({ name, story, feeRate }: { name: string; story: string; feeRate?: number }) {
+  const [samples, setSamples] = useState<Costume[]>([]);
 
   useEffect(() => {
-    if (!user) {
-      setProfileLoading(false);
-      return;
-    }
+    let cancelled = false;
+    listCostumes({ page: 1, pageSize: 3 })
+      .then((page) => {
+        if (!cancelled) setSamples(page.data.slice(0, 3));
+      })
+      .catch(() => {
+        // The card still works without photos.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-    async function fetchProfile() {
-      try {
-        const vendorProfile = await getVendorProfile();
-        setProfile(vendorProfile);
-        setBusinessName(vendorProfile.profile?.business_name || "");
-        setBio(vendorProfile.profile?.bio || "");
-      } catch {
-        setProfile(null);
-      } finally {
-        setProfileLoading(false);
-      }
-    }
-
-    void fetchProfile();
-  }, [user]);
-
-  const documentLabel = useMemo(() => {
-    if (!documentFile) return "Drop a government ID or PDF";
-    return documentFile.name;
-  }, [documentFile]);
-
-  const documentSize = useMemo(() => {
-    if (!documentFile) return null;
-    return `${(documentFile.size / 1024 / 1024).toFixed(2)} MB`;
-  }, [documentFile]);
-
-  const previewName = businessName.trim() || "Your house";
-  const previewInitials = houseInitials(businessName);
-  const previewBio = bio.trim() || "Your boutique story will appear here.";
-  const isRejected = profile?.vendorStatus === "REJECTED";
-
-  if (profileLoading) {
-    return (
-      <div className="mx-auto max-w-[1200px] px-6 py-12">
-        <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr]">
-          <Skeleton className="h-[32rem] w-full rounded-2xl" />
-          <Skeleton className="h-[28rem] w-full rounded-2xl" />
+  return (
+    <aside>
+      <h2 className="m-0 mb-3.5 text-[27px]">How renters will see you</h2>
+      <div className="grid gap-4 rounded-3xl bg-ink p-5 text-white">
+        <div aria-hidden="true" className="grid grid-cols-3 gap-2">
+          {[0, 1, 2].map((index) => (
+            <CostumePhoto key={index} photo={mainPhoto(samples[index] ?? null)} alt="" className="bg-ink-soft" />
+          ))}
+        </div>
+        <div>
+          <p className="font-display m-0 break-words text-[30px] leading-[1.05]">{name.trim() || "Your shop"}</p>
+          <p className="m-0 mt-2 break-words text-on-ink">{story.trim() || "What you rent out goes here."}</p>
         </div>
       </div>
-    );
-  }
+      <p className="m-0 mt-3.5 text-[15px] text-muted-foreground">
+        {feeRate === undefined ? "" : `SnapCos keeps ${Math.round(feeRate * 1000) / 10}% of each finished rental. `}
+        Sample costumes shown.
+      </p>
+    </aside>
+  );
+}
 
-  if (profile?.vendorStatus === "PENDING" || profile?.vendorStatus === "APPROVED") {
-    return (
-      <ReadOnlyApplication
-        profile={profile}
-        isApproved={profile.vendorStatus === "APPROVED"}
-      />
-    );
-  }
+function ApplyForm({ profile, onSent }: { profile: VendorProfile | null; onSent: () => Promise<void> }) {
+  const [name, setName] = useState(profile?.profile?.business_name ?? "");
+  const [story, setStory] = useState(profile?.profile?.bio ?? "");
+  const [document, setDocument] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0] ?? null;
-    setDocumentFile(file);
-  }
-
-  function handleClearFile(event: React.MouseEvent<HTMLButtonElement>) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    event.stopPropagation();
-    setDocumentFile(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  }
-
-  async function handleSubmit(event: React.FormEvent) {
-    event.preventDefault();
-
-    if (!user) {
-      toast.error("Please log in first.");
+    if (!document) {
+      setError("Add a photo of your ID.");
       return;
     }
-
-    if (!documentFile) {
-      toast.error("Please attach an ID document.");
-      return;
-    }
-
-    setLoading(true);
-
+    setBusy(true);
+    setError(null);
     try {
-      await applyForVendor({
-        business_name: businessName.trim(),
-        bio: bio.trim() || undefined,
-        id_document: documentFile,
-      });
-      await refreshUser();
-      toast.success("Application submitted for review.");
-      router.push("/vendor");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to submit application.");
-    } finally {
-      setLoading(false);
+      await applyForVendor({ business_name: name.trim(), bio: story.trim() || undefined, id_document: document });
+      await onSent();
+    } catch (failure: unknown) {
+      setError(failure instanceof Error ? failure.message : "That didn't send. Try again.");
+      setBusy(false);
     }
   }
 
   return (
-    <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
-      {isRejected && profile?.profile?.review_note ? (
-        <div className="mb-8 max-w-3xl animate-fade-up rounded-2xl border border-destructive/25 bg-destructive/5 p-5 sm:p-6">
-          <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-widest text-destructive">
-            <ExclamationTriangleIcon className="size-3.5" />
-            Review note
+    <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-14">
+      <form onSubmit={submit} className="grid content-start gap-5">
+        {profile?.profile?.review_note ? (
+          <div className="rounded-3xl bg-cream px-6 py-5">
+            <h2 className="m-0 text-[23px]">What to fix</h2>
+            <p className="m-0 mt-1.5">{profile.profile.review_note}</p>
           </div>
-          <p className="mt-3 text-sm leading-7 text-muted-foreground">{profile.profile.review_note}</p>
-        </div>
-      ) : null}
-
-      <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr]">
-        <section className="animate-fade-up apply-form-stage relative overflow-hidden rounded-2xl p-6 sm:p-8">
-          <Sparkle size="sm" className="absolute right-6 top-6 opacity-90" />
-
-          <header className="max-w-xl space-y-4 pr-8">
-            <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              <Sparkle size="sm" animated={false} />
-              Audition
-            </p>
-            <h1 className="font-display text-4xl font-semibold leading-[1.05] tracking-tight text-foreground md:text-5xl">
-              Open a house
-            </h1>
-            <p className="max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
-              Share your boutique and a real identity document. Listings stay private until we approve you.
-            </p>
-          </header>
-
-          <form onSubmit={handleSubmit} className="mt-8 space-y-7">
-            <div className="space-y-2">
-              <Label
-                htmlFor="business-name"
-                className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground"
-              >
-                House name
-              </Label>
-              <Input
-                id="business-name"
-                value={businessName}
-                onChange={(event) => setBusinessName(event.target.value)}
-                placeholder="Studio Closet"
-                required
-                className="h-12 rounded-xl border-border bg-card/60 text-base text-foreground shadow-none focus-visible:border-primary/40 focus-visible:ring-0"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label
-                htmlFor="business-bio"
-                className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground"
-              >
-                Bio
-              </Label>
-              <textarea
-                id="business-bio"
-                value={bio}
-                onChange={(event) => setBio(event.target.value)}
-                rows={5}
-                placeholder="We curate elegant Filipiniana and theatrical rentals for stage, screen, and special productions."
-                className="w-full resize-y rounded-xl border border-border bg-card/60 px-4 py-3 text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/50 focus:border-primary/40"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label
-                htmlFor="id-document"
-                className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground"
-              >
-                Identity document
-              </Label>
-              <p className="text-sm text-muted-foreground">
-                Upload a clear, government-issued ID. We accept JPG, PNG, or PDF.
+        ) : null}
+        <Field label="Shop name" htmlFor="shop-name">
+          <Input id="shop-name" value={name} required maxLength={120} onChange={(event) => setName(event.target.value)} />
+        </Field>
+        <Field label="What do you rent out?" htmlFor="shop-story">
+          <Textarea
+            id="shop-story"
+            value={story}
+            rows={4}
+            placeholder="Comic heroes, mostly. Everything is washed and checked after each rental."
+            onChange={(event) => setStory(event.target.value)}
+          />
+        </Field>
+        <div>
+          <p className="m-0 mb-[7px] font-bold">A government ID</p>
+          <div className="grid gap-3 rounded-[20px] bg-cream p-5">
+            <div className="flex items-center gap-3.5">
+              <Sparkle className="size-9 shrink-0 text-gold" />
+              <p className="m-0">
+                <strong className="block">Add a photo of your ID</strong>
+                Only our review team sees it. JPG, PNG or PDF.
               </p>
-              <label
-                htmlFor="id-document"
-                data-filled={documentFile ? "true" : "false"}
-                className="apply-upload-zone flex cursor-pointer flex-col gap-4 rounded-xl border border-dashed border-border bg-card/40 px-5 py-6"
-              >
-                <div className="flex items-start gap-4">
-                  <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-brand-coral-soft text-primary">
-                    {documentFile ? <FileTextIcon className="size-4" /> : <UploadIcon className="size-4" />}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold text-foreground">{documentLabel}</p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {documentSize ?? "Image or PDF, up to 8MB. Used only for manual review."}
-                    </p>
-                  </div>
-                  {documentFile ? (
-                    <span className="flex items-center gap-2">
-                      <span className="flex size-7 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
-                        <CheckIcon className="size-3.5" />
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleClearFile}
-                        className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                        aria-label="Remove identity document"
-                      >
-                        <Cross2Icon className="size-3.5" />
-                      </button>
-                    </span>
-                  ) : null}
-                </div>
-              </label>
-              <input
-                id="id-document"
-                ref={fileInputRef}
-                type="file"
-                accept="image/*,application/pdf"
-                className="hidden"
-                onChange={handleFileChange}
-              />
             </div>
-
-            <div className="space-y-3 border-t border-primary/15 pt-6">
-              <button
-                type="submit"
-                disabled={loading || !businessName.trim() || !documentFile}
-                className="hover-snap flex h-12 w-full items-center justify-center rounded-md bg-primary text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-coral transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {loading ? "Submitting for review…" : "Submit for review"}
-              </button>
-              <Link
-                href="/"
-                className="inline-flex h-12 w-full items-center justify-center rounded-xl border border-border bg-card text-xs font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-muted"
-              >
-                Back to marketplace
-              </Link>
-            </div>
-          </form>
-        </section>
-
-        <aside className="animate-fade-up-delay-1 space-y-8 rounded-2xl bg-muted/40 p-6 sm:p-8 lg:sticky lg:top-6 lg:self-start">
-          <div className="space-y-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-foreground">
-              What happens next
-            </p>
-            <ol className="space-y-4">
-              {AUDITION_CUES.map((cue) => (
-                <li key={cue.step} className="flex gap-4">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary font-display text-xs font-semibold text-primary-foreground">
-                    {cue.step}
-                  </span>
-                  <div className="min-w-0 pt-0.5">
-                    <p className="font-display text-lg font-semibold text-foreground">{cue.title}</p>
-                    <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{cue.copy}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
+            <PhotoField
+              file={document}
+              onChange={(file) => {
+                setDocument(file);
+                setError(null);
+              }}
+              prompt="Choose a photo"
+              accept="image/jpeg,image/png,image/webp,application/pdf"
+              testId="vendor-id-input"
+            />
           </div>
-
-          <div className="space-y-4 border-t border-border pt-8">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-foreground">
-              How your house will appear
-            </p>
-            <div className="rounded-xl border border-border bg-card p-5">
-              <div className="flex items-start gap-4">
-                <div className="relative flex size-14 shrink-0 items-center justify-center rounded-full bg-brand-ink">
-                  <Sparkle
-                    size="sm"
-                    animated={false}
-                    className="absolute -right-0.5 -top-0.5 text-brand-gold"
-                  />
-                  <span className="font-display text-xs font-semibold tracking-[0.14em] text-primary-foreground">
-                    {previewInitials}
-                  </span>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-display text-lg font-semibold leading-tight text-foreground">
-                      {previewName}
-                    </p>
-                    <span className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-brand-gold-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-brand-ink">
-                      <Sparkle size="sm" animated={false} />
-                      Verified pending
-                    </span>
-                  </div>
-                  <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">{previewBio}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </aside>
-      </div>
+        </div>
+        {error ? (
+          <p role="alert" className="m-0 font-bold text-danger">
+            {error}
+          </p>
+        ) : null}
+        <Button type="submit" variant="ink" size="lg" disabled={busy || !name.trim()}>
+          {busy ? "Sending" : "Send it for review"}
+        </Button>
+        <p className="m-0 text-muted-foreground">A person reads every application. You can add costumes while you wait.</p>
+      </form>
+      <Preview name={name} story={story} feeRate={profile?.fee_rate} />
     </div>
   );
 }
 
-function ReadOnlyApplication({
-  profile,
-  isApproved,
-}: {
-  profile: VendorProfile;
-  isApproved: boolean;
-}) {
+function Sent({ profile }: { profile: VendorProfile }) {
   return (
-    <div className="mx-auto max-w-[1200px] px-6 pb-24 pt-12">
-      <Link
-        href="/vendor"
-        className="mb-6 inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ArrowLeftIcon className="size-3" />
-        Back to vendor house
-      </Link>
-
-      <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr]">
-        <aside className="animate-fade-up space-y-4 rounded-2xl border border-border bg-muted/30 p-6 lg:sticky lg:top-6 lg:self-start">
-          <p className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-            <Sparkle size="sm" animated={false} />
-            Audition
-          </p>
-          <h1 className="font-display text-4xl font-semibold tracking-tight text-foreground">
-            {isApproved ? "You're in the cast." : "Under review."}
-          </h1>
-          <p className="text-sm leading-7 text-muted-foreground">
-            {isApproved
-              ? "This page is read-only — your vendor house is approved. Publish your strongest pieces from inventory."
-              : "This page is read-only while the team reviews the submission on file. Keep shaping private drafts."}
-          </p>
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Link
-              href={isApproved ? "/vendor/inventory" : "/vendor"}
-              className="hover-snap inline-flex h-11 items-center justify-center rounded-md bg-primary px-6 text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-coral transition-colors hover:bg-primary/90"
-            >
-              {isApproved ? "Manage inventory" : "Go to overview"}
-            </Link>
-            {!isApproved ? (
-              <Link
-                href="/vendor/inventory"
-                className="inline-flex h-11 items-center justify-center rounded-xl border border-border px-6 text-xs font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-muted"
-              >
-                Prepare drafts
-              </Link>
-            ) : null}
+    <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-14">
+      <div className="grid content-start gap-5">
+        <h2 className="m-0 text-[32px]">What you sent us</h2>
+        <dl className="m-0 grid gap-4">
+          <div>
+            <dt className="font-bold">Shop name</dt>
+            <dd className="m-0">{profile.profile?.business_name}</dd>
           </div>
-        </aside>
-
-        <section className="animate-fade-up-delay-1 rounded-2xl border border-border bg-card p-6 md:p-8">
-          <VendorApplicationPreview profile={profile.profile} status={profile.vendorStatus} />
-        </section>
+          {profile.profile?.bio ? (
+            <div>
+              <dt className="font-bold">What you rent out</dt>
+              <dd className="m-0 max-w-[42em]">{profile.profile.bio}</dd>
+            </div>
+          ) : null}
+          <div>
+            <dt className="font-bold">A government ID</dt>
+            <dd className="m-0">{profile.profile?.id_document_url ? "We have it." : "Nothing on file."}</dd>
+          </div>
+        </dl>
       </div>
+      <Preview name={profile.profile?.business_name ?? ""} story={profile.profile?.bio ?? ""} feeRate={profile.fee_rate} />
     </div>
+  );
+}
+
+const SHOP_LINK = { PENDING: "Get your costumes ready", APPROVED: "Go to your shop" } as const;
+
+export default function OpenShopPage() {
+  const { user, isLoading, refreshUser } = useAuth();
+  const router = useRouter();
+  const [loaded, setLoaded] = useState<{ userId: number; profile: VendorProfile | null } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const userId = user?.id;
+
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    getVendorProfile()
+      .then((profile) => {
+        if (!cancelled) setLoaded({ userId, profile });
+      })
+      .catch(() => {
+        if (!cancelled) setLoaded({ userId, profile: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, attempt]);
+
+  const current = loaded && loaded.userId === userId ? loaded : null;
+  const status = current?.profile?.vendorStatus;
+  const sent = status === "PENDING" || status === "APPROVED";
+  const title =
+    status === "PENDING"
+      ? "We're checking your shop"
+      : status === "APPROVED"
+        ? "Your shop is open"
+        : status === "REJECTED"
+          ? "Almost. One more try"
+          : "Your closet has a second life";
+
+  return (
+    <>
+      <Stage
+        title={title}
+        lead={
+          sent
+            ? undefined
+            : status === "REJECTED"
+              ? "Fix what our team asked for and send it again."
+              : "Rent out the costumes you've already made or bought. You set the price, and you say yes to every booking."
+        }
+        aside={<SnapHand className="-mb-10 hidden h-72 text-ink sm:block" />}
+      >
+        {sent ? (
+          <Link href={status === "PENDING" ? "/vendor/inventory" : "/vendor"} className={buttonVariants({ variant: "ink", size: "lg" })}>
+            {SHOP_LINK[status]}
+          </Link>
+        ) : null}
+        {!user && !isLoading ? (
+          <>
+            <Link href={`/register?next=${NEXT}`} className={buttonVariants({ variant: "ink", size: "lg" })}>
+              Join and open a shop
+            </Link>
+            <Link href={`/login?next=${NEXT}`} className={buttonVariants({ variant: "paper", size: "lg" })}>
+              Log in
+            </Link>
+          </>
+        ) : null}
+      </Stage>
+      <main className="shell shell-narrow pb-16 pt-6">
+        {!user && !isLoading ? (
+          <div className="max-w-[400px]">
+            <Preview name="" story="" />
+          </div>
+        ) : !current ? (
+          <div aria-busy="true" className="h-96 animate-pulse rounded-3xl bg-tile" />
+        ) : !current.profile ? (
+          <LoadFailure
+            message="We couldn't load your application."
+            onRetry={() => {
+              setLoaded(null);
+              setAttempt((count) => count + 1);
+            }}
+          />
+        ) : sent ? (
+          <Sent profile={current.profile} />
+        ) : (
+          <ApplyForm
+            key={userId}
+            profile={current.profile}
+            onSent={async () => {
+              await refreshUser();
+              router.push("/vendor");
+            }}
+          />
+        )}
+      </main>
+    </>
   );
 }

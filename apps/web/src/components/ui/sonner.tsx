@@ -23,15 +23,15 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
-          "--normal-bg": "var(--ink)",
-          "--normal-text": "#ffffff",
-          "--normal-border": "var(--ink)",
+          "--normal-bg": "var(--gold)",
+          "--normal-text": "var(--ink)",
+          "--normal-border": "var(--gold)",
           "--border-radius": "var(--radius)",
         } as React.CSSProperties
       }
       toastOptions={{
         style: { fontFamily: "inherit", fontSize: 16, fontWeight: 600 },
-        actionButtonStyle: { background: "var(--coral)", color: "var(--ink)", fontWeight: 700, borderRadius: 999, height: 36, paddingInline: 16 },
+        actionButtonStyle: { background: "var(--ink)", color: "#ffffff", fontWeight: 700, borderRadius: 999, height: 36, paddingInline: 16 },
       }}
       {...props}
     />

@@ -130,7 +130,13 @@ export class HandoffService {
     return { provider: "LALAMOVE", quote };
   }
 
-  async dispatchReservation(vendorId: number, reservationId: number, file?: Express.Multer.File): Promise<{
+  /** `byHand` skips the courier booking, for a shop that sends this one itself. */
+  async dispatchReservation(
+    vendorId: number,
+    reservationId: number,
+    file?: Express.Multer.File,
+    { byHand = false }: { byHand?: boolean } = {}
+  ): Promise<{
     reservation: Reservation;
     delivery_order: BookedDeliveryResult | null;
   }> {
@@ -141,7 +147,7 @@ export class HandoffService {
 
     // Attempt Lalamove booking when the vendor is configured for LALAMOVE delivery
     let deliveryOrder: BookedDeliveryResult | null = null;
-    const settings = await this.lalamoveSettingsFor(fulfillment, vendorId);
+    const settings = byHand ? null : await this.lalamoveSettingsFor(fulfillment, vendorId);
     if (settings && fulfillment.outbound_method === "DELIVERY") {
       const vendorLoc = settings.primary_location as LocationSnapshot | null;
       const renterLoc = fulfillment.outbound_location_snapshot as LocationSnapshot | null;

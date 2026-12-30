@@ -1,23 +1,17 @@
 import { apiFetch } from "./api";
+import type { Payment, ReservationWithItems } from "./account";
+import type { Costume, CostumeImage, PhotoSlot } from "./costumes";
 import type {
   CostumeFulfillmentOverride,
   CostumeFulfillmentOverrideInput,
   DeliveryOrder,
-  LalamoveDispatchQuote,
   LalamoveDispatchQuoteResponse,
-  ReservationAdjustment,
-  ReservationFulfillment,
   VendorFulfillmentSettings,
   VendorFulfillmentSettingsInput
 } from "./fulfillment";
+import type { Dispute } from "./disputes";
 import type { PricingMode } from "./pricing";
-import type {
-  PaymentStatus,
-  ReservationStatus,
-  VendorReservationStatus
-} from "./reservationStatus";
-
-export { createReservationMessage, listReservationMessages, type Message } from "./reservationMessages";
+import type { CheckoutMethod } from "./refunds";
 
 export type VendorStatus = "NONE" | "PENDING" | "APPROVED" | "REJECTED";
 export type VendorBlockingReason =
@@ -32,6 +26,7 @@ export type VendorProfileData = {
   business_name?: string | null;
   bio?: string | null;
   id_document_url?: string | null;
+  checkout_method?: CheckoutMethod;
   review_note?: string | null;
   reviewed_at?: string | null;
   created_at?: string;
@@ -42,6 +37,10 @@ export type VendorProfile = {
   profile: VendorProfileData | null;
   status: VendorStatus;
   vendorStatus: VendorStatus;
+  /** Without PayMongo keys every shop takes receipts. */
+  paymongo_available: boolean;
+  /** SnapCos's share of the rental, such as 0.1. */
+  fee_rate: number;
   canManageDrafts: boolean;
   canPublish: boolean;
   canAcceptReservations: boolean;
@@ -54,36 +53,17 @@ export type VendorApplicationPayload = {
   id_document: File;
 };
 
-export type VendorCostume = {
-  id: number;
-  name: string;
-  description?: string | null;
-  category?: string | null;
-  category_label?: string | null;
-  size?: string | null;
-  gender?: string | null;
-  theme?: string | null;
-  pricing_mode: PricingMode;
-  base_price_per_day?: number | null;
-  package_price?: number | null;
-  package_included_days?: number | null;
-  package_unused_day_discount?: number | null;
-  package_extra_day_charge?: number | null;
-  deposit_amount: number;
-  stock: number;
+export type ListingStatus = "DRAFT" | "ACTIVE" | "HIDDEN" | "FLAGGED";
+
+/** A costume as its own shop sees it. */
+export type VendorCostume = Costume & {
+  status: ListingStatus;
   is_active: boolean;
-  owner_id?: number | null;
-  status: "DRAFT" | "ACTIVE" | "HIDDEN" | "FLAGGED";
-  created_at?: string;
-  updated_at?: string;
-  CostumeImages?: Array<{
-    id: number;
-    costume_id: number;
-    image_url: string;
-    is_primary: boolean;
-  }>;
+  stock?: number;
   fulfillmentOverride?: CostumeFulfillmentOverride | null;
 };
+
+export type ListingPhoto = { image_url: string; slot: PhotoSlot | null };
 
 export type VendorCostumePayload = {
   name: string;
@@ -101,8 +81,15 @@ export type VendorCostumePayload = {
   package_extra_day_charge?: number | null;
   deposit_amount?: number;
   stock?: number;
-  images: string[];
+  images: ListingPhoto[];
   fulfillment_override?: CostumeFulfillmentOverrideInput | null;
+  height_min_cm?: number | null;
+  height_max_cm?: number | null;
+  chest_max_cm?: number | null;
+  waist_max_cm?: number | null;
+  runs_hot?: boolean | null;
+  box_contents?: string[];
+  condition_note?: string | null;
 };
 
 export type DeleteVendorCostumeResult = {
@@ -111,69 +98,10 @@ export type DeleteVendorCostumeResult = {
   archived: boolean;
 };
 
-export type ReservationPayment = {
-  id: number;
-  reservation_ids: number[];
-  user_id: number;
-  amount: number;
-  status: PaymentStatus;
-  payment_purpose: "INITIAL_RESERVATION" | "RESERVATION_ADJUSTMENT";
-  reservation_adjustment_id?: number | null;
-  reservationAdjustment?: ReservationAdjustment | null;
-  proof_url?: string | null;
-  notes?: string | null;
-  provider?: "MANUAL" | "PAYMONGO";
-  paymongo_payment_id?: string | null;
-  provider_status?: string | null;
-  created_at?: string;
-};
-
-export type ReservationCustomer = {
-  id: number;
-  name?: string | null;
-  email?: string | null;
-};
-
-export type ReservationItem = {
-  id: number;
-  reservation_id: number;
-  costume_id: number;
-  quantity: number;
-  price_per_day: number;
-  pricing_mode: PricingMode;
-  package_base_price?: number | null;
-  package_included_days?: number | null;
-  package_unused_day_discount?: number | null;
-  package_extra_day_charge?: number | null;
-  subtotal: number;
-  Costume?: {
-    id: number;
-    name: string;
-    owner_id?: number | null;
-    CostumeImages?: Array<{
-      id: number;
-      costume_id: number;
-      image_url: string;
-      is_primary: boolean;
-    }>;
-  };
-};
-
-export type Reservation = {
-  id: number;
-  user_id: number;
-  start_date: string;
-  end_date: string;
-  total_price: number;
-  status: ReservationStatus;
-  vendor_status: VendorReservationStatus;
-  currency?: string;
-  created_at: string;
-  User?: ReservationCustomer;
-  items?: ReservationItem[];
-  payments?: ReservationPayment[];
-  fulfillment?: ReservationFulfillment | null;
-  adjustments?: ReservationAdjustment[];
+/** A booking as the shop sees it: with the renter and what they paid. */
+export type ShopReservation = ReservationWithItems & {
+  User?: { id: number; name?: string | null; email?: string | null };
+  payments?: Payment[];
 };
 
 export type VendorReservationSurchargePayload = {
@@ -334,11 +262,11 @@ export function deleteVendorCostume(id: number) {
 }
 
 export function listVendorReservations() {
-  return apiFetch<Reservation[]>("/api/vendors/reservations");
+  return apiFetch<ShopReservation[]>("/api/vendors/reservations");
 }
 
 export function reviewVendorPayment(paymentId: number, status: "APPROVED" | "REJECTED", notes = "") {
-  return apiFetch<{ payment: ReservationPayment; reservations: Reservation[] }>("/api/vendors/payments/review", {
+  return apiFetch<{ payment: Payment; reservations: ShopReservation[] }>("/api/vendors/payments/review", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ paymentId, status, notes })
@@ -358,55 +286,115 @@ export function updateVendorFulfillmentSettings(payload: VendorFulfillmentSettin
 }
 
 export function approveReservation(id: number) {
-  return apiFetch<Reservation>(`/api/vendors/reservations/${id}/approve`, {
+  return apiFetch<ShopReservation>(`/api/vendors/reservations/${id}/approve`, {
     method: "POST"
   });
 }
 
 export function rejectReservation(id: number) {
-  return apiFetch<Reservation>(`/api/vendors/reservations/${id}/reject`, {
+  return apiFetch<ShopReservation>(`/api/vendors/reservations/${id}/reject`, {
     method: "POST"
   });
 }
 
 export function requestReservationSurcharge(id: number, payload: VendorReservationSurchargePayload) {
-  return apiFetch<Reservation>(`/api/vendors/reservations/${id}/surcharge`, {
+  return apiFetch<ShopReservation>(`/api/vendors/reservations/${id}/surcharge`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload)
   });
 }
 
-export function dispatchReservation(id: number, proof?: File) {
+function withPhoto(photo: File | null, extra: Record<string, string> = {}) {
   const form = new FormData();
-  if (proof) {
-    form.set("proof", proof);
-  }
-  return apiFetch<{ reservation: Reservation | null; delivery_order: unknown }>(`/api/vendors/reservations/${id}/dispatch`, {
+  if (photo) form.set("proof", photo);
+  for (const [key, value] of Object.entries(extra)) form.set(key, value);
+  return form;
+}
+
+/** `byHand` skips booking a Lalamove rider. */
+export function dispatchReservation(id: number, photo: File | null, byHand = false) {
+  return apiFetch<{ reservation: ShopReservation | null; delivery_order: unknown }>(
+    `/api/vendors/reservations/${id}/dispatch`,
+    { method: "POST", body: withPhoto(photo, byHand ? { by_hand: "true" } : {}) }
+  );
+}
+
+/** It came back fine: finishes the rental and sends the deposit back. */
+export function acceptReturn(id: number, photo: File | null) {
+  return apiFetch<ShopReservation>(`/api/vendors/reservations/${id}/accept-return`, {
     method: "POST",
-    body: proof ? form : undefined
+    body: withPhoto(photo)
   });
 }
 
-export function confirmVendorReturn(id: number, proof?: File) {
-  const form = new FormData();
-  if (proof) {
-    form.set("proof", proof);
-  }
-  return apiFetch<Reservation>(`/api/vendors/reservations/${id}/confirm-return`, {
+export function reportDamage(id: number, photo: File | null, message: string) {
+  return apiFetch<Dispute>(`/api/vendors/reservations/${id}/report-damage`, {
     method: "POST",
-    body: proof ? form : undefined
+    body: withPhoto(photo, { message })
   });
 }
 
-export function completeReservation(id: number) {
-  return apiFetch<Reservation>(`/api/vendors/reservations/${id}/complete`, {
-    method: "POST"
+export type EarningStatus = "PENDING" | "AVAILABLE" | "HELD" | "INCLUDED_IN_PAYOUT" | "PAID" | "VOID" | "DIRECT";
+
+/** What one finished rental earned the shop. */
+export type Earning = {
+  id: number;
+  reservation_id: number;
+  rental_amount: number;
+  extras_amount: number;
+  courier_amount: number;
+  deposit_award: number;
+  fee_rate: number;
+  fee_amount: number;
+  net_amount: number;
+  status: EarningStatus;
+  costume: { id: number; name: string; images: CostumeImage[] } | null;
+  renter_name: string | null;
+  returned_at: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  checkout_method: CheckoutMethod | null;
+};
+
+export type ShopPayout = {
+  id: number;
+  amount: number;
+  status: "PENDING" | "PAID" | "FAILED" | "CANCELLED";
+  paid_at: string | null;
+  created_at: string;
+};
+
+export type ShopEarnings = {
+  fee_rate: number;
+  balances: { ready: number; on_the_way: number; held: number; paid: number; paid_directly: number; fee_owed: number };
+  entries: Earning[];
+  payouts: ShopPayout[];
+};
+
+export function getShopEarnings() {
+  return apiFetch<ShopEarnings>("/api/vendors/earnings");
+}
+
+export function setCheckoutMethod(checkout_method: CheckoutMethod) {
+  return apiFetch<VendorProfile>("/api/vendors/checkout-method", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ checkout_method })
+  });
+}
+
+export function uploadListingPhoto(photo: File) {
+  const form = new FormData();
+  form.set("photo", photo);
+  return apiFetch<{ image_url: string; width: number; height: number }>("/api/vendors/costume-images", {
+    method: "POST",
+    body: form
   });
 }
 
 export function waiveReservationAdjustment(reservationId: number, adjustmentId: number) {
-  return apiFetch<Reservation>(`/api/vendors/reservations/${reservationId}/adjustments/${adjustmentId}/waive`, {
+  return apiFetch<ShopReservation>(`/api/vendors/reservations/${reservationId}/adjustments/${adjustmentId}/waive`, {
     method: "POST"
   });
 }

@@ -55,8 +55,9 @@ export function paymentLabel(status: PaymentStatus): Label {
   return { label: "Being checked", tone: "wait" };
 }
 
-export function depositSentence(status: DepositStatus | undefined, amount: number, holder: string) {
+export function depositSentence(status: DepositStatus | undefined, amount: number, holder: string, side: Side = "RENTER") {
   const money = formatPeso(amount);
+  if (side === "SHOP") return shopDepositSentence(status, money, holder);
   switch (status) {
     case "HELD":
       return `${holder} is holding your ${money} deposit until the costume is back.`;
@@ -73,6 +74,23 @@ export function depositSentence(status: DepositStatus | undefined, amount: numbe
   }
 }
 
+function shopDepositSentence(status: DepositStatus | undefined, money: string, holder: string) {
+  switch (status) {
+    case "HELD":
+      return `${holder === "You" ? "You're" : `${holder} is`} holding the ${money} deposit until the costume is back.`;
+    case "RETURNING":
+      return `The ${money} deposit is going back to the renter.`;
+    case "RETURNED":
+      return `The ${money} deposit went back to the renter.`;
+    case "PARTLY_KEPT":
+      return `You got part of the ${money} deposit.`;
+    case "KEPT":
+      return `You got the whole ${money} deposit.`;
+    default:
+      return null;
+  }
+}
+
 export function refundSentence(refund: Refund, shop: string, side: Side) {
   const money = formatPeso(refund.amount);
   const what = refund.purpose === "DEPOSIT" ? `${money} deposit` : money;
@@ -84,7 +102,7 @@ export function refundSentence(refund: Refund, shop: string, side: Side) {
     }
     if (refund.status === "SUCCEEDED") return `Your ${what} is back with you.`;
     if (refund.status === "SENT") return `${shop} says they sent your ${what}. Did it arrive?`;
-    if (refund.status === "NEEDS_ACTION") return `Your ${what} hasn't arrived, so our team is looking into it.`;
+    if (refund.sent_at) return `Your ${what} hasn't arrived. We asked ${shop} to check, and our team is watching.`;
     return `${shop} has to send your ${what} back.`;
   }
   if (refund.method === "PAYMONGO") {
@@ -92,7 +110,7 @@ export function refundSentence(refund: Refund, shop: string, side: Side) {
   }
   if (refund.status === "SUCCEEDED") return `You sent ${what} back.`;
   if (refund.status === "SENT") return `You sent ${what}. The renter hasn't said it arrived yet.`;
-  if (refund.status === "NEEDS_ACTION") return `The renter says the ${what} hasn't arrived. Our team will message you.`;
+  if (refund.sent_at) return `The renter says the ${what} hasn't arrived. Check it went through.`;
   return `Send ${what} back.`;
 }
 

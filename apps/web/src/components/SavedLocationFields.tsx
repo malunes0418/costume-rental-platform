@@ -25,11 +25,14 @@ export function SavedLocationFields({
   value,
   onChange,
   showDefaultToggle = true,
+  placeOnly = false,
   layout = "double"
 }: {
   value: SavedLocationInput;
   onChange: (value: SavedLocationInput) => void;
   showDefaultToggle?: boolean;
+  /** Only where it is, without who to ask for. */
+  placeOnly?: boolean;
   layout?: "single" | "double";
 }) {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "";
@@ -105,16 +108,20 @@ export function SavedLocationFields({
 
   return (
     <div className={layout === "single" ? "grid gap-4" : "grid gap-4 sm:grid-cols-2"}>
-      {text("label", "Call it", { placeholder: "Home, work, the hotel" })}
-      {text("contact_name", "Who gets the box?", { autoComplete: "name" })}
-      {text("phone_number", "Phone number", { type: "tel", autoComplete: "tel", placeholder: "0917 123 4567", wide: true })}
+      {placeOnly ? null : (
+        <>
+          {text("label", "Call it", { placeholder: "Home, work, the hotel" })}
+          {text("contact_name", "Who gets the box?", { autoComplete: "name" })}
+          {text("phone_number", "Phone number", { type: "tel", autoComplete: "tel", placeholder: "0917 123 4567", wide: true })}
+        </>
+      )}
 
       {apiKey ? (
         <div className="sm:col-span-full">
           {entryMode === "search" ? <AddressAutocompleteInput onResolved={handleResolved} /> : null}
           {locationConfirmed ? (
             <p role="status" className="m-0 mt-2 font-semibold">
-              Found it. Add your unit or floor below.
+              {placeOnly ? "Found it." : "Found it. Add your unit or floor below."}
             </p>
           ) : null}
           <button
@@ -134,11 +141,13 @@ export function SavedLocationFields({
             autoComplete: "address-line1",
             wide: true
           })}
-          {text("address_line_2", "Unit or floor", { placeholder: "If there is one", autoComplete: "address-line2" })}
+          {placeOnly
+            ? null
+            : text("address_line_2", "Unit or floor", { placeholder: "If there is one", autoComplete: "address-line2" })}
           {text("barangay", "Barangay")}
           {text("city", "City", { autoComplete: "address-level2" })}
           {text("province", "Province", { autoComplete: "address-level1" })}
-          {text("postal_code", "Postal code", { autoComplete: "postal-code" })}
+          {placeOnly ? null : text("postal_code", "Postal code", { autoComplete: "postal-code" })}
         </>
       ) : null}
 

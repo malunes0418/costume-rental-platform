@@ -175,7 +175,8 @@ export class VendorController {
       const result = await vendorService.dispatchReservation(
         vendorId,
         Number(req.params.id),
-        req.file as Express.Multer.File | undefined
+        req.file as Express.Multer.File | undefined,
+        { byHand: req.body?.by_hand === "true" }
       );
       ApiResponse.ok(res, result);
     } catch (e: unknown) {

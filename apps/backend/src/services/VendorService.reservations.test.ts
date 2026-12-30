@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("./PlatformSettingsService", () => ({ platformSettingsService: { getFeeRate: vi.fn(async () => 0.1) } }));
 vi.mock("./NotificationService", () => ({
   NotificationService: class {
     create = vi.fn(async () => ({}));

@@ -48,6 +48,11 @@ export function manilaToday(now: Date = new Date()): IsoDay {
   return new Date(now.getTime() + MANILA_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/** The Manila calendar day a timestamp falls on. */
+export function manilaDayOf(iso: string): IsoDay {
+  return manilaToday(new Date(iso));
+}
+
 export function addDays(day: IsoDay, amount: number): IsoDay {
   return new Date(utc(day).getTime() + amount * DAY_MS).toISOString().slice(0, 10);
 }

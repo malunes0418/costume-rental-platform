@@ -13,7 +13,9 @@ export type Refund = {
   amount: number;
   /** PAYMONGO goes back by itself. SHOP means the shop sends it. */
   method: "PAYMONGO" | "SHOP";
+  /** NEEDS_ACTION means a person has to act: the shop on a SHOP refund, our team on a PAYMONGO one. */
   status: RefundStatus;
+  reason?: "RENTER_CANCELLED" | "SHOP_DECLINED" | "ADMIN_CANCELLED" | "RETURNED_OK" | "DISPUTE_DECISION" | "PAID_TOO_LATE";
   failure_reason?: string | null;
   proof_url?: string | null;
   note?: string | null;
@@ -21,6 +23,11 @@ export type Refund = {
   settled_at?: string | null;
   created_at?: string;
 };
+
+/** The shop still has to send it, or send it again because it never arrived. */
+export function waitsOnShop(refund: Refund) {
+  return refund.method === "SHOP" && refund.status === "NEEDS_ACTION";
+}
 
 export function sendRefund(refundId: number, proof: File, note?: string) {
   const form = new FormData();

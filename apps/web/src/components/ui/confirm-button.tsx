@@ -1,8 +1,9 @@
 "use client";
 
+import type { VariantProps } from "class-variance-authority";
 import { useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -18,6 +19,9 @@ type ConfirmButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   confirmLabel: string;
   onConfirm: () => void;
   destructive?: boolean;
+  /** Left out, it is drawn only by its own classes. */
+  variant?: VariantProps<typeof buttonVariants>["variant"];
+  size?: VariantProps<typeof buttonVariants>["size"];
   children: ReactNode;
 };
 
@@ -27,6 +31,9 @@ export function ConfirmButton({
   confirmLabel,
   onConfirm,
   destructive = false,
+  variant,
+  size,
+  className,
   children,
   onClick,
   type = "button",
@@ -38,6 +45,7 @@ export function ConfirmButton({
     <>
       <button
         type={type}
+        className={variant ? buttonVariants({ variant, size, className }) : className}
         {...props}
         onClick={(event) => {
           onClick?.(event);

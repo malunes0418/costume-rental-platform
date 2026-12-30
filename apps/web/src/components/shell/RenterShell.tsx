@@ -16,7 +16,7 @@ import { useSaved } from "@/lib/SavedContext";
 
 /** Pages that bring their own header, or none. */
 function hasOwnHeader(pathname: string) {
-  return /^\/(admin|vendor|oauth|login|register|snap)(\/|$)/.test(pathname);
+  return /^\/(admin|vendor(?!\/apply)|oauth|login|register|snap)(\/|$)/.test(pathname);
 }
 
 /** Checking out has its own bar at the bottom of the phone. */
