@@ -15,7 +15,7 @@ Project skills live in `.cursor/skills/` so Cursor Cloud Agents (and local Curso
 
 - **Superpowers:** `using-superpowers`, `brainstorming`, `systematic-debugging`, `writing-plans`, `executing-plans`, `test-driven-development`, and related workflow skills
 - **Engineering team:** role skills for architect/frontend/backend/fullstack/QA/devops/security/cloud/data/ML, plus `code-reviewer`, `tdd-guide`, `tech-stack-evaluator`, `a11y-audit`, etc.
-- **Impeccable:** frontend design craft (`impeccable`) for distinctive UI work
+- **Impeccable:** frontend design craft (`impeccable`) for distinctive UI work. Claude Code has its own copy in `.claude/skills/impeccable`, so update both together
 
 ### Overview of engineering skills
 
@@ -37,6 +37,10 @@ Example:
 python .cursor/skills/senior-fullstack/scripts/code_quality_analyzer.py ./
 ```
 
+## 🎨 Design Context
+
+SnapCos has a settled design system. Before any UI work, read `.impeccable.md` (the short version), then `PRODUCT.md` (who it's for and how it works) and `DESIGN.md` (the system). Live tokens are in `apps/web/src/app/globals.css`. When the design changes, update these files in the same change.
+
 ## 📏 General Project Guidelines
 - **TypeScript:** Use strict mode and provide explicit types for DTOs and models.
 - **Frontend:** Next.js App Router, Tailwind CSS, functional components with Hooks.
@@ -45,7 +49,7 @@ python .cursor/skills/senior-fullstack/scripts/code_quality_analyzer.py ./
 
 ## Cursor Cloud specific instructions
 
-Services (start everything from the repo root with `npm run dev`, which runs turbo): the **backend** (Express/TS) serves on `http://localhost:4000` (Swagger at `/api-docs`) and the **web** app (Next.js) serves on `http://localhost:3000`. `packages/*` is declared in workspaces but is empty; only `apps/backend` and `apps/web` exist. There is no mobile/Expo app despite mentions in some docs.
+Services (start everything from the repo root with `npm run dev`, which runs turbo): the **backend** (Express/TS) serves on `http://localhost:4000` (Swagger at `/api-docs`) and the **web** app (Next.js) serves on `http://localhost:3000`. `packages/*` is declared in workspaces but is empty; only `apps/backend` and `apps/web` exist. There is no mobile/Expo app.
 
 - **Database is MySQL and must be running before the backend starts.** On boot `apps/backend/src/server.ts` calls `sequelize.authenticate()` and auto-applies pending migrations via Umzug, so the backend will refuse to listen if MySQL is unreachable. MySQL is installed via apt (not Docker); start it with `sudo service mysql start` (there is no systemd; `service` works). The DB is `costume_rental` and the `root` user uses `mysql_native_password` with an empty password over TCP, matching `apps/backend/.env`.
 - **Env files are required and gitignored** (so they persist in the VM snapshot, not in git): `apps/backend/.env` (copied from `apps/backend/.env.sample`) and `apps/web/.env.local` (`NEXT_PUBLIC_API_URL=http://localhost:4000`). The backend throws at startup if any required var is missing; the sample's placeholder OAuth/EMAIL values are enough to boot (email/password login works without real Google/SMTP creds).

@@ -1,37 +1,38 @@
-# SnapCos: Premium Costume Rental SaaS Platform
+# SnapCos: costume rental in the Philippines
 
 ## Overview
-SnapCos (formerly CostumeStay) is a full-stack, multi-platform costume rental application that operates on a flat-fee subscription SaaS model. It connects costume vendors with renters through a unified, premium, and minimalist experience across web and mobile platforms.
+SnapCos (formerly CostumeStay) is a web marketplace where people rent costumes from shops across the Philippines. A renter picks the day they'll wear the costume. It arrives the day before and goes back the day after.
 
-## Design Philosophy
-The site is built from its own logo: a coral dress form, a snapping hand and a gold spark. Coral page tops are for renting, near-black ones for running a shop. Headings are *Tilt Warp*, everything else is *Red Hat Text*. The full system is in `DESIGN.md`.
+There are three sides to it:
 
-## Platform Architecture
-SnapCos is built using a modern monorepo architecture, comprising three main pillars:
+- **Renters** find a costume that's free on their day, pay and send it back.
+- **Shops** list their own costumes, approve bookings and get paid. Anyone can apply to open one, and the team approves each application.
+- **The team** approves shops, checks flagged costumes, settles disputes, sends payouts and follows up on refunds.
 
-1. **Backend (Express / Node.js):** 
-   - A robust RESTful API built with Express and TypeScript.
-   - Database management using Sequelize ORM and MySQL.
-   - Code-first, type-safe API documentation powered by Zod and OpenAPI (Swagger).
-   - Handles subscription lifecycle management, role-based access control (Admin, Vendor, Customer), and multi-vendor logic.
+`PRODUCT.md` has more on who it's for and how renting works.
 
-2. **Web Frontend (Next.js):**
-   - A responsive web platform utilizing the Next.js App Router and Tailwind CSS.
-   - Features role-based navigation and specialized dashboards for managing rentals and subscriptions.
+## How the money works
+- **The fee:** SnapCos keeps 10% of the rental and any extra fees, never of the courier. The team can change the rate.
+- **Each shop chooses how it gets paid:** through SnapCos with PayMongo, or straight from the renter, who uploads a receipt. Without a PayMongo key, every shop takes receipts.
+- **Deposits** are charged at checkout and go back after the return. They're off until the team turns them on.
+- **Pro membership** is optional and costs ₱29 for 30 days. It doesn't renew by itself. Shops don't need it to list costumes or take bookings, and it doesn't change the fee.
 
-3. **Mobile App (React Native / Expo):**
-   - A high-performance mobile application providing feature parity with the web platform.
-   - Optimized for smooth font loading, intuitive tab navigation, and minimalist UI components.
+## Core features
+- **Booking by day:** browsing shows only the costumes free on the day you pick, and one cart can hold costumes from several shops.
+- **Delivery:** couriers are arranged by hand or through Lalamove.
+- **Four snaps:** photos when the costume is packed, arrived, sent back and checked. They help the team settle disputes.
+- **Refunds and disputes:** renters and shops can both report a problem, and the team can split the deposit between them.
+- **Chat:** renters and shops message each other live.
+- **Notifications:** in the site and by email.
+- **Reviews, wishlist and reports** on costumes and people.
 
-## Core Features
-- **SaaS Subscription Model:** Vendors access the platform via flat-fee subscriptions. The platform handles subscription lifecycle management including email and push notifications.
-- **Multi-Vendor Capabilities:** Seamless costume listing, inventory management, and reservation handling for multiple independent vendors.
-- **Role-Based Workflows:** Distinct, intuitive navigation paths and features tailored for Admins, Vendors, and Customers.
-- **API-First Documentation:** Interactive Swagger UI generated automatically from backend Zod schemas, streamlining frontend and mobile integration.
+## How it's built
+A Turborepo monorepo with two apps:
 
-## Recent Evolution
-SnapCos recently evolved from a traditional multi-vendor marketplace into a specialized SaaS platform. This strategic pivot included:
-- A global rebranding from "CostumeStay" to "SnapCos".
-- A comprehensive overhaul of user flows and role-based navigation.
-- The enforcement of subscription-based API access for vendors.
-- A complete visual redesign enforcing a high-end, editorial minimalist aesthetic across both web and mobile frontends.
+1. **Backend (`apps/backend`):** an Express REST API in TypeScript, with Sequelize and MySQL. Socket.IO handles live chat. The API docs are generated from Zod schemas and shown in Swagger UI at `/api-docs`, except in production.
+2. **Web (`apps/web`):** a Next.js App Router site with Tailwind CSS. Renters, shops and the team each get their own area. It works on phones and computers, and there is no separate mobile app.
+
+People log in with an email and password or with Google. `README.md` covers setup.
+
+## Design
+The site is built from its own logo: a coral dress form, a snapping hand and a gold spark. Coral page tops are for renting, near-black ones for running a shop or working on the team. Headings are *Tilt Warp*, everything else is *Red Hat Text*, and there is only a light theme. The full system is in `DESIGN.md`.

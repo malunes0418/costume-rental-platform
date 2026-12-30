@@ -11,6 +11,8 @@
 
 Project skills live in `.cursor/skills/` so Cursor Cloud Agents (and local Cursor) can discover them. Each skill is a folder with a `SKILL.md`.
 
+Claude Code only loads skills from `.claude/skills/`. Impeccable is there too, so use `/impeccable` (or `/impeccable craft`, `teach`, `extract`). It is a copy of `.cursor/skills/impeccable` with a few lines worded for Claude Code, so update both together. The other packs are Cursor only.
+
 ### Included packs
 
 - **Superpowers:** `using-superpowers`, `brainstorming`, `systematic-debugging`, `writing-plans`, `executing-plans`, `test-driven-development`, and related workflow skills
@@ -36,6 +38,10 @@ Example:
 ```bash
 python .cursor/skills/senior-fullstack/scripts/code_quality_analyzer.py ./
 ```
+
+## 🎨 Design Context
+
+SnapCos has a settled design system. Before any UI work, read `.impeccable.md` (the short version), then `PRODUCT.md` (who it's for and how it works) and `DESIGN.md` (the system). Live tokens are in `apps/web/src/app/globals.css`. When the design changes, update these files in the same change.
 
 ## 📏 General Project Guidelines
 - **TypeScript:** Use strict mode and provide explicit types for DTOs and models.
