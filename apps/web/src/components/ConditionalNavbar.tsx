@@ -2,24 +2,13 @@
 
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
+import { hasStorefrontChrome } from "@/lib/storefrontPaths";
 import { Navbar } from "./Navbar";
-
-function isVendorConsolePath(pathname: string) {
-  return pathname === "/vendor" || pathname.startsWith("/vendor/");
-}
 
 function ConditionalNavbarInner() {
   const pathname = usePathname();
 
-  if (
-    pathname.startsWith("/admin") ||
-    pathname.startsWith("/oauth") ||
-    pathname === "/login" ||
-    pathname === "/register" ||
-    isVendorConsolePath(pathname)
-  ) {
-    return null;
-  }
+  if (!hasStorefrontChrome(pathname)) return null;
 
   return <Navbar />;
 }

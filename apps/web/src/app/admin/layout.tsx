@@ -78,7 +78,7 @@ function AdminSidebar({
         <div className="space-y-2">
           <BrandLogo
             size="md"
-            className="[&_.text-foreground]:text-[oklch(0.94_0.012_60)]"
+            tone="dark"
           />
           <p className="pl-1 text-[9px] font-semibold uppercase tracking-[0.28em] text-primary">
             Ops console
