@@ -1,7 +1,7 @@
 # Line-up Redesign: Design Spec
 
 **Date:** 2026-12-30
-**Status:** Direction approved ("Go with Line-up"). This written spec is awaiting review.
+**Status:** Phase 1 approved and built. Phases 2 to 4 are not planned yet.
 **Mockups:** https://claude.ai/artifact/N72sEzHe3fdnR9ze3WjeAh, page "1. Line-up" (private to the owner)
 
 ## What this is

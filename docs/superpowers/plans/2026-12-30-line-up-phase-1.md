@@ -12,6 +12,8 @@
 
 ---
 
+**Status:** Done on 2026-12-30. The patches were applied one commit per task and then deleted; they remain in commit `3d2b804`.
+
 ## How to use this plan
 
 The exact code for each task is a patch in `docs/superpowers/plans/2026-12-30-line-up-phase-1/`. It was built and tested as a trial on commit `d32823c`. Apply the patches in order from the repository root. After each one the web app type-checks and its unit tests pass.
@@ -40,13 +42,13 @@ If `git apply` reports a conflict because `main` has moved, use `git apply --3wa
 
 **Also fixes a current bug:** filtering by minimum price alone returns `Unknown column 'Costume.comparator'`, because a lone raw SQL condition was copied key by key. The same applies to maximum price alone.
 
-- [ ] **Step 1: Apply the patch**
+- [x] **Step 1: Apply the patch**
 
 ```bash
 git apply --index docs/superpowers/plans/2026-12-30-line-up-phase-1/01-api.patch
 ```
 
-- [ ] **Step 2: Run the tests**
+- [x] **Step 2: Run the tests**
 
 ```bash
 npm --workspace backend run test
@@ -60,7 +62,7 @@ npm --workspace web run test
 
 Expected: 17 passed.
 
-- [ ] **Step 3: Migrate, start the backend and check by hand**
+- [x] **Step 3: Migrate, start the backend and check by hand**
 
 ```bash
 npm --workspace backend run migrate
@@ -78,7 +80,7 @@ curl -s "localhost:4000/api/costumes?startDate=2027-02-31&endDate=2027-03-01"
 
 Expected: `startDate and endDate must be valid dates`.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git commit -m "feat(api): serve costume pictures by address and filter by day"
@@ -93,13 +95,13 @@ git commit -m "feat(api): serve costume pictures by address and filter by day"
 - Create: `apps/backend/seed_scripts/import-seed-cutouts.mjs`
 - Modify: `apps/backend/seed_scripts/import-seed-sql.mjs`: attaches them after loading `seed.sql`, which stays as it is
 
-- [ ] **Step 1: Apply the patch**
+- [x] **Step 1: Apply the patch**
 
 ```bash
 git apply --index docs/superpowers/plans/2026-12-30-line-up-phase-1/02-seed-cutouts.patch
 ```
 
-- [ ] **Step 2: Load the seed.** This empties and refills the development database.
+- [x] **Step 2: Load the seed.** This empties and refills the development database.
 
 ```bash
 npm --workspace backend run seed:import
@@ -107,7 +109,7 @@ npm --workspace backend run seed:import
 
 Expected: `Cut-outs attached: 19`.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git commit -m "feat(seed): add cut-outs for 19 costumes"
@@ -124,13 +126,13 @@ git commit -m "feat(seed): add cut-outs for 19 costumes"
 - Delete: `apps/web/src/components/brand/BrandWordmark.tsx`
 - Create: `apps/web/src/components/SiteFooter.tsx`, `apps/web/src/lib/storefrontPaths.ts`, `apps/web/src/lib/browseView.ts` and test
 
-- [ ] **Step 1: Apply the patch**
+- [x] **Step 1: Apply the patch**
 
 ```bash
 git apply --index docs/superpowers/plans/2026-12-30-line-up-phase-1/03-foundation.patch
 ```
 
-- [ ] **Step 2: Test and type-check**
+- [x] **Step 2: Test and type-check**
 
 ```bash
 npm --workspace web run test
@@ -144,9 +146,9 @@ npx tsc --noEmit -p apps/web
 
 Expected: no output.
 
-- [ ] **Step 3: Look at the logo** in the header, sign-in page, shop console and admin, in light and dark. It should be the real artwork every time.
+- [x] **Step 3: Look at the logo** in the header, sign-in page, shop console and admin, in light and dark. It should be the real artwork every time.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git commit -m "feat(web): new type, colour fields, real logo and footer"
@@ -163,13 +165,13 @@ git commit -m "feat(web): new type, colour fields, real logo and footer"
 - Modify: `apps/web/src/components/CostumeCard.tsx`: cut-out or photo, three-day price, shop name, `wear` carried to the link
 - Modify: shop dashboard and inventory (`priceShown="rate"`), public shop page grid
 
-- [ ] **Step 1: Apply the patch**
+- [x] **Step 1: Apply the patch**
 
 ```bash
 git apply --index docs/superpowers/plans/2026-12-30-line-up-phase-1/04-costume-card.patch
 ```
 
-- [ ] **Step 2: Test**
+- [x] **Step 2: Test**
 
 ```bash
 npm --workspace web run test
@@ -177,9 +179,9 @@ npm --workspace web run test
 
 Expected: 26 passed.
 
-- [ ] **Step 3: Check prices.** A renter's wishlist shows a three-day total. The shop's inventory still shows its own rate.
+- [x] **Step 3: Check prices.** A renter's wishlist shows a three-day total. The shop's inventory still shows its own rate.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git commit -m "feat(web): costume cards with cut-outs and three-day prices"
@@ -197,13 +199,13 @@ git commit -m "feat(web): costume cards with cut-outs and three-day prices"
 - Delete: `apps/web/src/components/marketplace/MarketplaceHero.tsx`
 - Modify: `apps/web/e2e/specs/browse.spec.ts`: uses the new search form, and adds tests for the day following through to booking and for links off the home page
 
-- [ ] **Step 1: Apply the patch**
+- [x] **Step 1: Apply the patch**
 
 ```bash
 git apply --index docs/superpowers/plans/2026-12-30-line-up-phase-1/05-home-and-search.patch
 ```
 
-- [ ] **Step 2: Test**
+- [x] **Step 2: Test**
 
 ```bash
 npm --workspace web run test
@@ -211,7 +213,7 @@ npm --workspace web run test
 
 Expected: 28 passed.
 
-- [ ] **Step 3: Run the end-to-end tests** with MySQL 8 running. They use their own `costume_rental_e2e` database.
+- [x] **Step 3: Run the end-to-end tests** with MySQL 8 running. They use their own `costume_rental_e2e` database.
 
 ```bash
 npm --workspace web run test:e2e -- --trace off
@@ -219,9 +221,9 @@ npm --workspace web run test:e2e -- --trace off
 
 Expected: 22 passed.
 
-- [ ] **Step 4: Look at `/`, `/?browse=all` and `/?wear=2027-02-13`** at 390, 768 and 1440 wide, in light and dark. Expect no sideways scrolling, full rows in the "New on SnapCos" grid, and no empty colour blocks.
+- [x] **Step 4: Look at `/`, `/?browse=all` and `/?wear=2027-02-13`** at 390, 768 and 1440 wide, in light and dark. Expect no sideways scrolling, full rows in the "New on SnapCos" grid, and no empty colour blocks.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git commit -m "feat(web): line-up home page and search by day"
@@ -229,13 +231,13 @@ git commit -m "feat(web): line-up home page and search by day"
 
 ### Task 6: Finish
 
-- [ ] **Step 1: Build both apps**
+- [x] **Step 1: Build both apps**
 
 ```bash
 npm run build
 ```
 
-- [ ] **Step 2: Delete the patches**
+- [x] **Step 2: Delete the patches**
 
 ```bash
 git rm -r docs/superpowers/plans/2026-12-30-line-up-phase-1
@@ -245,7 +247,7 @@ git rm -r docs/superpowers/plans/2026-12-30-line-up-phase-1
 git commit -m "chore: remove applied line-up patches"
 ```
 
-- [ ] **Step 3: Push the branch and send the owner screenshots**
+- [x] **Step 3: Push the branch and send the owner screenshots**
 
 ---
 
