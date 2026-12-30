@@ -57,12 +57,21 @@ export function manilaDay(daysOut: number) {
 
 export async function pickWearDay(page: Page, daysOut: number) {
   const panel = page.locator("#book");
-  const day = panel.locator(`[data-day="${manilaDay(daysOut)}"]`);
+  const wanted = manilaDay(daysOut);
+  const day = panel.locator(`[data-day="${wanted}"]`);
+  const change = panel.getByRole("button", { name: "Change the day" });
+  await expect(panel).toBeVisible();
+  if (await change.isVisible()) await change.click();
   for (let i = 0; i < 12 && !(await day.isVisible()); i++) {
     await panel.getByRole("button", { name: "Next month" }).click();
   }
   await day.click();
-  await expect(day).toHaveAttribute("aria-pressed", "true");
+  // The calendar shuts, and the panel says which day it is.
+  await expect(change).toBeVisible();
+  await expect(day).toHaveCount(0);
+  const spoken = new Date(`${wanted}T00:00:00Z`);
+  const weekday = spoken.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
+  await expect(panel.getByRole("definition").filter({ hasText: `${weekday} ${spoken.getUTCDate()}` }).first()).toBeVisible();
 }
 
 export type Booking = {

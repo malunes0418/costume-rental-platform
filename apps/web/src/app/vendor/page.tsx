@@ -63,9 +63,18 @@ export default function ShopTodayPage() {
         title={noAccount ? "One last thing before you open" : headline(jobs.length)}
         lead={`${name}, ${fullDay(manilaToday())}`}
         aside={
-          <Link href="/vendor/inventory/new" className={buttonVariants({ className: "mb-1 min-h-14 max-lg:hidden" })}>
-            Add a costume
-          </Link>
+          // An empty shop gets this button in the page instead.
+          costumes.length || noAccount ? (
+            <Link
+              href="/vendor/inventory/new"
+              className={buttonVariants({
+                variant: jobs.length || noAccount ? "secondary" : "default",
+                className: "mb-1 max-lg:hidden"
+              })}
+            >
+              Add a costume
+            </Link>
+          ) : null
         }
       >
         {noAccount ? (
@@ -75,48 +84,50 @@ export default function ShopTodayPage() {
         ) : null}
       </Stage>
       <main className="shell shell-narrow grid grid-cols-1 gap-11 pb-16 pt-4">
-        {jobs.length ? (
-          <div className="grid gap-[18px] md:grid-cols-2 xl:grid-cols-3">
-            {jobs.map((job) => (
-              <JobCard key={`${job.kind}-${job.reservation.id}-${job.refund?.id ?? 0}`} job={job} />
-            ))}
-          </div>
-        ) : noAccount ? null : costumes.length ? (
-          <p className="m-0 text-lg">
-            {going.length || later ? "Nothing needs you right now. We'll tell you when it does." : "No bookings yet. Good photos and a size guide bring the first ones in."}
-          </p>
-        ) : (
-          <EmptyState
-            title="Put something on the rack"
-            action={
-              <Link href="/vendor/inventory/new" className={buttonVariants()}>
-                Add a costume
-              </Link>
-            }
-          >
-            Four quick phone photos are enough to start.
-          </EmptyState>
-        )}
-        {problems.length || later ? (
-          <ul className="m-0 grid list-none gap-1.5 p-0">
-            {problems.map((reservation) => (
-              <li key={reservation.id}>
-                <strong>Problem with {costumeOf(reservation)?.name}.</strong>{" "}
-                <Link href={`/vendor/reservations/${reservation.id}`} className="font-bold">
-                  See what was said
+        <div className="grid grid-cols-1 gap-6 empty:hidden">
+          {jobs.length ? (
+            <div className="grid gap-[18px] md:grid-cols-2 xl:grid-cols-3">
+              {jobs.map((job, index) => (
+                <JobCard key={`${job.kind}-${job.reservation.id}-${job.refund?.id ?? 0}`} job={job} lead={!index} />
+              ))}
+            </div>
+          ) : noAccount ? null : costumes.length ? (
+            <p className="m-0 text-lg">
+              {going.length || later ? "Nothing needs you right now. We'll tell you when it does." : "No bookings yet. Good photos and a size guide bring the first ones in."}
+            </p>
+          ) : (
+            <EmptyState
+              title="Put something on the rack"
+              action={
+                <Link href="/vendor/inventory/new" className={buttonVariants()}>
+                  Add a costume
                 </Link>
-              </li>
-            ))}
-            {later ? (
-              <li>
-                {later === 1 ? "One more to pack" : `${later} more to pack`} later on.{" "}
-                <Link href="/vendor/reservations" className="font-bold">
-                  See your rentals
-                </Link>
-              </li>
-            ) : null}
-          </ul>
-        ) : null}
+              }
+            >
+              Four quick phone photos are enough to start.
+            </EmptyState>
+          )}
+          {problems.length || later ? (
+            <ul className="m-0 grid list-none gap-1.5 p-0">
+              {problems.map((reservation) => (
+                <li key={reservation.id}>
+                  <strong>Problem with {costumeOf(reservation)?.name}.</strong>{" "}
+                  <Link href={`/vendor/reservations/${reservation.id}`} className="font-bold">
+                    See what was said
+                  </Link>
+                </li>
+              ))}
+              {later ? (
+                <li>
+                  {later === 1 ? "One more to pack" : `${later} more to pack`} later on.{" "}
+                  <Link href="/vendor/reservations" className="font-bold">
+                    See your rentals
+                  </Link>
+                </li>
+              ) : null}
+            </ul>
+          ) : null}
+        </div>
         <RackCalendar costumes={costumes} reservations={reservations} />
       </main>
     </>

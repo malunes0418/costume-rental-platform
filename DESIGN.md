@@ -90,6 +90,7 @@ Shops post whatever their phone took, so the design has to work with small, dark
 
 - `CostumePhoto` always shows the whole costume. If the photo doesn't fit the frame, a softened copy of the same photo fills the gap.
 - In the uneven grid, only photos at least 1000px wide get a double-size spot. Wide photos get the wide spot.
+- Never blow up part of a photo to fill a gap. A costume with one photo shows it large, with the size check beside it.
 - A costume with no photo gets the hand, never a stock picture.
 - Shops are guided to four photos: front, back, close-up, everything in the box. The form warns about dark or small ones before they are listed.
 
@@ -104,6 +105,9 @@ In `apps/web/src/components/snap/` unless noted.
 | `SnapHand`, `Sparkle`, `SnapRays` (`art.tsx`) | The logo's parts, drawn in code |
 | `CostumeTile`, `CostumeRack`, `CostumePhoto` | The uneven grid of costumes |
 | `WearCalendar`, `WearPicker`, `DateTrio` | Picking the day, and "arrives, wear it, goes back" |
+| `BookingPanel` (`components/costume`) | Shows the three dates, the cost and the button. The calendar opens in place when nobody has picked a day or they tap "Change", and shuts on their answer. Keep it short enough to fit a laptop screen |
+| `JobCard` (`components/shop`) | One thing to do. Only the first card gets the coral button, the rest are ink |
+| `TeamRow` (`components/admin`) | One line in a team list. An action people rarely need is a text link, not a pill |
 | `PayPanel`, `MoneyRows` | Near-black panel for anything about money |
 | `FourSnaps`, `SnapDialog`, `PhotoField` | Handoff photos |
 | `StatusPill` | Coral needs you, gold is waiting, ink is good, grey is over |

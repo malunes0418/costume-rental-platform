@@ -86,7 +86,9 @@ export function RackCalendar({ costumes, reservations }: { costumes: VendorCostu
           </ul>
         </div>
       </div>
-      <p className="m-0 mt-2.5 text-muted-foreground">Dark is booked. Cream is still waiting to be paid or approved.</p>
+      {rows.some((row) => row.bars.length) ? (
+        <p className="m-0 mt-2.5 text-muted-foreground">Dark is booked. Cream is still waiting to be paid or approved.</p>
+      ) : null}
       {rows.length > shown.length ? (
         <Button variant="secondary" className="mt-4" onClick={() => setAll(true)}>
           Show all {rows.length} costumes

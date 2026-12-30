@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { BookingPanel, quoteFor } from "@/components/costume/BookingPanel";
-import { CostumeFacts } from "@/components/costume/CostumeFacts";
+import { CostumeAbout, CostumeFit } from "@/components/costume/CostumeFacts";
 import { CostumeGallery } from "@/components/costume/CostumeGallery";
 import { CostumeReviews } from "@/components/costume/CostumeReviews";
 import { LoadFailure } from "@/components/feedback/LoadFailure";
@@ -131,9 +131,9 @@ function useOthers(costume: Costume | undefined, wear: IsoDay) {
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
-    listCostumes({ category, wearDate: wear, pageSize: 6 })
+    listCostumes({ category, wearDate: wear, pageSize: 7 })
       .then((result) => {
-        if (!cancelled) setOthers(result.data.filter((other) => other.id !== id).slice(0, 5));
+        if (!cancelled) setOthers(result.data.filter((other) => other.id !== id).slice(0, 6));
       })
       .catch(() => {
         // Extra suggestions; the page stands without them.
@@ -157,6 +157,8 @@ export default function CostumePage() {
 
   const [picked, setPicked] = useState<IsoDay | null>(null);
   const [wearDays, setWearDays] = useState(() => daysFrom(params.get("days")));
+  /** Null leaves the calendar to open itself when there is a day to sort out. */
+  const [calendar, setCalendar] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<{ wear: IsoDay; wearDays: number } | null>(null);
   const [bookingError, setBookingError] = useState<string | null>(null);
@@ -208,6 +210,7 @@ export default function CostumePage() {
 
   function pick(day: IsoDay) {
     setPicked(day);
+    setCalendar(null);
     setBookingError(null);
     if (!isWearable(day, taken, wearDays)) setWearDays(1);
   }
@@ -287,6 +290,8 @@ export default function CostumePage() {
 
   const quote = quoteFor(page.detail, wearDays);
   const free = isWearable(wear, taken, wearDays);
+  const chosen = picked !== null || (isIsoDay(asked) && asked === wear);
+  const picking = calendar ?? !(chosen && free && !page.takenFailed);
   const long = costume.name.length > 18;
   const barButton = cn(buttonVariants(), "min-h-[52px] shrink-0 px-5");
 
@@ -297,12 +302,12 @@ export default function CostumePage() {
           aria-label="Book it"
           className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 bg-ink px-4 py-3 text-white lg:hidden"
         >
-          <div className="min-w-0 flex-1">
-            <strong className="font-display text-[22px] font-normal leading-tight">{formatPeso(quote.rental)}</strong>
-            <div className="truncate text-sm">
+          <a href="#book" onClick={() => setCalendar(true)} className="min-w-0 flex-1 no-underline">
+            <strong className="font-display block text-[22px] font-normal leading-tight">{formatPeso(quote.rental)}</strong>
+            <span className="block truncate text-sm underline underline-offset-[3px]">
               {quote.days} days, wear it {shortDay(wear)}
-            </div>
-          </div>
+            </span>
+          </a>
           {inCart ? (
             <Link href="/cart" className={barButton}>
               Go pay
@@ -312,7 +317,7 @@ export default function CostumePage() {
               Snap it up
             </Button>
           ) : (
-            <a href="#book" className={barButton}>
+            <a href="#book" onClick={() => setCalendar(true)} className={barButton}>
               Pick a day
             </a>
           )}
@@ -355,9 +360,9 @@ export default function CostumePage() {
                   </button>
                 )
               }
-            >
-              <CostumeFacts costume={costume} />
-            </CostumeGallery>
+              fit={<CostumeFit costume={costume} />}
+              about={<CostumeAbout costume={costume} />}
+            />
             {isOwn ? null : (
               <div className="flex flex-wrap items-center gap-x-7 gap-y-2">
                 <Button
@@ -386,6 +391,8 @@ export default function CostumePage() {
               wear={wear}
               wearDays={wearDays}
               takenDays={taken}
+              picking={picking}
+              onPicking={setCalendar}
               onPick={pick}
               onWearDays={changeDays}
               onRetryTaken={page.takenFailed ? refreshTaken : undefined}
@@ -409,8 +416,14 @@ export default function CostumePage() {
           <section className="pt-[52px]">
             <h2 className="m-0 mb-5 text-[34px]">Or be someone else on {wordyDay(wear)}</h2>
             <div className="rack">
-              {others.map((other) => (
-                <CostumeTile key={other.id} costume={other} wearDate={wear} />
+              {others.map((other, index) => (
+                <CostumeTile
+                  key={other.id}
+                  costume={other}
+                  wearDate={wear}
+                  // Six fill two or three columns, five fill the wide row.
+                  className={index === 5 ? "min-[1100px]:hidden" : undefined}
+                />
               ))}
             </div>
           </section>

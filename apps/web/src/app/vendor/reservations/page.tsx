@@ -52,8 +52,8 @@ export default function ShopRentalsPage() {
             <EmptyState title={EMPTY[view].title}>{EMPTY[view].text}</EmptyState>
           ) : view === "todo" ? (
             <div className="grid gap-[18px] md:grid-cols-2 xl:grid-cols-3">
-              {groups.todo.map((job) => (
-                <JobCard key={`${job.kind}-${job.reservation.id}-${job.refund?.id ?? 0}`} job={job} />
+              {groups.todo.map((job, index) => (
+                <JobCard key={`${job.kind}-${job.reservation.id}-${job.refund?.id ?? 0}`} job={job} lead={!index} />
               ))}
             </div>
           ) : (

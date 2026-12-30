@@ -26,19 +26,21 @@ function HeightCheck({ min, max }: { min?: number | null; max?: number | null })
   const fit = fitAnswer(cm, min, max);
   const step = (by: number) => setCm((now) => Math.min(HEIGHTS.max, Math.max(HEIGHTS.min, now + by)));
   const button =
-    "grid size-11 place-items-center rounded-full border-0 bg-ink p-0 text-[22px] font-bold text-white hover:bg-ink-soft";
+    "grid size-11 shrink-0 place-items-center rounded-full border-0 bg-ink p-0 text-[22px] font-bold text-white hover:bg-ink-soft";
 
   return (
     <div className="mb-2 rounded-2xl bg-cream px-[18px] py-4">
-      <div className="flex items-center gap-2 sm:gap-2.5">
-        <span className="mr-auto font-semibold">I&apos;m this tall</span>
-        <button type="button" aria-label="Shorter" onClick={() => step(-1)} className={button}>
-          −
-        </button>
-        <strong className="font-display min-w-[78px] text-center text-[22px] font-normal">{cm} cm</strong>
-        <button type="button" aria-label="Taller" onClick={() => step(1)} className={button}>
-          +
-        </button>
+      <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <span className="mr-auto whitespace-nowrap font-semibold">I&apos;m this tall</span>
+        <span className="flex items-center gap-2 sm:gap-2.5">
+          <button type="button" aria-label="Shorter" onClick={() => step(-1)} className={button}>
+            −
+          </button>
+          <strong className="font-display min-w-[78px] text-center text-[22px] font-normal">{cm} cm</strong>
+          <button type="button" aria-label="Taller" onClick={() => step(1)} className={button}>
+            +
+          </button>
+        </span>
       </div>
       <p aria-live="polite" className="m-0 flex items-center gap-2 pt-2.5 font-bold">
         <Sparkle className={cn("size-5", fit.good ? "text-coral" : "invisible")} />
@@ -49,7 +51,7 @@ function HeightCheck({ min, max }: { min?: number | null; max?: number | null })
 }
 
 /** Only what the shop filled in. Blank details are left out, never guessed. */
-export function CostumeFacts({ costume }: { costume: Costume }) {
+export function CostumeFit({ costume }: { costume: Costume }) {
   const height = heightRange(costume.height_min_cm, costume.height_max_cm);
   const rows = [
     ["Size", costume.size],
@@ -62,46 +64,54 @@ export function CostumeFacts({ costume }: { costume: Costume }) {
   ].filter((row): row is [string, string] => Boolean(row[1]));
 
   return (
-    <>
-      <section>
-        <h2 className="m-0 mb-3 text-[27px]">Will it fit you?</h2>
-        {height ? <HeightCheck min={costume.height_min_cm} max={costume.height_max_cm} /> : null}
-        <dl className="m-0">
-          {rows.map(([label, value]) => (
-            <div key={label} className="flex justify-between gap-4 border-b border-line py-2.5">
-              <dt>{label}</dt>
-              <dd className="m-0 text-right font-bold">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-      <section>
+    <section>
+      <h2 className="m-0 mb-3 text-[27px]">Will it fit you?</h2>
+      {height ? <HeightCheck min={costume.height_min_cm} max={costume.height_max_cm} /> : null}
+      <dl className="m-0">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-4 border-b border-line py-2.5">
+            <dt>{label}</dt>
+            <dd className="m-0 text-right font-bold">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/** What comes in the box, its condition and what the shop says. Nothing at all if the shop left it blank. */
+export function CostumeAbout({ costume }: { costume: Costume }) {
+  if (!costume.box_contents?.length && !costume.condition_note && !costume.description) return null;
+
+  return (
+    <section className="@container">
+      <div className="grid grid-cols-1 gap-x-10 gap-y-7 @lg:grid-cols-2">
         {costume.box_contents?.length ? (
-          <>
+          <div>
             <h2 className="m-0 mb-3 text-[27px]">What&apos;s in the box</h2>
-            <ul className="m-0 mb-6 grid list-none gap-2 p-0">
+            <ul className="m-0 grid list-none gap-2 p-0">
               {costume.box_contents.map((item) => (
                 <li key={item} className="flex items-center gap-2.5">
-                  <Sparkle className="size-4 text-coral" />
-                  {item}
+                  <Sparkle className="size-4 shrink-0 text-coral" />
+                  <span className="min-w-0">{item}</span>
                 </li>
               ))}
             </ul>
-          </>
+          </div>
         ) : null}
         {costume.condition_note ? (
-          <>
+          <div>
             <h2 className="m-0 mb-2 text-[27px]">Honest condition</h2>
-            <p className="m-0 mb-6 max-w-[34em] whitespace-pre-line">{costume.condition_note}</p>
-          </>
+            <p className="m-0 max-w-[34em] whitespace-pre-line">{costume.condition_note}</p>
+          </div>
         ) : null}
         {costume.description ? (
-          <>
+          <div>
             <h2 className="m-0 mb-2 text-[27px]">From the shop</h2>
             <p className="m-0 max-w-[34em] whitespace-pre-line">{costume.description}</p>
-          </>
+          </div>
         ) : null}
-      </section>
-    </>
+      </div>
+    </section>
   );
 }
