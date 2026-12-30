@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync, existsSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 import bcrypt from "bcryptjs";
+import sharp from "sharp";
 import { COSTUME_CATALOG } from "./costume-catalog.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -35,7 +36,17 @@ const USER_HASH = await bcrypt.hash("password123", 10);
 
 const lines = [];
 const sql = (s) => lines.push(s);
-const esc = (v) => (v == null ? "NULL" : `'${String(v).replace(/\\/g, "\\\\").replace(/'/g, "''")}'`);
+/** Dates are written as "so many days from the day you import", so the demo never goes stale. */
+class Sql {
+  constructor(text) {
+    this.text = text;
+  }
+}
+const day = (offset) => new Sql(`DATE_ADD(CURDATE(), INTERVAL ${offset} DAY)`);
+/** Times are UTC, eight hours behind Manila. */
+const at = (offset, time) => new Sql(`TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL ${offset} DAY), '${time}')`);
+
+const esc = (v) => v instanceof Sql ? v.text : (v == null ? "NULL" : `'${String(v).replace(/\\/g, "\\\\").replace(/'/g, "''")}'`);
 const escJson = (obj) => esc(JSON.stringify(obj));
 
 /** Metro Manila coords for Lalamove-ready locations */
@@ -87,14 +98,14 @@ function locationSnapshot(loc) {
   };
 }
 
-function windowRange(dateStr, slot) {
+function windowRange(offset, slot) {
   const ranges = {
-    MORNING: ["08:00:00", "12:00:00"],
-    AFTERNOON: ["12:00:00", "17:00:00"],
-    EVENING: ["17:00:00", "21:00:00"],
+    MORNING: ["00:00:00", "04:00:00"],
+    AFTERNOON: ["04:00:00", "09:00:00"],
+    EVENING: ["09:00:00", "13:00:00"],
   };
   const [start, end] = ranges[slot] || ranges.AFTERNOON;
-  return { start: `${dateStr} ${start}`, end: `${dateStr} ${end}` };
+  return { start: at(offset, start), end: at(offset, end) };
 }
 
 sql("-- Costume Rental Platform — seed data (Lalamove-ready)");
@@ -103,6 +114,12 @@ sql("-- Admin login: admin@admin.com / admin");
 sql("-- Other users: *@example.com / password123");
 sql("");
 sql("SET FOREIGN_KEY_CHECKS = 0;");
+for (const table of [
+  "refunds", "dispute_messages", "disputes", "vendor_earning_entries", "vendor_payouts",
+  "content_reports", "admin_audit_logs", "subscription_checkouts", "platform_settings",
+]) {
+  sql(`TRUNCATE TABLE ${table};`);
+}
 sql("TRUNCATE TABLE delivery_orders;");
 sql("TRUNCATE TABLE payments;");
 sql("TRUNCATE TABLE reservation_adjustments;");
@@ -258,6 +275,8 @@ const vendorProfiles = vendorUsers.map((v, i) => ({
   business_name: businessNames[i] || `Vendor Shop ${i + 1}`,
   bio: vendorBios[i] || `${businessNames[i] || "This shop"} rents costumes across Metro Manila.`,
   id_document_url: ID_DOC_PLACEHOLDER,
+  // Every other shop takes receipts, so both ways of paying can be tried.
+  checkout_method: i % 2 === 0 ? "RECEIPT" : "PAYMONGO",
   review_note:
     v.vendor_status === "REJECTED"
       ? "Incomplete business documentation."
@@ -266,12 +285,12 @@ const vendorProfiles = vendorUsers.map((v, i) => ({
         : "Approved — verified seller.",
   reviewed_at: v.vendor_status === "PENDING" ? null : "2026-01-15 10:00:00",
 }));
-sql("INSERT INTO vendor_profiles (id, user_id, business_name, bio, id_document_url, review_note, reviewed_at, created_at, updated_at) VALUES");
+sql("INSERT INTO vendor_profiles (id, user_id, business_name, bio, id_document_url, checkout_method, review_note, reviewed_at, created_at, updated_at) VALUES");
 sql(
   vendorProfiles
     .map(
       (vp) =>
-        `(${vp.id}, ${vp.user_id}, ${esc(vp.business_name)}, ${esc(vp.bio)}, ${esc(vp.id_document_url)}, ${vp.review_note ? esc(vp.review_note) : "NULL"}, ${vp.reviewed_at ? esc(vp.reviewed_at) : "NULL"}, NOW(), NOW())`
+        `(${vp.id}, ${vp.user_id}, ${esc(vp.business_name)}, ${esc(vp.bio)}, ${esc(vp.id_document_url)}, ${esc(vp.checkout_method)}, ${vp.review_note ? esc(vp.review_note) : "NULL"}, ${vp.reviewed_at ? esc(vp.reviewed_at) : "NULL"}, NOW(), NOW())`
     )
     .join(",\n") + ";"
 );
@@ -338,6 +357,12 @@ sql("");
 
 // ── Costumes ───────────────────────────────────────────────────────────────
 const statuses = [...Array(40).fill("ACTIVE"), ...Array(5).fill("DRAFT"), ...Array(3).fill("HIDDEN"), ...Array(2).fill("FLAGGED")];
+const FIT = {
+  S: { height: [150, 162], chest: 86, waist: 68 },
+  M: { height: [157, 170], chest: 94, waist: 76 },
+  L: { height: [165, 180], chest: 104, waist: 88 },
+  XL: { height: [172, 190], chest: 114, waist: 98 },
+};
 const costumes = COSTUME_CATALOG.map((tpl, i) => {
   const owner = approvedVendors[i % approvedVendors.length];
   const isPackage = i % 7 === 0;
@@ -358,12 +383,18 @@ const costumes = COSTUME_CATALOG.map((tpl, i) => {
     package_extra_day_charge: isPackage ? "15.00" : null,
     deposit_amount: (30 + (i % 5) * 20).toFixed(2),
     stock: 1 + (i % 4),
-    is_active: statuses[i] === "ACTIVE" ? 1 : 0,
+    // Off only when a shop removes a costume. Whether it's listed is the status.
+    is_active: 1,
     owner_id: owner.id,
     status: statuses[i],
+    // One in four shops left the fit details empty, as real ones will.
+    fit: i % 4 === 3 ? null : FIT[tpl.size] ?? null,
+    runs_hot: i % 4 === 3 ? null : i % 3 === 0 ? 1 : 0,
+    box_contents: i % 4 === 3 ? null : ["The full outfit", ...(i % 2 ? ["Wig and cap"] : []), "Garment bag"],
+    condition_note: i % 5 === 0 ? "A few small marks from past conventions. They don't show in photos." : null,
   };
 });
-sql("INSERT INTO costumes (id, name, description, category, size, gender, theme, pricing_mode, base_price_per_day, package_price, package_included_days, package_unused_day_discount, package_extra_day_charge, deposit_amount, stock, is_active, owner_id, status, created_at, updated_at) VALUES");
+sql("INSERT INTO costumes (id, name, description, category, size, gender, theme, pricing_mode, base_price_per_day, package_price, package_included_days, package_unused_day_discount, package_extra_day_charge, deposit_amount, stock, is_active, owner_id, status, height_min_cm, height_max_cm, chest_max_cm, waist_max_cm, runs_hot, box_contents, condition_note, created_at, updated_at) VALUES");
 sql(
   costumes
     .map((c) => {
@@ -372,7 +403,7 @@ sql(
       const pid = c.package_included_days ?? "NULL";
       const pud = c.package_unused_day_discount ? c.package_unused_day_discount : "NULL";
       const pec = c.package_extra_day_charge ? c.package_extra_day_charge : "NULL";
-      return `(${c.id}, ${esc(c.name)}, ${esc(c.description)}, ${esc(c.category)}, ${esc(c.size)}, ${esc(c.gender)}, ${esc(c.theme)}, ${esc(c.pricing_mode)}, ${bp}, ${pp}, ${pid}, ${pud}, ${pec}, ${c.deposit_amount}, ${c.stock}, ${c.is_active}, ${c.owner_id}, ${esc(c.status)}, NOW(), NOW())`;
+      return `(${c.id}, ${esc(c.name)}, ${esc(c.description)}, ${esc(c.category)}, ${esc(c.size)}, ${esc(c.gender)}, ${esc(c.theme)}, ${esc(c.pricing_mode)}, ${bp}, ${pp}, ${pid}, ${pud}, ${pec}, ${c.deposit_amount}, ${c.stock}, ${c.is_active}, ${c.owner_id}, ${esc(c.status)}, ${c.fit?.height[0] ?? "NULL"}, ${c.fit?.height[1] ?? "NULL"}, ${c.fit?.chest ?? "NULL"}, ${c.fit?.waist ?? "NULL"}, ${c.runs_hot ?? "NULL"}, ${c.box_contents ? escJson(c.box_contents) : "NULL"}, ${esc(c.condition_note)}, NOW(), NOW())`;
     })
     .join(",\n") + ";"
 );
@@ -381,16 +412,22 @@ sql("");
 // ── Costume images ─────────────────────────────────────────────────────────
 const PLACEHOLDER_IMG =
   "data:image/jpeg;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-const costumeImages = costumes.map((c, i) => ({
-  id: i + 1,
-  costume_id: c.id,
-  image_url: IMG_BY_SLUG[c.slug] || PLACEHOLDER_IMG,
-  is_primary: 1,
-}));
-sql("INSERT INTO costume_images (id, costume_id, image_url, is_primary) VALUES");
+async function sizeOf(url) {
+  const data = /^data:image\/[a-z+]+;base64,(.+)$/s.exec(url)?.[1];
+  if (!data) return { width: null, height: null };
+  const { width = null, height = null } = await sharp(Buffer.from(data, "base64")).metadata().catch(() => ({}));
+  return { width, height };
+}
+const costumeImages = await Promise.all(
+  costumes.map(async (c, i) => {
+    const image_url = IMG_BY_SLUG[c.slug] || PLACEHOLDER_IMG;
+    return { id: i + 1, costume_id: c.id, image_url, is_primary: 1, slot: "FRONT", ...(await sizeOf(image_url)) };
+  })
+);
+sql("INSERT INTO costume_images (id, costume_id, image_url, is_primary, slot, width, height) VALUES");
 sql(
   costumeImages
-    .map((img) => `(${img.id}, ${img.costume_id}, ${esc(img.image_url)}, ${img.is_primary})`)
+    .map((img) => `(${img.id}, ${img.costume_id}, ${esc(img.image_url)}, ${img.is_primary}, ${esc(img.slot)}, ${img.width ?? "NULL"}, ${img.height ?? "NULL"})`)
     .join(",\n") + ";"
 );
 sql("");
@@ -398,15 +435,12 @@ sql("");
 // ── Inventory ──────────────────────────────────────────────────────────────
 const inventory = [];
 let invId = 1;
-const today = new Date("2026-07-11");
 for (const c of costumes.filter((_, i) => i < 30)) {
   for (let d = 0; d < 14; d++) {
-    const dt = new Date(today);
-    dt.setDate(dt.getDate() + d);
     inventory.push({
       id: invId++,
       costume_id: c.id,
-      date: dt.toISOString().slice(0, 10),
+      date: day(d),
       quantity_available: Math.max(0, c.stock - (d % 3)),
     });
   }
@@ -527,8 +561,8 @@ const fulfillmentSettings = approvedVendors.map((v, i) => {
       latitude,
       longitude,
     },
-    outbound_mode: useLalamove ? "BOTH" : ["PICKUP", "DELIVERY", "BOTH"][i % 3],
-    return_mode: useLalamove ? "BOTH" : ["PICKUP", "DELIVERY", "BOTH"][(i + 1) % 3],
+    outbound_mode: useLalamove ? "BOTH" : "DELIVERY",
+    return_mode: "BOTH",
     outbound_pickup_fee: (i % 3 === 0 ? 0 : 50).toFixed(2),
     outbound_delivery_fee: useLalamove ? "0.00" : (100 + i * 10).toFixed(2),
     return_pickup_fee: (50 + i * 5).toFixed(2),
@@ -553,7 +587,7 @@ sql("");
 const overrides = costumes.slice(0, 8).map((c, i) => ({
   id: i + 1,
   costume_id: c.id,
-  outbound_mode: i % 2 === 0 ? "DELIVERY" : "PICKUP",
+  outbound_mode: "DELIVERY",
   return_mode: i % 2 === 0 ? "PICKUP" : "DELIVERY",
 }));
 sql("INSERT INTO costume_fulfillment_overrides (id, costume_id, outbound_mode, return_mode, created_at, updated_at) VALUES");
@@ -570,8 +604,8 @@ const subs = approvedVendors.map((v, i) => ({
   user_id: v.id,
   plan_name: ["Basic", "Pro", "Enterprise"][i % 3],
   status: ["ACTIVE", "TRIALING", "ACTIVE", "PAST_DUE", "CANCELED"][i % 5],
-  start_date: "2026-01-01 00:00:00",
-  end_date: "2026-12-31 23:59:59",
+  start_date: day(-60),
+  end_date: day(305),
 }));
 sql("INSERT INTO subscriptions (id, user_id, plan_name, status, start_date, end_date, created_at, updated_at) VALUES");
 sql(
@@ -591,19 +625,35 @@ const resStatuses = [
   "COMPLETED", "CANCELLED", "REJECTED_BY_VENDOR",
 ];
 const vendorResStatuses = ["NOT_REQUIRED", "PENDING_VENDOR_REVIEW", "APPROVED_BY_VENDOR", "REJECTED_BY_VENDOR"];
+/** Days from today that each booking starts, so its status makes sense on the day you import. */
+const STARTS = {
+  PENDING_PAYMENT: (i) => 6 + (i % 9),
+  PENDING_VENDOR_REVIEW: (i) => 5 + (i % 9),
+  AWAITING_SURCHARGE_PAYMENT: (i) => 7 + (i % 6),
+  CONFIRMED: (i) => 2 + (i % 4),
+  DELIVERY_SCHEDULED: () => 0,
+  WITH_RENTER: () => -1,
+  RETURN_PENDING: (_, nights) => -1 - nights,
+  RETURNED: (_, nights) => -2 - nights,
+  COMPLETED: (i, nights) => -10 - (i % 5) - nights,
+  CANCELLED: (i) => 8 + (i % 5),
+  REJECTED_BY_VENDOR: (i) => 8 + (i % 5),
+};
 const reservations = [];
 let rid = 1;
 for (let i = 0; i < 35; i++) {
   const customer = customerUsers[i % customerUsers.length];
-  const start = new Date(today);
-  start.setDate(start.getDate() + (i % 14) + 1);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 2 + (i % 4));
-  const costume = costumes[i % costumes.length];
-  const days = Math.ceil((end - start) / 86400000) + 1;
-  const pricePerDay = parseFloat(costume.base_price_per_day || "15");
-  const total = (pricePerDay * days).toFixed(2);
   const status = resStatuses[i % resStatuses.length];
+  const nights = 2 + (i % 4);
+  const start = STARTS[status]?.(i, nights) ?? 0;
+  const end = start + nights;
+  const costume = costumes[i % costumes.length];
+  const days = nights + 1;
+  const pricePerDay = parseFloat(costume.base_price_per_day || "0");
+  // The rental alone. The courier is added once the handoff is known.
+  const total = costume.pricing_mode === "PACKAGE"
+    ? Number(costume.package_price) + Number(costume.package_extra_day_charge) * (days - costume.package_included_days)
+    : pricePerDay * days;
   let vendorStatus = vendorResStatuses[i % vendorResStatuses.length];
   if (status === "PENDING_VENDOR_REVIEW") vendorStatus = "PENDING_VENDOR_REVIEW";
   if (status === "REJECTED_BY_VENDOR") vendorStatus = "REJECTED_BY_VENDOR";
@@ -616,7 +666,10 @@ for (let i = 0; i < 35; i++) {
       user_id: customer.id,
       status,
       vendor_status: "NOT_REQUIRED",
-      total_price: total,
+      rental: total,
+      total_price: total.toFixed(2),
+      checkout_method: ["CART", "PENDING_PAYMENT"].includes(status) ? null : "RECEIPT",
+      created: Math.min(start, 0) - 3 - (i % 5),
       currency: "PHP",
       start_date: null,
       end_date: null,
@@ -630,26 +683,23 @@ for (let i = 0; i < 35; i++) {
       user_id: customer.id,
       status,
       vendor_status: vendorStatus,
-      total_price: total,
+      rental: total,
+      total_price: total.toFixed(2),
+      checkout_method: ["CART", "PENDING_PAYMENT"].includes(status) ? null : "RECEIPT",
+      created: Math.min(start, 0) - 3 - (i % 5),
       currency: "PHP",
-      start_date: start.toISOString().slice(0, 10),
-      end_date: end.toISOString().slice(0, 10),
+      start_date: day(start),
+      end_date: day(end),
+      start,
+      end,
       costume,
       days,
       pricePerDay,
     });
   }
 }
-sql("INSERT INTO reservations (id, user_id, status, vendor_status, total_price, currency, start_date, end_date, created_at, updated_at) VALUES");
-sql(
-  reservations
-    .map(
-      (r) =>
-        `(${r.id}, ${r.user_id}, ${esc(r.status)}, ${esc(r.vendor_status)}, ${r.total_price}, ${esc(r.currency)}, ${r.start_date ? esc(r.start_date) : "NULL"}, ${r.end_date ? esc(r.end_date) : "NULL"}, NOW(), NOW())`
-    )
-    .join(",\n") + ";"
-);
-sql("");
+// Written once the courier fees are known, but it has to come before the rows that point at it.
+const reservationsAt = lines.push("", "") - 2;
 
 // ── Reservation items ──────────────────────────────────────────────────────
 const resItems = [];
@@ -657,7 +707,7 @@ let riid = 1;
 reservations.forEach((r) => {
   const c = r.costume;
   const isPackage = c.pricing_mode === "PACKAGE";
-  const subtotal = isPackage ? c.package_price : (r.pricePerDay * r.days).toFixed(2);
+  const subtotal = r.rental.toFixed(2);
   resItems.push({
     id: riid++,
     reservation_id: r.id,
@@ -671,23 +721,6 @@ reservations.forEach((r) => {
     package_unused_day_discount: isPackage ? c.package_unused_day_discount : null,
     package_extra_day_charge: isPackage ? c.package_extra_day_charge : null,
   });
-  if (r.id % 5 === 0) {
-    const extra = costumes[(r.id + 3) % costumes.length];
-    const extraPrice = parseFloat(extra.base_price_per_day || "12");
-    resItems.push({
-      id: riid++,
-      reservation_id: r.id,
-      costume_id: extra.id,
-      quantity: 1,
-      price_per_day: extraPrice.toFixed(2),
-      subtotal: (extraPrice * r.days).toFixed(2),
-      pricing_mode: "PER_DAY",
-      package_base_price: null,
-      package_included_days: null,
-      package_unused_day_discount: null,
-      package_extra_day_charge: null,
-    });
-  }
 });
 sql("INSERT INTO reservation_items (id, reservation_id, costume_id, quantity, price_per_day, subtotal, pricing_mode, package_base_price, package_included_days, package_unused_day_discount, package_extra_day_charge) VALUES");
 sql(
@@ -720,8 +753,9 @@ fulfillmentReservations.forEach((r, i) => {
   const useLalamove =
     vendorSettings?.delivery_provider === "LALAMOVE" ||
     (handoffStatuses.includes(r.status) && i % 2 === 0);
-  const outboundMethod = useLalamove || i % 2 === 0 ? "DELIVERY" : "PICKUP";
-  const returnMethod = useLalamove ? "DELIVERY" : outboundMethod === "DELIVERY" ? "PICKUP" : "DELIVERY";
+  // The site only delivers: a shop collects its costume when no courier brings it back.
+  const outboundMethod = "DELIVERY";
+  const returnMethod = useLalamove ? "DELIVERY" : "PICKUP";
   const snapshot = locationSnapshot(loc);
   const vendorLoc =
     vendorSettings?.primary_location ||
@@ -738,10 +772,10 @@ fulfillmentReservations.forEach((r, i) => {
   const hasReturn = ["RETURNED", "COMPLETED"].includes(r.status);
   const deliverySlot = windowSlots[i % 3];
   const returnSlot = windowSlots[(i + 1) % 3];
-  const deliveryWindow = r.start_date ? windowRange(r.start_date, deliverySlot) : null;
-  const returnWindow = r.end_date ? windowRange(r.end_date, returnSlot) : null;
+  const deliveryWindow = r.start_date ? windowRange(r.start, deliverySlot) : null;
+  const returnWindow = r.end_date ? windowRange(r.end, returnSlot) : null;
   const pickupWindow =
-    outboundMethod === "PICKUP" && r.start_date ? windowRange(r.start_date, deliverySlot) : null;
+    outboundMethod === "PICKUP" && r.start_date ? windowRange(r.start, deliverySlot) : null;
 
   fulfillments.push({
     id: fid++,
@@ -764,19 +798,32 @@ fulfillmentReservations.forEach((r, i) => {
     outside_service_area: i % 8 === 0 ? 1 : 0,
     vendor_approval_status: approvalStatus,
     vendor_approval_note: null,
-    outbound_dispatched_at: hasDispatch || r.status === "DELIVERY_SCHEDULED" ? "2026-07-10 09:00:00" : null,
+    outbound_dispatched_at: hasDispatch || r.status === "DELIVERY_SCHEDULED" ? at(r.start - 1, "02:00:00") : null,
     outbound_dispatch_proof_url: null,
-    renter_received_at: hasDispatch ? "2026-07-10 14:00:00" : null,
+    renter_received_at: hasDispatch ? at(r.start, "06:00:00") : null,
     renter_received_proof_url: null,
-    return_initiated_at: hasReturnInit ? "2026-07-14 10:00:00" : null,
+    return_initiated_at: hasReturnInit ? at(r.end, "02:00:00") : null,
     return_initiated_proof_url: null,
-    vendor_return_received_at: hasReturn ? "2026-07-14 16:00:00" : null,
+    vendor_return_received_at: hasReturn ? at(r.end + 1, "06:00:00") : null,
     vendor_return_proof_url: null,
     use_lalamove: useLalamove,
   });
 });
 
-sql("INSERT INTO reservation_fulfillment (id, reservation_id, outbound_method, return_method, outbound_location_id, outbound_location_snapshot, return_location_id, return_location_snapshot, pickup_window_start, pickup_window_end, delivery_window_start, delivery_window_end, return_window_start, return_window_end, outbound_fee, return_fee, return_fee_is_estimate, outside_service_area, vendor_approval_status, vendor_approval_note, outbound_dispatched_at, outbound_dispatch_proof_url, renter_received_at, renter_received_proof_url, return_initiated_at, return_initiated_proof_url, vendor_return_received_at, vendor_return_proof_url, created_at, updated_at) VALUES");
+fulfillments.forEach((f) => {
+  const r = reservations.find((row) => row.id === f.reservation_id);
+  r.total_price = (r.rental + Number(f.outbound_fee) + Number(f.return_fee)).toFixed(2);
+});
+lines[reservationsAt] =
+  "INSERT INTO reservations (id, user_id, status, vendor_status, checkout_method, total_price, currency, start_date, end_date, created_at, updated_at) VALUES\n" +
+  reservations
+    .map(
+      (r) =>
+        `(${r.id}, ${r.user_id}, ${esc(r.status)}, ${esc(r.vendor_status)}, ${esc(r.checkout_method)}, ${r.total_price}, ${esc(r.currency)}, ${esc(r.start_date)}, ${esc(r.end_date)}, ${esc(at(r.created, "03:00:00"))}, ${esc(at(r.created, "03:00:00"))})`
+    )
+    .join(",\n") +
+  ";";
+sql("INSERT INTO reservation_fulfillment (id, reservation_id, outbound_method, return_method, outbound_location_id, outbound_location_snapshot, return_location_id, return_location_snapshot, pickup_window_start, pickup_window_end, delivery_window_start, delivery_window_end, return_window_start, return_window_end, outbound_fee, return_fee, return_fee_is_estimate, outside_service_area, delivery_provider, vendor_approval_status, vendor_approval_note, outbound_dispatched_at, outbound_dispatch_proof_url, renter_received_at, renter_received_proof_url, return_initiated_at, return_initiated_proof_url, vendor_return_received_at, vendor_return_proof_url, created_at, updated_at) VALUES");
 sql(
   fulfillments
     .map((f) => {
@@ -784,7 +831,7 @@ sql(
       const rl = f.return_location_id ?? "NULL";
       const os = f.outbound_location_snapshot ? escJson(f.outbound_location_snapshot) : "NULL";
       const rs = f.return_location_snapshot ? escJson(f.return_location_snapshot) : "NULL";
-      return `(${f.id}, ${f.reservation_id}, ${esc(f.outbound_method)}, ${esc(f.return_method)}, ${ol}, ${os}, ${rl}, ${rs}, ${f.pickup_window_start ? esc(f.pickup_window_start) : "NULL"}, ${f.pickup_window_end ? esc(f.pickup_window_end) : "NULL"}, ${f.delivery_window_start ? esc(f.delivery_window_start) : "NULL"}, ${f.delivery_window_end ? esc(f.delivery_window_end) : "NULL"}, ${f.return_window_start ? esc(f.return_window_start) : "NULL"}, ${f.return_window_end ? esc(f.return_window_end) : "NULL"}, ${f.outbound_fee}, ${f.return_fee}, ${f.return_fee_is_estimate}, ${f.outside_service_area}, ${esc(f.vendor_approval_status)}, ${f.vendor_approval_note ? esc(f.vendor_approval_note) : "NULL"}, ${f.outbound_dispatched_at ? esc(f.outbound_dispatched_at) : "NULL"}, ${f.outbound_dispatch_proof_url ? esc(f.outbound_dispatch_proof_url) : "NULL"}, ${f.renter_received_at ? esc(f.renter_received_at) : "NULL"}, ${f.renter_received_proof_url ? esc(f.renter_received_proof_url) : "NULL"}, ${f.return_initiated_at ? esc(f.return_initiated_at) : "NULL"}, ${f.return_initiated_proof_url ? esc(f.return_initiated_proof_url) : "NULL"}, ${f.vendor_return_received_at ? esc(f.vendor_return_received_at) : "NULL"}, ${f.vendor_return_proof_url ? esc(f.vendor_return_proof_url) : "NULL"}, NOW(), NOW())`;
+      return `(${f.id}, ${f.reservation_id}, ${esc(f.outbound_method)}, ${esc(f.return_method)}, ${ol}, ${os}, ${rl}, ${rs}, ${f.pickup_window_start ? esc(f.pickup_window_start) : "NULL"}, ${f.pickup_window_end ? esc(f.pickup_window_end) : "NULL"}, ${f.delivery_window_start ? esc(f.delivery_window_start) : "NULL"}, ${f.delivery_window_end ? esc(f.delivery_window_end) : "NULL"}, ${f.return_window_start ? esc(f.return_window_start) : "NULL"}, ${f.return_window_end ? esc(f.return_window_end) : "NULL"}, ${f.outbound_fee}, ${f.return_fee}, ${f.return_fee_is_estimate}, ${f.outside_service_area}, ${esc(f.use_lalamove ? "LALAMOVE" : "MANUAL")}, ${esc(f.vendor_approval_status)}, ${f.vendor_approval_note ? esc(f.vendor_approval_note) : "NULL"}, ${f.outbound_dispatched_at ? esc(f.outbound_dispatched_at) : "NULL"}, ${f.outbound_dispatch_proof_url ? esc(f.outbound_dispatch_proof_url) : "NULL"}, ${f.renter_received_at ? esc(f.renter_received_at) : "NULL"}, ${f.renter_received_proof_url ? esc(f.renter_received_proof_url) : "NULL"}, ${f.return_initiated_at ? esc(f.return_initiated_at) : "NULL"}, ${f.return_initiated_proof_url ? esc(f.return_initiated_proof_url) : "NULL"}, ${f.vendor_return_received_at ? esc(f.vendor_return_received_at) : "NULL"}, ${f.vendor_return_proof_url ? esc(f.vendor_return_proof_url) : "NULL"}, NOW(), NOW())`;
     })
     .join(",\n") + ";"
 );
