@@ -43,7 +43,7 @@ interface FilterFieldsProps {
 function FilterSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="border-b border-border pb-5 last:border-0 last:pb-0">
-      <h3 className="mb-3 text-xs font-semibold uppercase tracking-widest text-foreground">{title}</h3>
+      <h3 className="mb-3 text-sm font-semibold text-foreground">{title}</h3>
       {children}
     </div>
   );
@@ -219,7 +219,7 @@ export function MarketplaceFilterFields({
               />
             </div>
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              ₱{priceMin.toLocaleString()} – ₱{priceMax.toLocaleString()}. Per day, or the package price when the look is sold as a set.
+              ₱{priceMin.toLocaleString()} – ₱{priceMax.toLocaleString()}. Per day, or per package.
             </p>
           </FilterSection>
         );
@@ -263,14 +263,14 @@ export function FilterSidebar({
       <div className="mb-5 flex items-center justify-between gap-2">
         <h2 className="font-display text-lg font-semibold text-foreground">Filters</h2>
         {hasApplied ? (
-          <span className="inline-flex items-center gap-1 rounded-full bg-brand-coral-soft px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest text-primary">
+          <span className="inline-flex items-center gap-1 rounded-full bg-brand-coral-soft px-2.5 py-1 text-xs font-semibold text-primary">
             <CheckIcon className="size-3" aria-hidden="true" />
             Applied
           </span>
         ) : null}
       </div>
       <p className="mb-5 max-w-[28ch] text-xs leading-relaxed text-muted-foreground">
-        Category stays in the top rail. Size, gender, and theme each keep one value.
+        Pick one of each.
       </p>
 
       <MarketplaceFilterFields

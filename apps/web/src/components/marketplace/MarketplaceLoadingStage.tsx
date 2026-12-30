@@ -12,7 +12,7 @@ export function MarketplaceLoadingStage({ className }: MarketplaceLoadingStagePr
       role="status"
       aria-live="polite"
       aria-busy="true"
-      aria-label="Loading marketplace"
+      aria-label="Loading costumes"
     >
       <div className="marketplace-content flex flex-1 gap-6 lg:gap-8">
         <div
@@ -29,7 +29,7 @@ export function MarketplaceLoadingStage({ className }: MarketplaceLoadingStagePr
 
         <div className="min-w-0 flex-1 space-y-4">
           <div className="h-12 rounded-xl border border-border bg-card" aria-hidden="true" />
-          <div className="marketplace-card-grid grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4 md:gap-5">
+          <div className="costume-grid pt-6">
             {Array.from({ length: 8 }).map((_, i) => (
               <CostumeCardSkeleton key={i} />
             ))}
@@ -37,7 +37,7 @@ export function MarketplaceLoadingStage({ className }: MarketplaceLoadingStagePr
         </div>
       </div>
 
-      <p className="sr-only">Loading marketplace</p>
+      <p className="sr-only">Loading costumes</p>
     </div>
   );
 }

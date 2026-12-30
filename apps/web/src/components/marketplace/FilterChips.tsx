@@ -4,27 +4,33 @@ import { Cross2Icon } from "@radix-ui/react-icons";
 import { cn } from "@/lib/utils";
 import { categoryLabel } from "./constants";
 import type { MarketplaceFilters } from "./FilterSidebar";
+import { formatWearDate } from "@/lib/wearDate";
 
 interface FilterChipsProps {
   filters: MarketplaceFilters;
   query?: string;
+  wear?: string;
   priceBounds: { min: number; max: number };
-  onRemove: (key: keyof MarketplaceFilters | "q") => void;
+  onRemove: (key: keyof MarketplaceFilters | "q" | "wear") => void;
   onClearAll: () => void;
   className?: string;
 }
 
-type Chip = { key: keyof MarketplaceFilters | "q"; label: string };
+type Chip = { key: keyof MarketplaceFilters | "q" | "wear"; label: string };
 
 function buildChips(
   filters: MarketplaceFilters,
   query: string | undefined,
+  wear: string | undefined,
   priceBounds: { min: number; max: number }
 ): Chip[] {
   const chips: Chip[] = [];
 
   if (query?.trim()) {
     chips.push({ key: "q", label: `"${query.trim()}"` });
+  }
+  if (wear) {
+    chips.push({ key: "wear", label: formatWearDate(wear, "short") });
   }
   if (filters.category) {
     chips.push({ key: "category", label: categoryLabel(filters.category) });
@@ -53,12 +59,13 @@ function buildChips(
 export function FilterChips({
   filters,
   query,
+  wear,
   priceBounds,
   onRemove,
   onClearAll,
   className,
 }: FilterChipsProps) {
-  const chips = buildChips(filters, query, priceBounds);
+  const chips = buildChips(filters, query, wear, priceBounds);
 
   if (chips.length === 0) return null;
 
@@ -79,6 +86,7 @@ export function FilterChips({
           className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-primary/25 bg-brand-coral-soft px-3 py-1.5 text-xs font-semibold text-primary transition-[background,transform] hover:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.98] motion-reduce:active:scale-100"
         >
           {chip.label}
+          <span className="sr-only">, remove filter</span>
           <Cross2Icon className="size-3" />
         </button>
       ))}

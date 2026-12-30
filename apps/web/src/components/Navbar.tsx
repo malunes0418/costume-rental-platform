@@ -37,13 +37,14 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { categoryFilters } from "@/components/marketplace/constants";
 import { resolveApiAsset } from "@/lib/assets";
 import { CostumeSearch } from "@/components/search/CostumeSearch";
+import { BROWSE_ALL_HREF, isLandingView } from "@/lib/browseView";
 
 function CategoryNav() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const activeCategory = pathname === "/" ? searchParams.get("category") || "" : "";
 
-  if (pathname !== "/") return null;
+  if (pathname !== "/" || isLandingView(pathname, searchParams)) return null;
 
   return (
     <nav
@@ -86,6 +87,7 @@ function NavbarInner() {
   const { openCart, cartCount } = useCart();
   const router = useRouter();
   const pathname = usePathname();
+  const onCatalogue = pathname === "/";
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -158,9 +160,26 @@ function NavbarInner() {
             <BrandLogo priority size="md" />
           </Link>
 
-          <Suspense fallback={<div className="hidden flex-1 md:block" />}>
-            <CostumeSearch variant="desktop" />
-          </Suspense>
+          <nav
+            aria-label="Main"
+            className={cn("hidden shrink-0 items-center gap-6", onCatalogue ? "sm:flex" : "lg:flex")}
+          >
+            <Link href={BROWSE_ALL_HREF} className="navbar-link">
+              Costumes
+            </Link>
+            {user?.role !== "ADMIN" ? (
+              <Link href="/reservations" className="navbar-link">
+                My bookings
+              </Link>
+            ) : null}
+          </nav>
+
+          {/* The catalogue page has its own search, with size and day. */}
+          {onCatalogue ? null : (
+            <Suspense fallback={<div className="hidden flex-1 md:block" />}>
+              <CostumeSearch variant="desktop" />
+            </Suspense>
+          )}
 
           <div className="ml-auto flex items-center gap-1.5 md:gap-2">
             {user && user.role !== "ADMIN" && <MessageCenterButton />}
@@ -187,13 +206,13 @@ function NavbarInner() {
               <div className="hidden items-center gap-2 sm:flex">
                 <Link
                   href="/login"
-                  className="rounded-full px-3 py-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
+                  className="rounded-full px-3 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-primary"
                 >
                   Log in
                 </Link>
                 <Link
                   href="/register"
-                  className="inline-flex h-9 items-center rounded-full bg-primary px-5 text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-[0_2px_12px_oklch(0.68_0.16_28/0.28)] transition-[transform,background,box-shadow] hover:bg-primary/92 hover:shadow-[0_4px_16px_oklch(0.68_0.16_28/0.34)] hover-snap"
+                  className="inline-flex h-9 items-center rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                 >
                   Sign up
                 </Link>
@@ -206,7 +225,7 @@ function NavbarInner() {
                     className="group hidden items-center gap-2 rounded-full border border-transparent px-2 py-1 transition-colors hover:border-border/60 hover:bg-muted/60 focus:outline-none sm:flex"
                   >
                     {userAvatar}
-                    <span className="max-w-[7rem] truncate text-xs font-semibold uppercase tracking-widest text-foreground">
+                    <span className="max-w-[7rem] truncate text-sm font-semibold text-foreground">
                       {user?.name?.split(" ")[0] || "Account"}
                     </span>
                     <ChevronDown className="size-3 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
@@ -228,19 +247,19 @@ function NavbarInner() {
                   {user?.role !== "ADMIN" && (
                     <>
                       <div className="py-1.5">
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
+                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-sm font-semibold">
                           <Link href="/account/settings">
                             <Settings className="size-3.5 shrink-0 text-primary/80" />
                             Settings
                           </Link>
                         </DropdownMenuItem>
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
+                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-sm font-semibold">
                           <Link href="/reservations">
                             <CalendarDays className="size-3.5 shrink-0 text-primary/80" />
-                            Pay by house
+                            My bookings
                           </Link>
                         </DropdownMenuItem>
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
+                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-sm font-semibold">
                           <Link href="/messages">
                             <ChatBubbleIcon className="size-3.5 shrink-0 text-primary/80" />
                             Messages
@@ -251,7 +270,7 @@ function NavbarInner() {
                             ) : null}
                           </Link>
                         </DropdownMenuItem>
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
+                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-sm font-semibold">
                           <Link href="/wishlist">
                             <Heart className="size-3.5 shrink-0 text-primary/80" />
                             Wishlist
@@ -265,10 +284,10 @@ function NavbarInner() {
                   {user?.role === "ADMIN" && (
                     <>
                       <div className="py-1.5">
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
+                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-sm font-semibold">
                           <Link href="/admin">
                             <Shield className="size-3.5 shrink-0 text-primary/80" />
-                            Housekeeping
+                            Admin
                           </Link>
                         </DropdownMenuItem>
                       </div>
@@ -279,13 +298,13 @@ function NavbarInner() {
                   {user?.role !== "ADMIN" && (
                     <>
                       <div className="py-1.5">
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
+                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-sm font-semibold">
                           <Link href="/vendor">
                             <Store className="size-3.5 shrink-0 text-primary/80" />
-                            Front of house
+                            My shop
                           </Link>
                         </DropdownMenuItem>
-                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest">
+                        <DropdownMenuItem asChild className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-sm font-semibold">
                           <Link href="/vendor/subscription">
                             <CreditCard className="size-3.5 shrink-0 text-primary/80" />
                             Subscription
@@ -299,7 +318,7 @@ function NavbarInner() {
                   <div className="py-1.5">
                     <DropdownMenuItem
                       onClick={() => void handleLogout()}
-                      className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-xs font-semibold uppercase tracking-widest text-destructive focus:text-destructive"
+                      className="cursor-pointer gap-3 rounded-lg px-5 py-3 text-sm font-semibold text-destructive focus:text-destructive"
                     >
                       <LogOut className="size-3.5 shrink-0" />
                       Log out
@@ -325,7 +344,6 @@ function NavbarInner() {
           <CategoryNav />
         </Suspense>
 
-        <div className="navbar-stage-line" aria-hidden="true" />
       </header>
 
       {menuOpen &&
@@ -333,9 +351,11 @@ function NavbarInner() {
         createPortal(
           <div className="navbar-mobile-drawer fixed inset-0 top-14 z-50 bg-background">
             <div className="flex h-full flex-col overflow-y-auto px-6 pb-12 pt-6">
-              <Suspense fallback={null}>
-                <CostumeSearch variant="mobile" onNavigate={() => setMenuOpen(false)} />
-              </Suspense>
+              {onCatalogue ? null : (
+                <Suspense fallback={null}>
+                  <CostumeSearch variant="mobile" onNavigate={() => setMenuOpen(false)} />
+                </Suspense>
+              )}
 
               {pathname === "/" && (
                 <Suspense fallback={null}>
@@ -369,12 +389,12 @@ function NavbarInner() {
               <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
                 {(
                   [
-                    { href: "/", label: "Browse" },
+                    { href: BROWSE_ALL_HREF, label: "Costumes" },
                     ...(user
                       ? [
                           ...(user?.role !== "ADMIN"
                             ? [
-                                { href: "/reservations", label: "Pay by house" },
+                                { href: "/reservations", label: "My bookings" },
                                 {
                                   href: "/messages",
                                   label: "Messages",
@@ -385,9 +405,9 @@ function NavbarInner() {
                               ]
                             : []),
                           ...(user?.role === "ADMIN"
-                            ? [{ href: "/admin", label: "Housekeeping" }]
+                            ? [{ href: "/admin", label: "Admin" }]
                             : [
-                                { href: "/vendor", label: "Front of house" },
+                                { href: "/vendor", label: "My shop" },
                                 { href: "/vendor/subscription", label: "Subscription" },
                               ]),
                         ]
@@ -398,7 +418,7 @@ function NavbarInner() {
                     key={href}
                     href={href}
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center border-b border-border/50 py-4 text-sm font-semibold uppercase tracking-widest text-muted-foreground transition-colors last:border-0 hover:text-primary"
+                    className="flex items-center border-b border-border/50 py-4 text-base font-semibold text-muted-foreground transition-colors last:border-0 hover:text-primary"
                   >
                     <span>{label}</span>
                     {badge != null && badge > 0 ? (
@@ -412,7 +432,7 @@ function NavbarInner() {
 
               <div className="mt-auto flex flex-col gap-3 pt-8">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                  <span className="text-sm font-semibold text-muted-foreground">
                     Theme
                   </span>
                   <ThemeToggle />
@@ -423,14 +443,14 @@ function NavbarInner() {
                     <Link
                       href="/login"
                       onClick={() => setMenuOpen(false)}
-                      className="flex h-12 w-full items-center justify-center rounded-xl border border-border text-xs font-semibold uppercase tracking-widest"
+                      className="flex h-12 w-full items-center justify-center rounded-xl border border-border text-sm font-semibold"
                     >
                       Log in
                     </Link>
                     <Link
                       href="/register"
                       onClick={() => setMenuOpen(false)}
-                      className="flex h-12 w-full items-center justify-center rounded-xl bg-primary text-xs font-semibold uppercase tracking-widest text-primary-foreground shadow-[0_2px_12px_oklch(0.68_0.16_28/0.28)]"
+                      className="flex h-12 w-full items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground shadow-[0_2px_12px_oklch(0.68_0.16_28/0.28)]"
                     >
                       Sign up
                     </Link>
@@ -439,7 +459,7 @@ function NavbarInner() {
                   <button
                     type="button"
                     onClick={() => void handleLogout()}
-                    className="flex h-12 w-full items-center justify-center rounded-xl border border-border text-xs font-semibold uppercase tracking-widest text-destructive"
+                    className="flex h-12 w-full items-center justify-center rounded-xl border border-border text-sm font-semibold text-destructive"
                   >
                     <LogOut className="mr-2.5 size-3.5" />
                     Log out
@@ -462,7 +482,7 @@ function MobileCategoryNav({ onNavigate }: { onNavigate: () => void }) {
 
   return (
     <div className="mt-4">
-      <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+      <p className="mb-2 text-sm font-semibold text-muted-foreground">
         Categories
       </p>
       <div className="flex flex-wrap gap-2">

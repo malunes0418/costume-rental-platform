@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { MagnifyingGlassIcon as Search } from "@radix-ui/react-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { BROWSE_ALL_HREF } from "@/lib/browseView";
 import { listCostumes, type Costume } from "@/lib/costumes";
 import { SearchSuggestions } from "./SearchSuggestions";
 
@@ -19,17 +20,12 @@ type CostumeSearchProps = {
 
 export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
   const listboxId = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
   const requestIdRef = useRef(0);
   const debounceRef = useRef<number | null>(null);
 
-  const isMarketplace = pathname === "/";
-  const urlQuery = searchParams.get("q") || "";
-  const [q, setQ] = useState(urlQuery);
+  const [q, setQ] = useState("");
   const [items, setItems] = useState<Costume[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,11 +35,6 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
     null
   );
 
-  useEffect(() => {
-    if (inputRef.current && document.activeElement === inputRef.current) return;
-    setQ(urlQuery);
-  }, [urlQuery]);
-
   const updateMenuBox = useCallback(() => {
     const el = wrapRef.current;
     if (!el) return;
@@ -51,31 +42,13 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
     setMenuBox({ top: rect.bottom + 6, left: rect.left, width: rect.width });
   }, []);
 
-  const applyMarketplaceQuery = useCallback(
-    (value: string, replace: boolean) => {
-      const params = new URLSearchParams(searchParams.toString());
-      const trimmed = value.trim();
-      if (trimmed) params.set("q", trimmed);
-      else params.delete("q");
-      params.delete("page");
-      const href = params.toString() ? `/?${params.toString()}` : "/";
-      if (replace) router.replace(href);
-      else router.push(href);
-    },
-    [router, searchParams]
-  );
-
-  const goMarketplace = useCallback(
+  const showResults = useCallback(
     (value: string) => {
-      if (isMarketplace) {
-        applyMarketplaceQuery(value, false);
-      } else {
-        const trimmed = value.trim();
-        router.push(trimmed ? `/?q=${encodeURIComponent(trimmed)}` : "/");
-      }
+      const trimmed = value.trim();
+      router.push(trimmed ? `/?q=${encodeURIComponent(trimmed)}` : BROWSE_ALL_HREF);
       onNavigate?.();
     },
-    [applyMarketplaceQuery, isMarketplace, onNavigate, router]
+    [onNavigate, router]
   );
 
   const fetchSuggestions = useCallback(
@@ -110,8 +83,7 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
   );
 
   useEffect(() => {
-    if (isMarketplace && q.trim() === urlQuery.trim()) return;
-    if (!isMarketplace && !q.trim()) {
+    if (!q.trim()) {
       setOpen(false);
       setItems([]);
       setError(null);
@@ -120,29 +92,25 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
 
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
     debounceRef.current = window.setTimeout(() => {
-      if (isMarketplace) {
-        applyMarketplaceQuery(q, true);
-        return;
-      }
       void fetchSuggestions(q);
     }, DEBOUNCE_MS);
 
     return () => {
       if (debounceRef.current) window.clearTimeout(debounceRef.current);
     };
-  }, [q, isMarketplace, urlQuery, applyMarketplaceQuery, fetchSuggestions]);
+  }, [q, fetchSuggestions]);
 
   function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
-    if (!isMarketplace && activeIndex >= 0 && items[activeIndex]) {
+    if (activeIndex >= 0 && items[activeIndex]) {
       requestIdRef.current += 1;
       router.push(`/costumes/${items[activeIndex].id}`);
       setOpen(false);
       onNavigate?.();
       return;
     }
-    goMarketplace(q);
+    showResults(q);
     setOpen(false);
   }
 
@@ -152,7 +120,7 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
       setActiveIndex(-1);
       return;
     }
-    if (isMarketplace || !open || items.length === 0) return;
+    if (!open || items.length === 0) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
       setActiveIndex((current) => (current < items.length - 1 ? current + 1 : 0));
@@ -194,7 +162,6 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
       >
         <Search className="size-4 shrink-0 text-primary/70" />
         <Input
-          ref={inputRef}
           value={q}
           onChange={(event) => {
             setQ(event.target.value);
@@ -205,7 +172,7 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
           }}
           onKeyDown={handleKeyDown}
           onFocus={() => {
-            if (!isMarketplace && q.trim()) {
+            if (q.trim()) {
               setOpen(true);
               updateMenuBox();
             }
@@ -217,34 +184,32 @@ export function CostumeSearch({ variant, onNavigate }: CostumeSearchProps) {
             variant === "desktop" ? "Search costumes, themes, characters…" : "Search costumes…"
           }
           aria-label="Search costumes"
-          role={isMarketplace ? "searchbox" : "combobox"}
-          aria-expanded={isMarketplace ? undefined : open}
-          aria-controls={isMarketplace ? undefined : listboxId}
-          aria-autocomplete={isMarketplace ? undefined : "list"}
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listboxId}
+          aria-autocomplete="list"
           autoComplete="off"
           className="h-10 flex-1 border-0 bg-transparent px-2 shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-0"
         />
         {variant === "desktop" ? searchButton : null}
       </div>
       {variant === "mobile" ? searchButton : null}
-      {!isMarketplace ? (
-        <SearchSuggestions
-          open={open}
-          query={q.trim()}
-          items={items}
-          isLoading={isLoading}
-          error={error}
-          activeIndex={activeIndex}
-          listboxId={listboxId}
-          menuBox={menuBox}
-          onHighlight={setActiveIndex}
-          onSelect={(costume) => {
-            router.push(`/costumes/${costume.id}`);
-            setOpen(false);
-            onNavigate?.();
-          }}
-        />
-      ) : null}
+      <SearchSuggestions
+        open={open}
+        query={q.trim()}
+        items={items}
+        isLoading={isLoading}
+        error={error}
+        activeIndex={activeIndex}
+        listboxId={listboxId}
+        menuBox={menuBox}
+        onHighlight={setActiveIndex}
+        onSelect={(costume) => {
+          router.push(`/costumes/${costume.id}`);
+          setOpen(false);
+          onNavigate?.();
+        }}
+      />
     </form>
   );
 }
