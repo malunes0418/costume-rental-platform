@@ -29,7 +29,7 @@ There are three sides to it:
 ## How it's built
 A Turborepo monorepo with two apps:
 
-1. **Backend (`apps/backend`):** an Express REST API in TypeScript, with Sequelize and MySQL. Socket.IO handles live chat. The API docs are generated from Zod schemas and shown in Swagger UI at `/api-docs`.
+1. **Backend (`apps/backend`):** an Express REST API in TypeScript, with Sequelize and MySQL. Socket.IO handles live chat. The API docs are generated from Zod schemas and shown in Swagger UI at `/api-docs`, except in production.
 2. **Web (`apps/web`):** a Next.js App Router site with Tailwind CSS. Renters, shops and the team each get their own area. It works on phones and computers, and there is no separate mobile app.
 
 People log in with an email and password or with Google. `README.md` covers setup.
