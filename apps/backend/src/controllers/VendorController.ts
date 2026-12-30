@@ -1,5 +1,7 @@
 import { Request, Response } from "express";
+import { PayoutService } from "../services/PayoutService";
 import { VendorService } from "../services/VendorService";
+import { CostumeImageService } from "../services/CostumeImageService";
 import { PaymentService } from "../services/PaymentService";
 import { NotificationService } from "../services/NotificationService";
 import { ApiResponse } from "../dto";
@@ -8,6 +10,8 @@ import { VendorApplyRequest, MessageCreateRequest, VendorPaymentMethodInput } fr
 import { uploadPublicPath } from "../middleware/uploadMiddleware";
 
 const vendorService = new VendorService();
+const costumeImageService = new CostumeImageService();
+const payoutService = new PayoutService();
 const paymentService = new PaymentService(new NotificationService());
 
 export class VendorController {
@@ -39,6 +43,17 @@ export class VendorController {
       const vendorId = (req as any).user.id;
       const result = await vendorService.listCostumes(vendorId);
       ApiResponse.ok(res, result);
+    } catch (e: unknown) {
+      ApiResponse.failFromError(res, e);
+    }
+  }
+
+  async uploadCostumeImage(req: Request, res: Response) {
+    try {
+      if (!req.file) {
+        throw new Error("Choose a photo to upload");
+      }
+      ApiResponse.ok(res, await costumeImageService.store(req.file.buffer));
     } catch (e: unknown) {
       ApiResponse.failFromError(res, e);
     }
@@ -117,7 +132,7 @@ export class VendorController {
   async approveReservation(req: Request, res: Response) {
     try {
       const vendorId = (req as any).user.id;
-      const result = await vendorService.updateReservationStatus(vendorId, Number(req.params.id), "CONFIRMED");
+      const result = await vendorService.approveReservation(vendorId, Number(req.params.id));
       ApiResponse.ok(res, result);
     } catch (e: unknown) {
       ApiResponse.failFromError(res, e);
@@ -127,7 +142,7 @@ export class VendorController {
   async rejectReservation(req: Request, res: Response) {
     try {
       const vendorId = (req as any).user.id;
-      const result = await vendorService.updateReservationStatus(vendorId, Number(req.params.id), "REJECTED_BY_VENDOR");
+      const result = await vendorService.declineReservation(vendorId, Number(req.params.id));
       ApiResponse.ok(res, result);
     } catch (e: unknown) {
       ApiResponse.failFromError(res, e);
@@ -160,7 +175,8 @@ export class VendorController {
       const result = await vendorService.dispatchReservation(
         vendorId,
         Number(req.params.id),
-        req.file as Express.Multer.File | undefined
+        req.file as Express.Multer.File | undefined,
+        { byHand: req.body?.by_hand === "true" }
       );
       ApiResponse.ok(res, result);
     } catch (e: unknown) {
@@ -259,6 +275,39 @@ export class VendorController {
         qrImageUrl
       );
       ApiResponse.ok(res, result);
+    } catch (e: unknown) {
+      ApiResponse.failFromError(res, e);
+    }
+  }
+
+  async acceptReturn(req: Request, res: Response) {
+    try {
+      ApiResponse.ok(res, await vendorService.acceptReturn(req.user!.id, Number(req.params.id), req.file));
+    } catch (e: unknown) {
+      ApiResponse.failFromError(res, e);
+    }
+  }
+
+  async reportDamage(req: Request, res: Response) {
+    try {
+      const id = Number(req.params.id);
+      ApiResponse.ok(res, await vendorService.reportDamage(req.user!.id, id, req.body?.message, req.file));
+    } catch (e: unknown) {
+      ApiResponse.failFromError(res, e);
+    }
+  }
+
+  async getEarnings(req: Request, res: Response) {
+    try {
+      ApiResponse.ok(res, await payoutService.getEarningsForShop(req.user!.id));
+    } catch (e: unknown) {
+      ApiResponse.failFromError(res, e);
+    }
+  }
+
+  async setCheckoutMethod(req: Request, res: Response) {
+    try {
+      ApiResponse.ok(res, await vendorService.setCheckoutMethod(req.user!.id, req.body?.checkout_method));
     } catch (e: unknown) {
       ApiResponse.failFromError(res, e);
     }

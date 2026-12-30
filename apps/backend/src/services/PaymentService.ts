@@ -2,6 +2,7 @@ import type { ReviewPaymentRequest, UploadPaymentProofRequest } from "../dto";
 import type { PaymentAttributes } from "../models/Payment";
 import { Op } from "sequelize";
 import { sequelize } from "../config/db";
+import { amountDue } from "../domain/bookingMoney";
 import { deriveVendorReservationStatus, assertReservationTransition } from "../domain/reservationLifecycle";
 import { Payment } from "../models/Payment";
 import { Reservation } from "../models/Reservation";
@@ -10,6 +11,15 @@ import { ReservationItem } from "../models/ReservationItem";
 import { Costume } from "../models/Costume";
 import { NotificationService } from "./NotificationService";
 import { uploadPublicPath } from "../middleware/uploadMiddleware";
+
+/** The booking ended or was paid another way before this money arrived, so it has to go back. */
+export class PaymentNoLongerNeededError extends Error {}
+
+function assertPaidByReceipt(reservation: Reservation) {
+  if (reservation.checkout_method === "PAYMONGO") {
+    throw new Error("This shop takes payments through PayMongo, so pay online instead of sending a receipt");
+  }
+}
 
 export class PaymentService {
   constructor(private notificationService: NotificationService) {}
@@ -124,6 +134,7 @@ export class PaymentService {
       if (reservation.status !== "AWAITING_SURCHARGE_PAYMENT") {
         throw new Error("Reservation is not awaiting surcharge payment");
       }
+      assertPaidByReceipt(reservation);
       if (adjustment.status !== "PENDING") {
         throw new Error("Reservation adjustment is no longer awaiting payment");
       }
@@ -178,6 +189,7 @@ export class PaymentService {
       if (reservation.status !== "PENDING_PAYMENT") {
         throw new Error(`Reservation ${resId} not pending payment`);
       }
+      assertPaidByReceipt(reservation);
       reservations.push(reservation);
     }
 
@@ -210,7 +222,7 @@ export class PaymentService {
       throw new Error("Reservations from different vendors must be paid separately");
     }
 
-    const expectedAmount = reservations.reduce((sum, reservation) => sum + Number(reservation.total_price), 0);
+    const expectedAmount = reservations.reduce((sum, reservation) => sum + amountDue(reservation), 0);
     if (body.amount !== undefined && body.amount !== null && body.amount !== "" && !this.amountsMatch(Number(body.amount), expectedAmount)) {
       throw new Error("Submitted payment amount does not match the reservation total");
     }
@@ -461,22 +473,24 @@ export class PaymentService {
         throw new Error("Reservation adjustment not found");
       }
       if (adjustment.status !== "PENDING") {
-        throw new Error("Reservation adjustment has already been settled");
+        throw new PaymentNoLongerNeededError("Reservation adjustment has already been settled");
       }
     }
 
     for (const res of reservations) {
       if (payment.payment_purpose === "INITIAL_RESERVATION") {
         if (res.status !== "PENDING_PAYMENT") {
-          throw new Error(
+          throw new PaymentNoLongerNeededError(
             `Reservation #${res.id} is ${res.status} and cannot accept an initial payment approval`
           );
         }
         assertReservationTransition(res.status, "PENDING_VENDOR_REVIEW", "Reservation");
         res.status = "PENDING_VENDOR_REVIEW";
+        res.checkout_method = payment.provider === "PAYMONGO" ? "PAYMONGO" : "RECEIPT";
+        if (Number(res.deposit_amount) > 0) res.deposit_status = "HELD";
       } else if (payment.payment_purpose === "RESERVATION_ADJUSTMENT") {
         if (res.status !== "AWAITING_SURCHARGE_PAYMENT") {
-          throw new Error(
+          throw new PaymentNoLongerNeededError(
             `Reservation #${res.id} is ${res.status} and cannot accept a surcharge payment approval`
           );
         }

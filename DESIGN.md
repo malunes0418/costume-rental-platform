@@ -1,199 +1,133 @@
 ---
 name: SnapCos
-description: Playful theatrical costume rental marketplace — coral, gold, and curtain black with utility-forward marketplace layout
+description: A playful costume rental site built from its own logo. Coral for renters, near-black for shops, gold for the snap.
 colors:
-  spotlight-coral: "oklch(0.68 0.16 28)"
-  stage-gold: "oklch(0.80 0.12 80)"
-  curtain-black: "oklch(0.17 0.02 30)"
-  warm-canvas: "oklch(0.98 0.012 60)"
-  destructive-crimson: "oklch(0.53 0.21 16)"
+  coral: "#f36b5a"
+  coral-hover: "#ff8676"
+  coral-text: "#b5382a"
+  ink: "#17151a"
+  ink-soft: "#322e38"
+  on-ink: "#c9c3d0"
+  gold: "#ffc857"
+  cream: "#fff0d2"
+  near: "#ffe9bd"
+  tile: "#f1eff3"
+  tile-hover: "#e3dfe7"
+  line: "#ddd9e1"
+  danger: "#b3261e"
 typography:
   display:
-    fontFamily: "\"Host Grotesk\", system-ui, sans-serif"
+    fontFamily: "\"Tilt Warp\", \"Red Hat Text\", system-ui, sans-serif"
+    fontWeight: 400
   body:
-    fontFamily: "\"Source Sans 3\", system-ui, sans-serif"
+    fontFamily: "\"Red Hat Text\", system-ui, sans-serif"
+    fontSize: "16px"
 rounded:
-  md: "0.75rem"
-  xl: "0.75rem"
+  photo: "12px"
+  panel: "24px"
+  pill: "9999px"
 layout:
-  marketplace-shell: "bg-muted/40 min-h-screen"
-  marketplace-content: "max-w-[1400px] mx-auto px-4 md:px-6"
-  page-bg: "color-mix(in oklch, muted 40%, background)"
+  shell: "1360px"
+  shell-narrow: "1280px"
 components:
   button-primary:
-    backgroundColor: "{colors.spotlight-coral}"
-    textColor: "oklch(0.99 0.01 60)"
-    rounded: "{rounded.md}"
-  button-gold:
-    backgroundColor: "{colors.stage-gold}"
-    textColor: "{colors.curtain-black}"
-    rounded: "{rounded.md}"
+    backgroundColor: "{colors.coral}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+  pay-panel:
+    backgroundColor: "{colors.ink}"
+    textColor: "#ffffff"
+    rounded: "{rounded.panel}"
 ---
 
 # Design System: SnapCos
 
-## 1. Overview
+## 1. The idea
 
-**Creative North Star: "Snap Into Character"**
+**"Snap into character."** The logo is a coral dress form, a snapping hand and a gold spark. The site is made of those three things. You should know it is SnapCos with the logo covered.
 
-SnapCos is a playful, theatrical costume rental marketplace. The visual identity is drawn directly from the logo: a coral dress form, a black snapping hand, and gold sparkles. Color is central — not banished. The interface feels fashion-forward, energetic, and stage-ready while remaining clear and trustworthy for bookings and vendor workflows.
+Four things carry that:
 
-The storefront uses a **utility-forward marketplace layout**: a two-row top bar with pill search, an always-on compact catalog hero (`THE CATALOG · FRONT OF HOUSE` / `Snap Into Character`), a left faceted filter sidebar, a results toolbar with sort and view toggle, removable filter chips, and a dense product card grid. Vendor and admin areas share brand tokens (rounded-xl panels, muted page backgrounds, coral active states) but split chrome: vendor house is cream `bg-card` in light; admin ops is always-dark curtain-black sidebar.
+1. **The coloured top.** Every page starts with a solid block of colour that holds the header and the page title, and ends in a curved gold hem. Coral means you are renting. Near-black means you are running a shop or on the team.
+2. **The snapping hand.** It holds up the featured costume, sits in the middle of the phone tab bar and turns up when something is done.
+3. **The day.** Everything starts from "what day will you wear it?" It arrives the day before and goes back the day after.
+4. **Four snaps.** Packed, arrived, sent back, checked. The same four photos show up for the renter, the shop and the team.
 
-**Key Characteristics:**
-- Spotlight Coral for hero moments, primary actions, and active controls
-- Stage Gold for premium accents and sparkle highlights (used sparingly)
-- Curtain Black for structure, typography, and contrast
-- Soft coral-tinted shadows for elevation on hover
-- Host Grotesk display type for modern, minimalist headlines
-- Dense marketplace browse with URL-driven filters
-- Real data only on listing cards — no fabricated ratings or sold counts
+## 2. Colours
 
-## 2. Colors
+Tokens live in `apps/web/src/app/globals.css`. Light only: there is no dark theme.
 
-### Brand
-- **Spotlight Coral** `oklch(0.68 0.16 28)` — maps to `--primary` / `--brand-coral`. Primary actions, active states, focus rings. Hover: `oklch(0.60 0.17 28)`.
-- **Stage Gold** `oklch(0.80 0.12 80)` — maps to `--accent` / `--brand-gold`. Premium badges, sparkle accents. Use sparingly.
-- **Curtain Black** `oklch(0.17 0.02 30)` — maps to `--foreground` / `--brand-ink`. Body text and structural ink.
+| Token | Use |
+|---|---|
+| `coral` | Renter page tops and the main button. Text on it is ink, never white |
+| `coral-text` | Coral words on white. `coral` itself is too light to read there |
+| `ink` | Text, shop and team page tops, the pay panel |
+| `on-ink` | Quiet text on ink |
+| `gold` | The hem, the spark, the chosen day on ink, "waiting" pills |
+| `cream`, `near` | Notes and gentle highlights, the courier days in the calendar |
+| `tile` | Fields, quiet buttons, empty photo spots |
+| `danger` | Errors and destructive actions. Never mix it up with coral |
 
-### Surfaces
-- **Warm Canvas** `oklch(0.98 0.012 60)` — light-mode page background (`--background`).
-- **Dark Stage** `oklch(0.16 0.015 30)` — dark-mode page background.
-- **Muted page wash** — `bg-muted/40` or `.page-bg` for marketplace shell and dashboard pages.
-- **Panels** — `--card` on `rounded-xl` bordered surfaces for sidebars, toolbars, and cards.
+**One main button.** A screen has one coral button (ink on a coral top). Everything else is paper, tile or an underlined link.
 
-### Semantic
-- **Destructive Crimson** `oklch(0.53 0.21 16)` — errors and destructive actions only. Must never be confused with brand coral.
+## 3. Type
 
-### Named Rules
-**The Spotlight Rule.** Coral owns primary actions and active navigation. Gold accents sparkle moments — never compete with coral on the same control.
+- **Tilt Warp** for headings, prices and tabs. It has one weight, so never make it bold.
+- **Red Hat Text** for everything else, 16px and up. Small print stops at 13px.
+- Page titles are big and tight: `clamp()` sizes with a line height just under 1.
 
-## 3. Typography
+## 4. Words
 
-**Display Font:** Host Grotesk (via `next/font`, `--font-display`) — contemporary neo-grotesque for headlines
-**Body Font:** Source Sans 3 (via `next/font`, `--font-sans`) — humanist sans for UI density and long copy
+- Plain, short and friendly. Sentence case everywhere.
+- Say what happens next: "It ships once they say yes."
+- Buttons name the action: "Send it back", "I sent it". A done message matches its button.
+- No long dashes, no "…" and no all-caps labels.
+- "Shop", not vendor. "Rental", not reservation. "Costume" or "look", not item.
 
-### Hierarchy
-- **Display (h1–h4):** Host Grotesk — page titles, card names, pricing emphasis, compact brand strip headings.
-- **Body:** Source Sans 3 — descriptions, form labels, table data, filter labels.
-- **Label:** Uppercase tracking (`tracking-widest`, `text-xs`) for metadata, filter section headers, and microcopy.
+## 5. Photos
 
-### Named Rules
-**The Snap Contrast Rule.** Headlines use Host Grotesk at semibold; body stays in Source Sans 3. Do not mix display font in dense data tables.
+Shops post whatever their phone took, so the design has to work with small, dark, sideways and square photos.
 
-## 4. Layout Patterns
+- `CostumePhoto` always shows the whole costume. If the photo doesn't fit the frame, a softened copy of the same photo fills the gap.
+- In the uneven grid, only photos at least 1000px wide get a double-size spot. Wide photos get the wide spot.
+- A costume with no photo gets the hand, never a stock picture.
+- Shops are guided to four photos: front, back, close-up, everything in the box. The form warns about dark or small ones before they are listed.
 
-### 4.1 Marketplace storefront (`/`)
+## 6. Building blocks
 
-```
-┌─────────────────────────────────────────────────────────┐
-│ Row 1: Logo │ pill search + Search btn │ bell cart user  │
-├─────────────────────────────────────────────────────────┤
-│ Row 2: All │ Superhero │ Halloween │ … (coral underline)│
-├─────────────────────────────────────────────────────────┤
-│ Hero (always on): THE CATALOG · FRONT OF HOUSE          │
-│ Snap Into Character + Available count chip              │
-├──────────┬──────────────────────────────────────────────┤
-│ Filter   │ Results toolbar (count │ sort │ grid/list)   │
-│ sidebar  │ Filter chips (removable pills + Clear all)   │
-│ (sticky) │ Card grid or list + pagination               │
-└──────────┴──────────────────────────────────────────────┘
-```
+In `apps/web/src/components/snap/` unless noted.
 
-- **Shell:** `.marketplace-shell` (`bg-muted/40`, `--navbar-height: 7.5rem`).
-- **Content:** `.marketplace-content` (`max-w-[1400px]`, horizontal padding).
-- **Hero:** `MarketplaceHero` `variant="browse"` is always rendered — not a tall splash and not gated on empty filters. Unfiltered copy: eyebrow `THE CATALOG · FRONT OF HOUSE`, title `Snap Into Character`, subtitle `Filter by character, size, and budget — then snap into the look that fits the scene.` Filtered browse swaps the eyebrow to `Filtered browse` and the title to the query or category label.
-- **Mobile filters:** cream bottom sheet titled `Refine the floor` (`MobileFilters`); coral owns the Filters trigger and active chips, not the whole sheet.
-- **URL state:** `q`, `category`, `size`, `gender`, `theme`, `sort`, `view`, `page`, `priceMin`, `priceMax`.
-- **Server filters:** `q`, `category`, `size`, `gender`, `theme`, `sort`, `page` via `CostumeListQuery`.
-- **Client filters:** price range applied to loaded page results; facet options (size/gender/theme) derived from current results.
-- **Components:** `MarketplaceHero`, `FilterSidebar`, `ResultsToolbar`, `FilterChips`, `RangeSlider`, `MobileFilters` in `components/marketplace/`.
-- **Navbar:** two-row bar on storefront routes; suppressed on `/admin`, `/vendor`, `/oauth` via `ConditionalNavbar`.
+| Piece | What it is for |
+|---|---|
+| `SnapHeader`, `Stage`, `CurvedHem` | The coloured top of every page |
+| `PhoneTabBar` | Bottom tabs on phones, with the hand in the middle |
+| `SnapHand`, `Sparkle`, `SnapRays` (`art.tsx`) | The logo's parts, drawn in code |
+| `CostumeTile`, `CostumeRack`, `CostumePhoto` | The uneven grid of costumes |
+| `WearCalendar`, `WearPicker`, `DateTrio` | Picking the day, and "arrives, wear it, goes back" |
+| `PayPanel`, `MoneyRows` | Near-black panel for anything about money |
+| `FourSnaps`, `SnapDialog`, `PhotoField` | Handoff photos |
+| `StatusPill` | Coral needs you, gold is waiting, ink is good, grey is over |
+| `Tabs`, `Choices` | Switching a list, and picking one short answer |
+| `DisputeThread`, `NoteDialog`, `ProblemDialog` | Reporting and sorting out a problem |
+| `EmptyState` | Says what goes here and gives one way forward |
+| `components/ui/*` | Buttons, fields, dialogs and menus with the same shapes |
 
-### 4.2 Vendor house & admin ops
+Shape rules: buttons and fields that hold one short answer are pills or 16px corners, panels are 24px, photos are 12px. No borders around cards and no shadows on things that don't float.
 
-Vendor and admin share coral active pills, Host Grotesk titles, and `page-bg` / `bg-muted/40` canvases. Chrome splits on purpose:
+## 7. Movement
 
-**Vendor (`/vendor`) — cream house**
-- **Sidebar:** `bg-card` (cream in light; follows `--card` in `.dark`). Active = `bg-primary text-primary-foreground`, `rounded-xl`, uppercase tracking. House name chip + `House plan · Active` gold-soft pill when approved.
-- **Overview:** eyebrow `HOUSE`, title `Front of house`, supporting `{n} looks on the floor, {n} requests waiting.` (real counts). Primary CTA `Add a look`.
-- **Inventory (`/vendor/inventory`):** eyebrow `COLLECTION`, title `Looks on the floor`, subtitle `Drafts stay private. Live looks appear in the marketplace.` Status chips + dense `CostumeCard` grid. CTA `Add a look`.
-- **Apply (`/vendor/apply`):** eyebrow `AUDITION`, title `Open a house`, CTA `Submit for review`. Cues: `WHAT HAPPENS NEXT` — Human review / Drafts while you wait / Curated house.
+- The snap: photo, hand and spark move together for half a second when the featured costume changes.
+- Buttons press in slightly. New content rises 8px.
+- With "reduce motion" on, all of it stops.
 
-**Admin (`/admin`) — dark ops chrome**
-- **Sidebar:** always curtain-black (`oklch(0.17 0.02 30)`), light ink, coral active pill. Do **not** invert this rail when the page theme is `.dark` — it is ops chrome, not a themed card.
-- **Overview:** eyebrow `PLATFORM`, title `Housekeeping`, supporting `Queues first. Metrics second.` Amber `AdminQueueBanner` first, then queue KPIs, then applications table. CTA `Open vendor queue`.
-- **Surfaces:** `AdminPageHeader`, `AdminKpiStrip`, `AdminDataTable`, `AdminDetailDrawer` — `rounded-xl border border-border bg-card`.
-- **No full marketplace sidebar** on operational pages — layout is dashboard-first.
+## 8. For everyone
 
-### 4.3 Listing cards (`CostumeCard`)
+- Focus is a 3px outline in the text colour.
+- Things you tap are at least 44px, on phones and wide screens.
+- Colour never carries a meaning alone: a booked day is struck through, a pill has words.
+- Every photo button and icon button has a name a screen reader can say.
+- Pages work from 360px wide with no sideways scrolling.
 
-- **Grid variant:** image (`aspect-[3/4]`), coral price, 2-line title, category/size/theme meta, circular coral action button, wishlist/own badge.
-- **List variant:** horizontal row with thumbnail, meta, price, action.
-- **Real data only:** price, name, category, size, theme — no fake ratings, sold counts, or strikethrough sale prices.
+## 9. Data honesty
 
-### 4.4 Pay by house (`/reservations`)
-
-Saved cart is the checkout surface (no separate `/checkout` route). Eyebrow `SAVED CART`, title `Pay by house`, supporting `Configure dates and delivery per vendor, then pay once per house.` Workflow acts: `Dates` / `Delivery` / `Pay house`. Primary CTA `Pay {vendorName}` per house group. Drawer stepper uses the same three labels.
-
-### 4.5 Login backstage (`/login`)
-
-Desktop split: left `.login-backstage` (curtain + `Snap into character.` + perks: Saved costumes, Reservations, Vendor tools), right cream ticket panel. Form eyebrow `BACKSTAGE`, title `Log in`, subtitle `One account for renting and listing.`, primary `Enter the house`. Email then Google. Keep `.login-backstage` classes in dark mode — do not flatten the left rail to pure `#000`.
-
-## 5. Elevation
-
-Surfaces are warm and approachable at rest. Coral-tinted shadows (`.shadow-coral`, `.shadow-coral-hover`) appear on hover for cards and interactive containers.
-
-### Named Rules
-**The Warm Depth Rule.** Elevation responds to interaction: hover lifts with `oklch(0.68 0.16 28 / 0.12)` tinted shadow.
-
-## 6. Motifs & Motion
-
-- **Sparkle:** `Sparkle` component — 4-point gold star (`text-brand-gold`, `animate-sparkle`) beside brand moments.
-- **Snap:** Button hover scale (`hover:scale-[1.02]`), press scale (`active:scale-[0.97]`).
-- **Keyframes:** `sparkle`, `snap`, `fadeUp` with `--ease-out-expo` / `--dur-slow`.
-
-## 7. Components
-
-### Buttons (`components/ui/button.tsx`)
-- **Primary:** `bg-primary` (coral), snap hover scale.
-- **Gold:** `variant="gold"` — Stage Gold fill for premium CTAs.
-- **Outline / Ghost / Destructive:** standard shadcn variants with coral focus ring.
-
-### Cards
-- **Corner:** `rounded-xl` (`--radius: 0.75rem`).
-- **Shadow:** `.shadow-coral-hover` on interactive listing cards.
-- **Border:** `border-border`.
-
-### Inputs
-- **Pill search:** `rounded-full border bg-muted/50`, coral focus-within border.
-- **Focus:** coral ring (`--ring` = coral).
-
-### Marketplace primitives
-| Component | Purpose |
-|-----------|---------|
-| `MarketplaceHero` | Always-on compact catalog strip (`THE CATALOG · FRONT OF HOUSE` / `Snap Into Character`) |
-| `FilterSidebar` | Size, Gender, Theme checkboxes + price min/max + `RangeSlider` (category lives in the top nav) |
-| `MobileFilters` | Cream bottom sheet titled `Refine the floor` |
-| `ResultsToolbar` | Result count, sort select, grid/list toggle |
-| `FilterChips` | Removable active-filter pills; size chips prefixed `Size {n}` |
-| `RangeSlider` | Dual-handle price slider |
-| `constants.ts` | Shared sort options and category list |
-
-## 8. Do's and Don'ts
-
-### Do:
-- **Do** use Spotlight Coral for primary buttons, active nav, filter chips, and focus states.
-- **Do** use Stage Gold sparingly for sparkle accents and premium badges.
-- **Do** use Host Grotesk for h1–h4 and display moments.
-- **Do** use the marketplace shell pattern on browse surfaces.
-- **Do** drive browse state from URL search params for shareable filtered views.
-- **Do** show only real listing data on cards.
-
-### Don't:
-- **Don't** use monochrome `bg-foreground text-background` for primary actions — use coral tokens.
-- **Don't** fabricate ratings, sold counts, or sale/discount prices on listing cards.
-- **Don't** overuse gold — it should sparkle, not dominate.
-- **Don't** revert to flat colorless editorial minimalism or tall hero-only browse pages — the compact catalog strip stays on.
-- **Don't** invert the admin curtain-black sidebar or the costume inspect/stage chrome when toggling `.dark`.
-- **Don't** use glassmorphism as a default treatment.
+Show only what the API knows. No made-up ratings, sold counts, stock pressure or old prices with a line through them. If a shop skipped a detail, leave it out.

@@ -9,7 +9,9 @@ import type {
   FulfillmentPreferencesInput
 } from "./fulfillment";
 import type { Costume } from "./costumes";
+import type { DisputeSummary } from "./disputes";
 import type { PricingMode } from "./pricing";
+import type { CheckoutMethod, DepositStatus, Refund } from "./refunds";
 import type {
   PaymentStatus,
   ReservationStatus,
@@ -44,6 +46,12 @@ export type ReservationWithItems = {
   items?: ReservationItem[];
   fulfillment?: ReservationFulfillment | null;
   adjustments?: ReservationAdjustment[];
+  /** On cart rows this is a preview; it is fixed at checkout. */
+  checkout_method?: CheckoutMethod;
+  deposit_amount?: number;
+  deposit_status?: DepositStatus;
+  refunds?: Refund[];
+  disputes?: DisputeSummary[];
 };
 
 export type WishlistItem = {
@@ -82,9 +90,7 @@ export type Payment = {
   created_at?: string;
 };
 
-export type AddToCartPayload = {
-  costumeId: number;
-  quantity?: number;
+export type ConfigureCartPayload = {
   startDate: string;
   endDate: string;
   fulfillment: ReservationFulfillmentSelectionInput;
@@ -94,15 +100,8 @@ export function myReservations() {
   return apiFetch<ReservationWithItems[]>("/api/reservations/my");
 }
 
-export function addReservationToCart(payload: AddToCartPayload) {
-  return apiFetch<{ reservation: ReservationWithItems }>("/api/reservations/cart", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(payload)
-  });
-}
-
-export function addCostumeToCart(costumeId: number, quantity?: number) {
+/** One tap: books the days around the wear day, using the renter's usual address when there is one. */
+export function addCostumeToCart(costumeId: number, wearDate: string, lastWearDate?: string) {
   return apiFetch<{
     reservation: ReservationWithItems;
     item: ReservationItem;
@@ -110,13 +109,13 @@ export function addCostumeToCart(costumeId: number, quantity?: number) {
   }>("/api/reservations/cart/items", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ costumeId, quantity })
+    body: JSON.stringify({ costumeId, wearDate, lastWearDate })
   });
 }
 
 export function configureCartReservation(
   reservationId: number,
-  payload: Omit<AddToCartPayload, "costumeId" | "quantity">
+  payload: ConfigureCartPayload
 ) {
   return apiFetch<{ reservation: ReservationWithItems }>(`/api/reservations/cart/${reservationId}`, {
     method: "PATCH",
@@ -135,6 +134,15 @@ export function checkoutReservation(reservationId: number) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ reservationId }),
   });
+}
+
+/** For shops paid directly. The shop checks the receipt, then the dates. */
+export function sendReceipt(reservationIds: number[], amount: number, proof: File) {
+  const form = new FormData();
+  form.set("reservationIds", JSON.stringify(reservationIds));
+  form.set("amount", String(amount));
+  form.set("proof", proof);
+  return apiFetch<Payment>("/api/payments/proof", { method: "POST", body: form });
 }
 
 export function removeReservation(reservationId: number) {

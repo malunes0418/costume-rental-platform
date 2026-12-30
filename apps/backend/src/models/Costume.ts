@@ -21,6 +21,13 @@ export interface CostumeAttributes {
   stock: number;
   is_active: boolean;
   owner_id?: number | null;
+  height_min_cm?: number | null;
+  height_max_cm?: number | null;
+  chest_max_cm?: number | null;
+  waist_max_cm?: number | null;
+  runs_hot?: boolean | null;
+  box_contents?: string[] | null;
+  condition_note?: string | null;
   status: "DRAFT" | "ACTIVE" | "HIDDEN" | "FLAGGED";
   created_at?: Date;
   updated_at?: Date;
@@ -61,6 +68,13 @@ export class Costume extends Model<CostumeAttributes, CostumeCreationAttributes>
   public stock!: number;
   public is_active!: boolean;
   public owner_id!: number | null;
+  public height_min_cm!: number | null;
+  public height_max_cm!: number | null;
+  public chest_max_cm!: number | null;
+  public waist_max_cm!: number | null;
+  public runs_hot!: boolean | null;
+  public box_contents!: string[] | null;
+  public condition_note!: string | null;
   public status!: "DRAFT" | "ACTIVE" | "HIDDEN" | "FLAGGED";
   public created_at!: Date;
   public updated_at!: Date;
@@ -86,6 +100,13 @@ Costume.init(
     stock: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
     is_active: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     owner_id: { type: DataTypes.BIGINT.UNSIGNED, allowNull: true },
+    height_min_cm: { type: DataTypes.SMALLINT.UNSIGNED, allowNull: true },
+    height_max_cm: { type: DataTypes.SMALLINT.UNSIGNED, allowNull: true },
+    chest_max_cm: { type: DataTypes.SMALLINT.UNSIGNED, allowNull: true },
+    waist_max_cm: { type: DataTypes.SMALLINT.UNSIGNED, allowNull: true },
+    runs_hot: { type: DataTypes.BOOLEAN, allowNull: true },
+    box_contents: { type: DataTypes.JSON, allowNull: true },
+    condition_note: { type: DataTypes.STRING(500), allowNull: true },
     status: { type: DataTypes.ENUM("DRAFT", "ACTIVE", "HIDDEN", "FLAGGED"), allowNull: false, defaultValue: "ACTIVE" },
     created_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
     updated_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW }

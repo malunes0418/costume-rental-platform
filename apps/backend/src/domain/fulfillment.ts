@@ -1,3 +1,5 @@
+import { MANILA_OFFSET } from "../utils/rentalDates";
+
 export const FULFILLMENT_MODE_OPTIONS = ["PICKUP", "DELIVERY", "BOTH"] as const;
 export type FulfillmentMode = (typeof FULFILLMENT_MODE_OPTIONS)[number];
 
@@ -101,20 +103,14 @@ export function locationMatchesServiceArea(
   return false;
 }
 
+const WINDOW_HOURS: Record<FulfillmentWindowSlot, [string, string]> = {
+  MORNING: ["09:00", "12:00"],
+  AFTERNOON: ["13:00", "16:00"],
+  EVENING: ["17:00", "20:00"]
+};
+
+/** Handoff windows are Manila hours, whatever time zone the server runs in. */
 export function buildWindowRange(date: string, slot: FulfillmentWindowSlot) {
-  const start = new Date(`${date}T00:00:00`);
-  const end = new Date(`${date}T00:00:00`);
-
-  if (slot === "MORNING") {
-    start.setHours(9, 0, 0, 0);
-    end.setHours(12, 0, 0, 0);
-  } else if (slot === "AFTERNOON") {
-    start.setHours(13, 0, 0, 0);
-    end.setHours(16, 0, 0, 0);
-  } else {
-    start.setHours(17, 0, 0, 0);
-    end.setHours(20, 0, 0, 0);
-  }
-
-  return { start, end };
+  const [from, to] = WINDOW_HOURS[slot];
+  return { start: new Date(`${date}T${from}:00${MANILA_OFFSET}`), end: new Date(`${date}T${to}:00${MANILA_OFFSET}`) };
 }

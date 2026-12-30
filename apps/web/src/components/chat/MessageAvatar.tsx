@@ -4,7 +4,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { resolveApiAsset } from "@/lib/assets";
 import { cn } from "@/lib/utils";
 
-export type MessageAvatarSize = "sm" | "md";
+export type MessageAvatarSize = "sm" | "md" | "lg" | "xl";
 
 export type MessageAvatarProps = {
   name?: string | null;
@@ -38,11 +38,13 @@ export function MessageAvatar({
   return (
     <span className={cn("relative inline-flex shrink-0", className)}>
       <Avatar
-        size={size === "sm" ? "sm" : "default"}
-        className="border border-primary/20 bg-primary/10"
+        size={size === "sm" ? "sm" : "lg"}
+        className={cn("bg-gold", size === "lg" && "data-[size=lg]:size-14", size === "xl" && "data-[size=lg]:size-28")}
       >
         {src ? <AvatarImage src={src} alt="" className="object-cover" /> : null}
-        <AvatarFallback className="bg-primary/10 text-[10px] font-bold uppercase tracking-wider text-primary">
+        <AvatarFallback
+          className={cn("bg-gold font-bold uppercase text-ink", size === "xl" ? "text-3xl" : "text-[13px]")}
+        >
           {initials}
         </AvatarFallback>
       </Avatar>
@@ -50,8 +52,8 @@ export function MessageAvatar({
         <span
           aria-hidden="true"
           className={cn(
-            "absolute rounded-full bg-emerald-500 ring-2 ring-background",
-            size === "sm" ? "bottom-0 right-0 size-1.5" : "bottom-0 right-0 size-2"
+            "absolute rounded-full bg-[#1d8a5b] ring-2 ring-white",
+            size === "sm" ? "bottom-0 right-0 size-1.5" : "bottom-0 right-0 size-2.5"
           )}
         />
       ) : null}

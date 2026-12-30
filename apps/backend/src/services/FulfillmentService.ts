@@ -19,6 +19,8 @@ import {
   isModeNarrowerOrEqual,
   locationMatchesServiceArea,
   modeAllowsMethod,
+  type FulfillmentMethod,
+  type FulfillmentMode,
   type LocationSnapshot,
   type ServiceAreaDefinition
 } from "../domain/fulfillment";
@@ -521,13 +523,17 @@ export class FulfillmentService {
     const { latitude: _lat, longitude: _lng, ...locationValues } = values;
     const coords = await this.resolveCoordinates(values);
 
-    return UserSavedLocation.create({
+    const location = await UserSavedLocation.create({
       ...locationValues,
       is_default: isDefault,
       user_id: userId,
       latitude: coords?.lat ?? null,
       longitude: coords?.lng ?? null
     });
+    if (isDefault) {
+      await this.upsertFulfillmentPreferences(userId, { default_saved_location_id: location.id });
+    }
+    return location;
   }
 
   async updateSavedLocation(userId: number, locationId: number, payload: UserSavedLocationRequest) {
@@ -551,6 +557,10 @@ export class FulfillmentService {
       latitude: coords?.lat ?? null,
       longitude: coords?.lng ?? null
     });
+    // New bookings read the preference, so the two must agree on the usual address.
+    if (values.is_default) {
+      await this.upsertFulfillmentPreferences(userId, { default_saved_location_id: location.id });
+    }
     return location;
   }
 
@@ -675,6 +685,43 @@ export class FulfillmentService {
     }
 
     return { success: true as const };
+  }
+
+  /**
+   * The delivery choices a renter would most likely make: courier to their usual address when the
+   * shop delivers, otherwise pickup at the shop. Null means the renter has to choose first.
+   */
+  async suggestSelection(
+    userId: number,
+    costume: Pick<Costume, "id" | "owner_id">
+  ): Promise<ReservationFulfillmentSelectionRequest | null> {
+    const [effective, savedLocations, preferences] = await Promise.all([
+      this.getEffectiveCostumeFulfillment(costume),
+      this.listSavedLocations(userId),
+      this.getFulfillmentPreferences(userId)
+    ]);
+    const address =
+      savedLocations.find((location) => Number(location.id) === Number(preferences.default_saved_location_id)) ??
+      savedLocations[0];
+    const canPickUp = Boolean(effective.primary_location);
+    const pick = (mode: FulfillmentMode): FulfillmentMethod | null => {
+      if (address && modeAllowsMethod(mode, "DELIVERY")) return "DELIVERY";
+      if (canPickUp && modeAllowsMethod(mode, "PICKUP")) return "PICKUP";
+      return null;
+    };
+    const outbound = pick(effective.outbound_mode);
+    const back = pick(effective.return_mode);
+    if (!outbound || !back) return null;
+
+    const location = address ? { saved_location_id: address.id } : null;
+    return {
+      outbound_method: outbound,
+      return_method: back,
+      ...(outbound === "DELIVERY" ? { outbound_location: location, delivery_window_slot: preferences.default_delivery_window_slot ?? "MORNING" } : {}),
+      ...(outbound === "PICKUP" ? { pickup_window_slot: "MORNING" } : {}),
+      ...(back === "DELIVERY" ? { return_location: location } : {}),
+      return_window_slot: preferences.default_return_window_slot ?? "AFTERNOON"
+    };
   }
 
   async prepareReservationFulfillment(args: {
@@ -833,6 +880,10 @@ export class FulfillmentService {
       outbound_fee: outboundFee,
       return_fee: returnFee,
       return_fee_is_estimate: returnFeeIsEstimate,
+      delivery_provider:
+        selection.outbound_method === "DELIVERY" || selection.return_method === "DELIVERY"
+          ? effective.delivery_provider
+          : "MANUAL",
       outside_service_area: outsideServiceArea,
       vendor_approval_status: "PENDING_VENDOR_REVIEW",
       vendor_approval_note: null

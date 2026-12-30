@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { sendMail, notificationCreate, userFindByPk, userFindAll } = vi.hoisted(() => ({
+const { sendMail, notificationCreate, userFindByPk, userFindAll, findPreferences } = vi.hoisted(() => ({
   sendMail: vi.fn(),
   notificationCreate: vi.fn(),
   userFindByPk: vi.fn(),
-  userFindAll: vi.fn()
+  userFindAll: vi.fn(),
+  findPreferences: vi.fn()
 }));
 
 vi.mock("../config/mailer", () => ({
@@ -31,6 +32,10 @@ vi.mock("../models/User", () => ({
   }
 }));
 
+vi.mock("../models/UserNotificationPreferences", () => ({
+  UserNotificationPreferences: { findOne: findPreferences }
+}));
+
 import { NotificationService, shouldAttemptNotificationEmail } from "./NotificationService";
 
 describe("NotificationService email delivery", () => {
@@ -42,6 +47,8 @@ describe("NotificationService email delivery", () => {
     notificationCreate.mockReset();
     userFindByPk.mockReset();
     userFindAll.mockReset();
+    findPreferences.mockReset();
+    findPreferences.mockResolvedValue(null);
     notificationCreate.mockResolvedValue({ id: 1 });
     userFindByPk.mockResolvedValue({ email: "vendor1@example.com" });
     userFindAll.mockResolvedValue([{ id: 1, email: "admin@admin.com" }]);
@@ -61,6 +68,15 @@ describe("NotificationService email delivery", () => {
     const result = await service.create(2, "RESERVATION_CHECKED_OUT", "Checked out", "body");
     expect(notificationCreate).toHaveBeenCalled();
     expect(result).toEqual({ id: 1 });
+  });
+
+  it("sends no email about something the person switched off, but still notifies them", async () => {
+    findPreferences.mockResolvedValue({ payments_email: false, reservations_email: true });
+    await service.create(2, "REFUND_DONE", "Refund", "body");
+    expect(sendMail).not.toHaveBeenCalled();
+    expect(notificationCreate).toHaveBeenCalledTimes(1);
+    await service.create(2, "RESERVATION_CANCELLED", "Cancelled", "body");
+    expect(sendMail).toHaveBeenCalledTimes(1);
   });
 
   it("createForAdmin still returns in-app notifications when SMTP fails", async () => {

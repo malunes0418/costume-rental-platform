@@ -72,6 +72,10 @@ Key backend variables:
 | `EMAIL_PASSWORD` | SMTP password or app password |
 | `FRONTEND_BASE_URL` | Frontend origin used for redirects and CORS. Local value: `http://localhost:3000` |
 | `FILE_UPLOAD_DIR` | Upload directory |
+| `PAYMONGO_SECRET_KEY` | Optional. Without it every shop takes receipts |
+| `PAYMONGO_WEBHOOK_SECRET` | Optional. Lets PayMongo report payments and refunds |
+
+To try payments without a PayMongo account, run `node apps/web/e2e/fixtures/fake-paymongo.mjs` and set `PAYMONGO_BASE_URL=http://localhost:4010` with any `PAYMONGO_SECRET_KEY`.
 
 ### 3. Configure frontend environment
 
@@ -162,17 +166,20 @@ You can also run a single workspace:
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/` | List all costumes |
+| `GET` | `/` | List costumes. `wearDate` keeps only the ones free that day |
+| `GET` | `/snap` | One random free costume |
 | `GET` | `/:id` | Get costume details |
 | `GET` | `/:id/availability` | Check availability for a date range |
+| `GET` | `/:id/booked-days` | Fully booked days, dates only |
 
 ### Reservations - `/api/reservations`
 
 | Method | Path | Description |
 |---|---|---|
-| `POST` | `/cart` | Add a costume to the cart |
+| `POST` | `/cart/items` | Add a costume to the cart with the day it is worn |
 | `POST` | `/checkout` | Checkout and create a reservation |
 | `GET` | `/my` | List the current user's reservations |
+| `POST` | `/:id/disputes` | Report a problem, as the renter or the shop |
 
 ### Payments - `/api/payments`
 
@@ -180,6 +187,15 @@ You can also run a single workspace:
 |---|---|---|
 | `POST` | `/proof` | Submit payment proof for a reservation |
 | `GET` | `/:id/proof` | View a payment proof when authorized |
+| `POST` | `/paymongo/checkout` | Start a PayMongo payment |
+
+### Refunds - `/api/refunds`
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/:id/sent` | The shop sent the money back, with proof |
+| `POST` | `/:id/arrived` | The renter has it |
+| `POST` | `/:id/missing` | The renter doesn't have it |
 
 ### Reviews - `/api/reviews`
 
@@ -264,6 +280,24 @@ You can also run a single workspace:
 - React
 - TypeScript
 - Tailwind CSS
+
+---
+
+## Tests
+
+```bash
+npm --workspace backend run test
+```
+
+```bash
+npm --workspace web run test
+```
+
+```bash
+npm --workspace web run test:e2e
+```
+
+The browser tests start their own API, site and stand-in for PayMongo on ports 4000, 3000 and 4010, with their own database (`costume_rental_e2e`). Set `E2E_CHROMIUM_PATH` to use a Chromium you already have.
 
 ---
 

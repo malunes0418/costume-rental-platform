@@ -1,12 +1,13 @@
 "use client";
 
-import { UpdateIcon as Loader } from "@radix-ui/react-icons";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-import { BrandLogo } from "@/components/brand/BrandLogo";
-import { getDefaultPostLoginPath } from "../../../lib/authRedirects";
-import { useAuth } from "../../../lib/auth";
+import { SnapHand } from "@/components/snap/art";
+import { useAuth } from "@/lib/auth";
+import { getDefaultPostLoginPath } from "@/lib/authRedirects";
+
+const FAILED = `/login?oauthError=${encodeURIComponent("Google didn't let you in. Try again, or use your email.")}`;
 
 export default function OAuthCallbackPage() {
   const { refreshUser } = useAuth();
@@ -14,25 +15,14 @@ export default function OAuthCallbackPage() {
 
   useEffect(() => {
     refreshUser()
-      .then((authUser) => {
-        if (!authUser) {
-          router.replace("/login?oauthError=Google sign-in could not be completed. Please try again.");
-          return;
-        }
-
-        router.replace(getDefaultPostLoginPath(authUser));
-      })
-      .catch(() => {
-        router.replace("/login?oauthError=Google sign-in could not be completed. Please try again.");
-      });
+      .then((user) => router.replace(user ? getDefaultPostLoginPath(user) : FAILED))
+      .catch(() => router.replace(FAILED));
   }, [refreshUser, router]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-6 text-foreground">
-      <div className="flex animate-fade-up flex-col items-center gap-5 text-center">
-        <BrandLogo priority size="lg" />
-        <Loader className="size-5 animate-spin text-muted-foreground" />
-      </div>
-    </div>
+    <main role="status" className="grid min-h-dvh place-content-center justify-items-center gap-6 bg-coral">
+      <SnapHand className="h-64 origin-[15%_100%] animate-hand-snap" />
+      <p className="font-display m-0 text-4xl">Letting you in</p>
+    </main>
   );
 }

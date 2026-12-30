@@ -1,5 +1,5 @@
 import type { Request } from "express";
-import { Op } from "sequelize";
+import type { Transaction } from "sequelize";
 import { sequelize } from "../config/db";
 import type {
   AddToCartRequest,
@@ -8,14 +8,11 @@ import type {
   ConfigureCartReservationRequest,
   CostumeAvailabilityQuery
 } from "../dto";
-import {
-  deriveVendorReservationStatus,
-  isBlockingReservationStatus,
-  RESERVATION_STATUSES
-} from "../domain/reservationLifecycle";
+import { deriveVendorReservationStatus } from "../domain/reservationLifecycle";
 import { Reservation } from "../models/Reservation";
 import { ReservationItem } from "../models/ReservationItem";
 import { Costume } from "../models/Costume";
+import { ReservationFulfillment } from "../models/ReservationFulfillment";
 import { Payment } from "../models/Payment";
 import { User } from "../models/User";
 import { VendorProfile } from "../models/VendorProfile";
@@ -23,10 +20,27 @@ import { CostumeImage } from "../models/CostumeImage";
 import { NotificationService } from "./NotificationService";
 import { countDaysInclusive } from "../utils/dateUtils";
 import { calculateReservationPrice } from "../utils/pricing";
-import { assertValidRentalRange } from "../utils/rentalDates";
+import {
+  addIsoDays,
+  assertNotInPast,
+  assertValidRentalRange,
+  manilaToday,
+  parseIsoDate,
+  rentalWindowForWearDate
+} from "../utils/rentalDates";
+import { loadBookedByDay, peakBooked } from "./costumeAvailability";
 import { FulfillmentService } from "./FulfillmentService";
+import { checkoutMethodForShop, depositDue, effectiveCheckoutMethod } from "./checkoutTerms";
+import { bookingCancellationService } from "./refunds/bookingCancellationSingleton";
+import { presentRefundForParticipants } from "./refunds/RefundService";
 import { HandoffService } from "./HandoffService";
 import { presentFulfillmentHandoffProofs } from "../domain/handoffProofs";
+
+const MAX_CALENDAR_DAYS = 366;
+
+type CartConfiguration = Omit<ConfigureCartReservationRequest, "fulfillment"> & {
+  fulfillment: ConfigureCartReservationRequest["fulfillment"] | null;
+};
 
 export class ReservationService {
   private notificationService = new NotificationService();
@@ -62,7 +76,7 @@ export class ReservationService {
                 {
                   association: "owner",
                   attributes: ["id", "name"],
-                  include: [{ model: VendorProfile, attributes: ["business_name"] }]
+                  include: [{ model: VendorProfile, attributes: ["business_name", "checkout_method"] }]
                 }
               ]
             }
@@ -89,61 +103,49 @@ export class ReservationService {
 
   async availabilityForCostumeRoute(params: Request["params"], query: Request["query"]) {
     const { startDate, endDate } = query as Partial<CostumeAvailabilityQuery>;
-    if (!startDate || !endDate) {
-      throw new Error("startDate and endDate are required");
+    const from = parseIsoDate(startDate, "startDate");
+    const to = parseIsoDate(endDate, "endDate");
+    assertValidRentalRange(new Date(from), new Date(to));
+    const costume = await Costume.findByPk(Number(params.id), { attributes: ["id", "stock", "is_active", "status"] });
+    this.assertBookableCostume(costume);
+    const left = Math.max(0, costume.stock - peakBooked(await loadBookedByDay(costume.id, from, to)));
+    return { available: left > 0, left };
+  }
+
+  /** Days on which every copy is taken. It never says who booked them. */
+  async bookedDaysForCostumeRoute(params: Request["params"], query: Request["query"]) {
+    const from = query.from === undefined ? manilaToday() : parseIsoDate(query.from, "from");
+    const latest = addIsoDays(from, MAX_CALENDAR_DAYS);
+    const requested = query.to === undefined ? addIsoDays(from, 180) : parseIsoDate(query.to, "to");
+    const to = requested > latest ? latest : requested;
+    assertValidRentalRange(new Date(from), new Date(to));
+    const costume = await Costume.findByPk(Number(params.id), { attributes: ["id", "stock", "is_active", "status"] });
+    this.assertBookableCostume(costume);
+    const booked = await loadBookedByDay(costume.id, from, to);
+    return { from, to, days: [...booked].filter(([, count]) => count >= costume.stock).map(([day]) => day) };
+  }
+
+  /** Locks the costume, so two renters can't both take the last copy. */
+  private async assertAvailable(
+    costumeId: number,
+    startDate: string,
+    endDate: string,
+    quantity: number,
+    transaction: Transaction
+  ) {
+    const costume = await Costume.findByPk(costumeId, { transaction, lock: transaction.LOCK.UPDATE });
+    this.assertBookableCostume(costume);
+    const booked = await loadBookedByDay(costumeId, startDate, endDate, transaction);
+    if (costume.stock - peakBooked(booked) < quantity) {
+      throw new Error("Insufficient availability for selected dates");
     }
-    const start = typeof startDate === "string" ? startDate : String(startDate);
-    const end = typeof endDate === "string" ? endDate : String(endDate);
-    return this.getAvailability(Number(params.id), new Date(start), new Date(end));
   }
 
-  async getAvailability(costumeId: number, startDate: Date, endDate: Date) {
-    const blockingStatuses = RESERVATION_STATUSES.filter((status) => isBlockingReservationStatus(status));
-    const reservations = await Reservation.findAll({
-      include: [
-        {
-          model: ReservationItem,
-          as: "items",
-          where: { costume_id: costumeId }
-        }
-      ],
-      where: {
-        status: { [Op.in]: blockingStatuses },
-        [Op.or]: [
-          { start_date: { [Op.between]: [startDate, endDate] } },
-          { end_date: { [Op.between]: [startDate, endDate] } },
-          {
-            start_date: { [Op.lte]: startDate },
-            end_date: { [Op.gte]: endDate }
-          }
-        ]
-      }
-    });
-    return reservations;
-  }
-
-  async validateAvailability(costumeId: number, startDate: Date, endDate: Date, quantity: number) {
-    assertValidRentalRange(startDate, endDate);
-
-    await sequelize.transaction(async (transaction) => {
-      const costume = await Costume.findByPk(costumeId, {
-        transaction,
-        lock: transaction.LOCK.UPDATE
-      });
-      this.assertBookableCostume(costume);
-      const existingReservations = await this.getAvailability(costumeId, startDate, endDate);
-      let reservedQuantity = 0;
-      for (const res of existingReservations) {
-        const items = (res as any).items as ReservationItem[];
-        for (const item of items) {
-          reservedQuantity += item.quantity;
-        }
-      }
-      const available = costume!.stock - reservedQuantity;
-      if (available < quantity) {
-        throw new Error("Insufficient availability for selected dates");
-      }
-    });
+  async validateAvailability(costumeId: number, startDate: string, endDate: string, quantity: number) {
+    assertValidRentalRange(new Date(startDate), new Date(endDate));
+    await sequelize.transaction((transaction) =>
+      this.assertAvailable(costumeId, startDate, endDate, quantity, transaction)
+    );
   }
 
   private costumePricingConfig(costume: Costume) {
@@ -184,27 +186,30 @@ export class ReservationService {
     reservation: Reservation,
     item: ReservationItem,
     costume: Costume,
-    body: ConfigureCartReservationRequest
+    body: CartConfiguration
   ) {
-    const start = new Date(body.startDate);
-    const end = new Date(body.endDate);
-    assertValidRentalRange(start, end);
-    await this.validateAvailability(costume.id, start, end, item.quantity);
-    const days = countDaysInclusive(start, end);
+    const startDate = parseIsoDate(body.startDate, "startDate");
+    const endDate = parseIsoDate(body.endDate, "endDate");
+    assertNotInPast(startDate);
+    await this.validateAvailability(costume.id, startDate, endDate, item.quantity);
+    const days = countDaysInclusive(new Date(startDate), new Date(endDate));
     const pricing = calculateReservationPrice(this.costumePricingConfig(costume), days, item.quantity);
-    const preparedFulfillment = await this.fulfillmentService.prepareReservationFulfillment({
-      userId,
-      costume,
-      startDate: start.toISOString().slice(0, 10),
-      endDate: end.toISOString().slice(0, 10),
-      selection: body.fulfillment
-    });
-    const totalWithFulfillment =
-      pricing.subtotal + Number(preparedFulfillment.outbound_fee) + Number(preparedFulfillment.return_fee);
+    const preparedFulfillment = body.fulfillment
+      ? await this.fulfillmentService.prepareReservationFulfillment({
+          userId,
+          costume,
+          startDate,
+          endDate,
+          selection: body.fulfillment
+        })
+      : null;
 
-    reservation.start_date = start.toISOString().slice(0, 10);
-    reservation.end_date = end.toISOString().slice(0, 10);
-    reservation.total_price = totalWithFulfillment;
+    reservation.start_date = startDate;
+    reservation.end_date = endDate;
+    reservation.total_price =
+      pricing.subtotal +
+      Number(preparedFulfillment?.outbound_fee ?? 0) +
+      Number(preparedFulfillment?.return_fee ?? 0);
     await reservation.save();
 
     item.price_per_day = pricing.pricePerDaySnapshot;
@@ -216,7 +221,26 @@ export class ReservationService {
     item.subtotal = pricing.subtotal;
     await item.save();
 
-    await this.fulfillmentService.upsertReservationFulfillment(reservation.id, preparedFulfillment);
+    if (preparedFulfillment) {
+      await this.fulfillmentService.upsertReservationFulfillment(reservation.id, preparedFulfillment);
+    } else {
+      // Handoff times belong to the old dates, so they can't be kept.
+      await ReservationFulfillment.destroy({ where: { reservation_id: reservation.id } });
+    }
+  }
+
+  private async datedConfiguration(
+    userId: number,
+    costume: Costume,
+    body: AddCostumeToCartRequest
+  ): Promise<CartConfiguration | null> {
+    if (!body.wearDate) return null;
+    const window = rentalWindowForWearDate(
+      parseIsoDate(body.wearDate, "Wear date"),
+      body.lastWearDate ? parseIsoDate(body.lastWearDate, "Last wear date") : undefined
+    );
+    const fulfillment = body.fulfillment ?? (await this.fulfillmentService.suggestSelection(userId, costume));
+    return { ...window, fulfillment };
   }
 
   async addCostumeToCart(userId: number, body: AddCostumeToCartRequest) {
@@ -228,11 +252,21 @@ export class ReservationService {
       throw new Error("You cannot add your own costume to your cart");
     }
 
+    const configuration = await this.datedConfiguration(userId, costume, body);
+    if (configuration) {
+      // Checked before anything is saved, so a taken date never leaves an empty cart row.
+      assertNotInPast(configuration.startDate);
+      await this.validateAvailability(costume.id, configuration.startDate, configuration.endDate, qty);
+    }
+
     const existingReservation = await this.findCartReservationForCostume(userId, costumeIdNum);
     if (existingReservation) {
       const existingItem = ((existingReservation as any).items || [])[0] as ReservationItem | undefined;
       if (!existingItem) {
         throw new Error("Reservation item not found");
+      }
+      if (configuration) {
+        await this.applyCartConfiguration(userId, existingReservation, existingItem, costume, configuration);
       }
       const hydratedReservation = await this.loadReservationWithItems(existingReservation.id);
       if (!hydratedReservation) {
@@ -265,6 +299,10 @@ export class ReservationService {
       subtotal: 0
     });
 
+    if (configuration) {
+      await this.applyCartConfiguration(userId, reservation, item, costume, configuration);
+    }
+
     const hydratedReservation = await this.loadReservationWithItems(reservation.id);
     if (!hydratedReservation) {
       throw new Error("Reservation not found after update");
@@ -294,6 +332,9 @@ export class ReservationService {
     const costume = await Costume.findByPk(item.costume_id);
     this.assertBookableCostume(costume);
 
+    if (!body.fulfillment) {
+      throw new Error("Fulfillment selection is required");
+    }
     await this.applyCartConfiguration(userId, reservation, item, costume, body);
 
     const hydratedReservation = await this.loadReservationWithItems(reservation.id);
@@ -353,34 +394,42 @@ export class ReservationService {
   async checkout(userId: number, body: CheckoutRequest) {
     const { reservationId } = body;
     const buyer = await User.findByPk(userId);
-    const reservation = await Reservation.findOne({
-      where: { id: Number(reservationId), user_id: userId },
-      include: [
-        { model: ReservationItem, as: "items", include: [Costume] },
-        { association: "fulfillment" }
-      ]
+    const reservation = await sequelize.transaction(async (transaction) => {
+      const found = await Reservation.findOne({
+        where: { id: Number(reservationId), user_id: userId },
+        include: [
+          { model: ReservationItem, as: "items", include: [Costume] },
+          { association: "fulfillment" }
+        ],
+        transaction,
+        lock: { level: transaction.LOCK.UPDATE, of: Reservation }
+      });
+      if (!found) {
+        throw new Error("Reservation not found");
+      }
+      if (found.status !== "CART") {
+        throw new Error("Reservation not in cart status");
+      }
+      if (!(found as any).fulfillment) {
+        throw new Error("Fulfillment selection is required before checkout");
+      }
+      if (!found.start_date || !found.end_date) {
+        throw new Error("Rental dates are required before checkout");
+      }
+      assertNotInPast(found.start_date);
+
+      const items = [...((found as any).items as ReservationItem[])].sort((a, b) => a.costume_id - b.costume_id);
+      for (const item of items) {
+        await this.assertAvailable(item.costume_id, found.start_date, found.end_date, item.quantity, transaction);
+      }
+      const shopId = Number((items[0] as ReservationItem & { Costume?: Costume }).Costume?.owner_id);
+      found.checkout_method = await checkoutMethodForShop(shopId);
+      found.deposit_amount = await depositDue(items);
+      found.status = "PENDING_PAYMENT";
+      found.vendor_status = deriveVendorReservationStatus("PENDING_PAYMENT", found.vendor_status);
+      await found.save({ transaction });
+      return found;
     });
-    if (!reservation) {
-      throw new Error("Reservation not found");
-    }
-    if (reservation.status !== "CART") {
-      throw new Error("Reservation not in cart status");
-    }
-    if (!(reservation as any).fulfillment) {
-      throw new Error("Fulfillment selection is required before checkout");
-    }
-    if (!reservation.start_date || !reservation.end_date) {
-      throw new Error("Rental dates are required before checkout");
-    }
-    const start = new Date(reservation.start_date);
-    const end = new Date(reservation.end_date);
-    const items = (reservation as any).items as ReservationItem[];
-    for (const item of items) {
-      await this.validateAvailability(item.costume_id, start, end, item.quantity);
-    }
-    reservation.status = "PENDING_PAYMENT";
-    reservation.vendor_status = deriveVendorReservationStatus("PENDING_PAYMENT", reservation.vendor_status);
-    await reservation.save();
 
     const reservationItems = (reservation as any).items as Array<ReservationItem & { Costume?: Costume }>;
     const firstCostume = reservationItems?.[0]?.Costume;
@@ -411,25 +460,35 @@ export class ReservationService {
                 {
                   association: "owner",
                   attributes: ["id", "name"],
-                  include: [{ model: VendorProfile, attributes: ["business_name"] }]
+                  include: [{ model: VendorProfile, attributes: ["business_name", "checkout_method"] }]
                 }
               ]
             }
           ]
         },
         { association: "fulfillment" },
-        { association: "adjustments" }
+        { association: "adjustments" },
+        { association: "refunds" },
+        { association: "disputes", attributes: ["id", "status", "opened_by", "created_at", "decided_at"] }
       ],
       order: [["created_at", "DESC"]]
     });
 
-    return reservations.map((reservation) => {
-      const json = reservation.toJSON();
+    return Promise.all(reservations.map(async (reservation) => {
+      const json = reservation.toJSON() as any;
       return {
         ...json,
+        // Cart rows show what checkout will copy onto the booking.
+        ...(reservation.status === "CART"
+          ? {
+              checkout_method: effectiveCheckoutMethod(json.items?.[0]?.Costume?.owner?.VendorProfile?.checkout_method),
+              deposit_amount: await depositDue(json.items ?? [])
+            }
+          : {}),
+        refunds: (json.refunds ?? []).map(presentRefundForParticipants),
         fulfillment: presentFulfillmentHandoffProofs(reservation.id, json.fulfillment)
       };
-    });
+    }));
   }
 
   async removeReservation(userId: number, reservationId: number) {
@@ -475,11 +534,11 @@ export class ReservationService {
   }
 
   async cancelReservation(userId: number, reservationId: number) {
-    const reservation = await this.handoffService.cancelReservationByRenter(userId, reservationId);
-    return this.loadReservationWithItems(reservation.id);
+    await bookingCancellationService.cancelByRenter(userId, reservationId);
+    return this.loadReservationWithItems(reservationId);
   }
 
-  async getHandoffProofFileForViewer(userId: number, reservationId: number, type: string) {
-    return this.handoffService.getHandoffProofFileForViewer(userId, reservationId, type);
+  async getHandoffProofFileForViewer(viewer: { id: number; role: string }, reservationId: number, type: string) {
+    return this.handoffService.getHandoffProofFileForViewer(viewer, reservationId, type);
   }
 }

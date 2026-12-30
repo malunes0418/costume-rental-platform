@@ -3,6 +3,7 @@ import type { AddWishlistRequest } from "../dto";
 import { WishlistItem } from "../models/WishlistItem";
 import { Costume } from "../models/Costume";
 import { CostumeImage } from "../models/CostumeImage";
+import { SHOP_NAME } from "./CostumeService";
 
 export class WishlistService {
   async addToWishlist(userId: number, body: AddWishlistRequest) {
@@ -29,10 +30,11 @@ export class WishlistService {
   async listUserWishlist(userId: number) {
     return WishlistItem.findAll({
       where: { user_id: userId },
+      order: [["id", "DESC"]],
       include: [
         {
           model: Costume,
-          include: [{ model: CostumeImage }],
+          include: [{ model: CostumeImage }, SHOP_NAME],
         },
       ],
     });

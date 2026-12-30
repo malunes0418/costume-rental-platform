@@ -4,6 +4,7 @@ import costumes from "./costumeRoutes";
 import reservations from "./reservationRoutes";
 import conversations from "./conversationRoutes";
 import payments from "./paymentRoutes";
+import refunds from "./refundRoutes";
 import notifications from "./notificationRoutes";
 import wishlist from "./wishlistRoutes";
 import reviews from "./reviewRoutes";
@@ -22,6 +23,7 @@ export default {
   reservations,
   conversations,
   payments,
+  refunds,
   notifications,
   wishlist,
   reviews,

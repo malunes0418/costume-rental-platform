@@ -23,6 +23,12 @@ import { ReservationItem } from "../models/ReservationItem";
 import { User } from "../models/User";
 import { VendorProfile } from "../models/VendorProfile";
 import { VendorPaymentMethod } from "../models/VendorPaymentMethod";
+import { sequelize } from "../config/db";
+import { isCheckoutMethod } from "../domain/bookingMoney";
+import { platformSettingsService } from "./PlatformSettingsService";
+import { readPayMongoConfig } from "./paymongo/payMongoConfig";
+import { bookingCancellationService } from "./refunds/bookingCancellationSingleton";
+import { presentRefundForParticipants } from "./refunds/RefundService";
 import { NotificationService } from "./NotificationService";
 import {
   normalizeCostumePricingConfig,
@@ -32,7 +38,10 @@ import {
 import { FulfillmentService } from "./FulfillmentService";
 import { conversationService } from "./conversationServiceSingleton";
 import { HandoffService } from "./HandoffService";
+import { CostumeImageService } from "./CostumeImageService";
+import { readListingDetails, type ListingDetails } from "../domain/listingDetails";
 import { assertInitialPaymentApprovedForVendorReview } from "./reservationPaymentGuards";
+import { paymentsForReservations } from "./reservationPayments";
 import {
   isPlatformCategory,
   OTHER_CATEGORY,
@@ -47,6 +56,8 @@ type BlockingReason =
   | "PAYMENT_DETAILS_REQUIRED";
 
 type VendorCapabilityResponse = {
+  fee_rate: number;
+  paymongo_available: boolean;
   profile: VendorProfile | null;
   status: VendorStatus;
   vendorStatus: VendorStatus;
@@ -60,6 +71,7 @@ export class VendorService {
   private notificationService = new NotificationService();
   private fulfillmentService = new FulfillmentService();
   private handoffService = new HandoffService();
+  private costumeImageService = new CostumeImageService();
 
   private async hydrateReservationForVendor(vendorId: number, reservationId: number) {
     const reservations = await this.listReservations(vendorId);
@@ -89,7 +101,7 @@ export class VendorService {
   private buildCapabilities(
     status: VendorStatus,
     hasPaymentMethod = false
-  ): Omit<VendorCapabilityResponse, "profile" | "status" | "vendorStatus"> {
+  ): Omit<VendorCapabilityResponse, "fee_rate" | "paymongo_available" | "profile" | "status" | "vendorStatus"> {
     if (status === "APPROVED") {
       if (!hasPaymentMethod) {
         return {
@@ -247,7 +259,7 @@ export class VendorService {
 
   private sanitizeCostumeUpdateInput(
     data: Record<string, unknown>,
-    options: { requireCategory?: boolean; currentCategory?: string | null } = {}
+    options: { requireCategory?: boolean; currentCategory?: string | null; currentDetails?: Partial<ListingDetails> } = {}
   ): Partial<CostumeCreationAttributes> {
     const sanitized: Partial<CostumeCreationAttributes> = {};
     const nullableNumber = (value: unknown) => {
@@ -273,6 +285,7 @@ export class VendorService {
     }
     if (data.deposit_amount !== undefined) sanitized.deposit_amount = Number(data.deposit_amount);
     if (data.stock !== undefined) sanitized.stock = Number(data.stock);
+    Object.assign(sanitized, readListingDetails(data, options.currentDetails));
 
     this.applyCategoryFields(data, sanitized, {
       requireCategory: options.requireCategory === true,
@@ -374,12 +387,13 @@ export class VendorService {
       profile: safeProfile as any,
       status: user.vendor_status,
       vendorStatus: user.vendor_status,
+      paymongo_available: readPayMongoConfig().enabled,
+      fee_rate: await platformSettingsService.getFeeRate(),
       ...capabilities
     };
   }
 
   async listCostumes(vendorId: number) {
-    const { CostumeImage } = require("../models/CostumeImage");
     return Costume.findAll({
       where: { owner_id: vendorId, is_active: true },
       include: [{ model: CostumeImage }, { association: "fulfillmentOverride" }],
@@ -395,14 +409,8 @@ export class VendorService {
       status: "DRAFT"
     });
 
-    const { CostumeImage } = require("../models/CostumeImage");
     if (Array.isArray(images)) {
-      const imagesToCreate = images.slice(0, 15).map((url: string, index: number) => ({
-        costume_id: costume.id,
-        image_url: url,
-        is_primary: index === 0
-      }));
-      await CostumeImage.bulkCreate(imagesToCreate);
+      await this.costumeImageService.replaceImages(costume.id, images);
     }
 
     await this.fulfillmentService.upsertCostumeOverride(
@@ -420,7 +428,8 @@ export class VendorService {
     if (!costume) throw new Error("Costume not found or unauthorized");
 
     const sanitized = this.sanitizeCostumeUpdateInput(updateData, {
-      currentCategory: costume.category
+      currentCategory: costume.category,
+      currentDetails: costume
     });
     const normalizedPricing = this.normalizePricingFields(sanitized, {
       pricing_mode: costume.pricing_mode,
@@ -434,14 +443,7 @@ export class VendorService {
     await costume.update({ ...sanitized, ...normalizedPricing });
 
     if (Array.isArray(images)) {
-      const { CostumeImage } = require("../models/CostumeImage");
-      await CostumeImage.destroy({ where: { costume_id: costume.id } });
-      const imagesToCreate = images.slice(0, 15).map((url: string, index: number) => ({
-        costume_id: costume.id,
-        image_url: url,
-        is_primary: index === 0
-      }));
-      await CostumeImage.bulkCreate(imagesToCreate);
+      await this.costumeImageService.replaceImages(costume.id, images);
     }
 
     await this.fulfillmentService.upsertCostumeOverride(
@@ -450,7 +452,6 @@ export class VendorService {
       fulfillment_override as CostumeFulfillmentOverrideRequest | null | undefined
     );
 
-    const { CostumeImage } = require("../models/CostumeImage");
     return Costume.findByPk(costume.id, { include: [{ model: CostumeImage }, { association: "fulfillmentOverride" }] });
   }
 
@@ -525,75 +526,77 @@ export class VendorService {
           attributes: ["id", "name", "email"]
         },
         { association: "fulfillment" },
-        { association: "adjustments" }
+        { association: "adjustments" },
+        { association: "refunds" },
+        { association: "disputes", attributes: ["id", "status", "opened_by", "created_at", "decided_at"] }
       ],
       order: [["created_at", "DESC"]]
     });
 
-    const userIds = [...new Set(reservations.map((reservation) => Number(reservation.user_id)).filter(Boolean))];
-    const payments = userIds.length
-      ? await Payment.findAll({
-          where: { user_id: { [Op.in]: userIds } },
-          include: [{ association: "reservationAdjustment", required: false }],
-          order: [["created_at", "DESC"]]
-        })
-      : [];
+    const paymentsFor = await paymentsForReservations(reservations);
 
     return reservations.map((reservation) => {
-      const reservationJson = reservation.toJSON();
-      const matchingPayments = payments
-        .filter((payment) =>
-          Array.isArray(payment.reservation_ids) &&
-          payment.reservation_ids.some((paymentReservationId) => Number(paymentReservationId) === Number(reservation.id))
-        )
-        .map((payment) => ({
-          ...payment.toJSON(),
-          proof_url: payment.proof_url ? `/api/payments/${payment.id}/proof` : null
-        }));
-
+      const reservationJson = reservation.toJSON() as any;
       return {
         ...reservationJson,
         fulfillment: presentFulfillmentHandoffProofs(reservation.id, reservationJson.fulfillment),
-        payments: matchingPayments
+        refunds: (reservationJson.refunds ?? []).map(presentRefundForParticipants),
+        payments: paymentsFor(reservation.id)
       };
     });
   }
 
-  async updateReservationStatus(vendorId: number, reservationId: number, status: "CONFIRMED" | "REJECTED_BY_VENDOR") {
-    const { reservation, ownsItem } = await this.findReservationForParticipant(reservationId, vendorId);
+  async approveReservation(vendorId: number, reservationId: number) {
+    const { ownsItem } = await this.findReservationForParticipant(reservationId, vendorId);
     if (!ownsItem) {
       throw new Error("Reservation not found or unauthorized");
     }
 
-    assertReservationTransition(reservation.status, status, "Reservation");
-    await assertInitialPaymentApprovedForVendorReview(reservation);
+    const reservation = await sequelize.transaction(async (transaction) => {
+      const locked = await Reservation.findByPk(reservationId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!locked) throw new Error("Reservation not found or unauthorized");
+      assertReservationTransition(locked.status, "CONFIRMED", "Reservation");
+      if (locked.status === "AWAITING_SURCHARGE_PAYMENT") {
+        throw new Error(
+          "Cannot confirm while a surcharge is pending. Waive the surcharge or wait for the renter to pay it."
+        );
+      }
+      await assertInitialPaymentApprovedForVendorReview(locked);
+      locked.status = "CONFIRMED";
+      locked.vendor_status = deriveVendorReservationStatus(locked.status, locked.vendor_status);
+      await locked.save({ transaction });
+      return locked;
+    });
 
-    if (status === "CONFIRMED" && reservation.status === "AWAITING_SURCHARGE_PAYMENT") {
-      throw new Error(
-        "Cannot confirm while a surcharge is pending. Waive the surcharge or wait for the renter to pay it."
-      );
-    }
-
-    reservation.status = status;
-    reservation.vendor_status = deriveVendorReservationStatus(status, reservation.vendor_status);
-    await reservation.save();
-
-    await this.updateFulfillmentApproval(
-      reservation.id,
-      status === "CONFIRMED" ? "APPROVED" : "REJECTED",
-      status === "REJECTED_BY_VENDOR" ? "Vendor declined the fulfillment request." : null
-    );
-
+    await this.updateFulfillmentApproval(reservation.id, "APPROVED", null);
     await this.notificationService.create(
       reservation.user_id,
       "RESERVATION_VENDOR_REVIEW",
-      status === "CONFIRMED" ? "Reservation approved" : "Reservation declined",
-      status === "CONFIRMED"
-        ? `Your fulfillment request for reservation #${reservation.id} has been approved by the vendor.`
-        : `Your fulfillment request for reservation #${reservation.id} was declined by the vendor.`
+      "Reservation approved",
+      `Your fulfillment request for reservation #${reservation.id} has been approved by the vendor.`
     );
-
     return (await this.hydrateReservationForVendor(vendorId, reservation.id)) || reservation;
+  }
+
+  async declineReservation(vendorId: number, reservationId: number) {
+    const { reservation } = await bookingCancellationService.declineByShop(vendorId, reservationId);
+    await this.updateFulfillmentApproval(reservation.id, "REJECTED", "Vendor declined the fulfillment request.");
+    await this.notificationService.create(
+      reservation.user_id,
+      "RESERVATION_VENDOR_REVIEW",
+      "Reservation declined",
+      `The shop couldn't take reservation #${reservation.id}. Everything you paid is being refunded.`
+    );
+    return (await this.hydrateReservationForVendor(vendorId, reservation.id)) || reservation;
+  }
+
+  async setCheckoutMethod(userId: number, method: unknown) {
+    if (!isCheckoutMethod(method)) throw new Error("Choose PayMongo or receipt");
+    const profile = await VendorProfile.findOne({ where: { user_id: userId } });
+    if (!profile) throw new Error("Shop profile not found");
+    profile.checkout_method = method;
+    await profile.save();
+    return { checkout_method: profile.checkout_method, paymongo_available: readPayMongoConfig().enabled };
   }
 
   async requestReservationSurcharge(
@@ -662,8 +665,13 @@ export class VendorService {
     return (await this.hydrateReservationForVendor(vendorId, reservation.id)) || reservation;
   }
 
-  async dispatchReservation(vendorId: number, reservationId: number, file?: Express.Multer.File) {
-    const { delivery_order } = await this.handoffService.dispatchReservation(vendorId, reservationId, file);
+  async dispatchReservation(
+    vendorId: number,
+    reservationId: number,
+    file?: Express.Multer.File,
+    options: { byHand?: boolean } = {}
+  ) {
+    const { delivery_order } = await this.handoffService.dispatchReservation(vendorId, reservationId, file, options);
     const reservation = (await this.hydrateReservationForVendor(vendorId, reservationId)) || null;
     return { reservation, delivery_order };
   }
@@ -675,6 +683,15 @@ export class VendorService {
   async confirmVendorReturn(vendorId: number, reservationId: number, file?: Express.Multer.File) {
     await this.handoffService.confirmVendorReturn(vendorId, reservationId, file);
     return (await this.hydrateReservationForVendor(vendorId, reservationId)) || null;
+  }
+
+  async acceptReturn(vendorId: number, reservationId: number, file?: Express.Multer.File) {
+    await this.handoffService.acceptReturn(vendorId, reservationId, file);
+    return (await this.hydrateReservationForVendor(vendorId, reservationId)) || null;
+  }
+
+  async reportDamage(vendorId: number, reservationId: number, message: unknown, file?: Express.Multer.File) {
+    return this.handoffService.reportDamage(vendorId, reservationId, message, file);
   }
 
   async completeReservation(vendorId: number, reservationId: number) {

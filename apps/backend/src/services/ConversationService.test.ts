@@ -22,6 +22,8 @@ vi.mock("../models/Reservation", () => ({
   Reservation: { findByPk: vi.fn() }
 }));
 
+vi.mock("../models/VendorProfile", () => ({ VendorProfile: {} }));
+
 import { Conversation } from "../models/Conversation";
 import { ConversationRead } from "../models/ConversationRead";
 import { Message } from "../models/Message";

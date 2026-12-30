@@ -57,6 +57,10 @@ jobs:
       FRONTEND_BASE_URL: http://localhost:3000
       FILE_UPLOAD_DIR: uploads
       NEXT_PUBLIC_API_URL: http://localhost:4000
+      # The backend starts from the repository root, so it reads these and not apps/backend/.env.
+      PAYMONGO_BASE_URL: http://localhost:4010
+      PAYMONGO_SECRET_KEY: sk_test_local_stand_in
+      PAYMONGO_WEBHOOK_SECRET: whsk_local_stand_in
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -95,12 +99,17 @@ jobs:
           FRONTEND_BASE_URL=http://localhost:3000
           FILE_UPLOAD_DIR=uploads
           SESSION_SECRET=ci-session-secret-at-least-32ch
+          PAYMONGO_BASE_URL=http://localhost:4010
+          PAYMONGO_SECRET_KEY=sk_test_local_stand_in
+          PAYMONGO_WEBHOOK_SECRET=whsk_local_stand_in
           EOF
       - name: Write web env
         run: echo "NEXT_PUBLIC_API_URL=http://localhost:4000" > apps/web/.env.local
       - run: node apps/backend/seed_scripts/reset-e2e-db.mjs
       - run: npm --workspace backend run build
       - run: npm --workspace web run build
+      - name: Start the stand-in for PayMongo
+        run: node apps/web/e2e/fixtures/fake-paymongo.mjs &
       - name: Start backend
         run: node apps/backend/dist/server.js &
       - name: Start web
@@ -110,7 +119,7 @@ jobs:
       - name: Wait for health
         run: |
           for i in $(seq 1 60); do
-            if curl -sf -o /dev/null http://localhost:4000/health && curl -sf -o /dev/null http://localhost:3000; then
+            if curl -sf -o /dev/null http://localhost:4010/_test/refunds && curl -sf -o /dev/null http://localhost:4000/health && curl -sf -o /dev/null http://localhost:3000; then
               exit 0
             fi
             sleep 2

@@ -23,12 +23,17 @@ export async function registerPayMongoWebhooksIfConfigured() {
     const result = await new PayMongoClient(config).ensurePaidWebhook(config.webhookUrl);
     if (!result.created) {
       console.log("[PayMongo] checkout_session.payment.paid is already registered.");
+      if (result.missingEvents.length) {
+        console.log(
+          `[PayMongo] Add ${result.missingEvents.join(" and ")} to this webhook in the PayMongo dashboard. Until then refunds are checked every 15 minutes.`
+        );
+      }
       if (!config.webhookSecret) {
         console.log("[PayMongo] PAYMONGO_WEBHOOK_SECRET is not set. Webhook delivery stays off until the signing secret is configured.");
       }
       return;
     }
-    console.log("[PayMongo] Registered checkout_session.payment.paid.");
+    console.log("[PayMongo] Registered the payment and refund webhook.");
     if (result.secretKey) {
       console.log(`[PayMongo] Set PAYMONGO_WEBHOOK_SECRET to ${result.secretKey}`);
     }

@@ -1,75 +1,56 @@
 "use client";
 
-import { CopyIcon } from "@radix-ui/react-icons";
+import Image from "next/image";
 import { toast } from "sonner";
 
 import { resolveApiAsset } from "@/lib/assets";
 import type { VendorPaymentMethod } from "@/lib/vendor";
-import { cn } from "@/lib/utils";
 
-const actionLabelClass = "text-[10px] font-semibold uppercase tracking-widest";
-
-async function copyToClipboard(value: string) {
-  try {
-    await navigator.clipboard.writeText(value);
-    toast.success("Copied to clipboard.");
-  } catch {
-    toast.error("Unable to copy.");
-  }
+function CopyLine({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <span className="block text-sm text-muted-foreground">{label}</span>
+        <strong className="block break-words">{value}</strong>
+      </div>
+      <button
+        type="button"
+        aria-label={`Copy ${label.toLowerCase()}`}
+        className="text-link shrink-0 border-0 bg-transparent p-0"
+        onClick={() =>
+          navigator.clipboard
+            .writeText(value)
+            .then(() => toast("Copied."))
+            .catch(() => toast.error("Your browser didn't let us copy that."))
+        }
+      >
+        Copy
+      </button>
+    </div>
+  );
 }
 
+/** One of the shop's own accounts. */
 export function PaymentMethodCard({ method }: { method: VendorPaymentMethod }) {
   return (
-    <div className="space-y-3 rounded-xl border border-border bg-card px-4 py-4 shadow-sm">
-      <div>
-        <p className="font-display text-base font-semibold text-foreground">{method.label}</p>
-        {method.bank_name ? <p className="mt-1 text-xs text-muted-foreground">Bank: {method.bank_name}</p> : null}
-      </div>
-
-      <div className="space-y-3 rounded-lg bg-muted/25 p-3">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className={cn(actionLabelClass, "text-muted-foreground")}>Account name</p>
-            <p className="truncate text-sm text-foreground">{method.account_name}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void copyToClipboard(method.account_name)}
-            className={cn("inline-flex shrink-0 items-center gap-1 text-primary", actionLabelClass)}
-          >
-            <CopyIcon className="size-3" />
-            Copy
-          </button>
-        </div>
-
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className={cn(actionLabelClass, "text-muted-foreground")}>Account number</p>
-            <p className="truncate text-sm tabular-nums text-foreground">{method.account_number}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void copyToClipboard(method.account_number)}
-            className={cn("inline-flex shrink-0 items-center gap-1 text-primary", actionLabelClass)}
-          >
-            <CopyIcon className="size-3" />
-            Copy
-          </button>
-        </div>
-      </div>
-
-      {method.instructions ? (
-        <p className="text-xs leading-relaxed text-muted-foreground">{method.instructions}</p>
-      ) : null}
-
+    <div className="rounded-2xl bg-tile px-5 py-4">
+      <h3 className="m-0 text-xl">
+        {method.label}
+        {method.bank_name && method.bank_name !== method.label ? `, ${method.bank_name}` : ""}
+      </h3>
+      <CopyLine label="Name" value={method.account_name} />
+      <CopyLine label="Number" value={method.account_number} />
+      {method.instructions ? <p className="m-0 mt-1 whitespace-pre-line">{method.instructions}</p> : null}
       {method.qr_image_url ? (
-        <div className="inline-block overflow-hidden rounded-xl border border-border bg-muted/20 p-2">
-          <img
+        <span className="relative mt-3 block size-48 rounded-xl bg-white">
+          <Image
             src={resolveApiAsset(method.qr_image_url)}
             alt={`${method.label} QR code`}
-            className="size-36 object-contain"
+            fill
+            unoptimized
+            className="object-contain p-2"
           />
-        </div>
+        </span>
       ) : null}
     </div>
   );

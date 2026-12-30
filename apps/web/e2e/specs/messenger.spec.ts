@@ -1,27 +1,16 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "../fixtures/auth";
-import { vendorCostumeIds } from "../helpers/seed";
+import { COSTUMES } from "../helpers/seed";
 
 const DESKTOP = { width: 1440, height: 900 };
 const MOBILE = { width: 390, height: 844 };
 const SEED_VENDOR_USER_ID = 2;
 
 async function gotoVendorCostume(page: Page) {
-  const [costumeId] = await vendorCostumeIds(page);
+  const costumeId = COSTUMES.raiden.id;
   await page.goto(`/costumes/${costumeId}`);
   await expect(page.getByRole("link", { name: "Log in" })).toHaveCount(0);
   return costumeId;
-}
-
-async function clickMessageVendor(page: Page) {
-  const desktopCta = page.getByTestId("message-vendor");
-  if (await desktopCta.isVisible()) {
-    await desktopCta.click();
-    return;
-  }
-  const mobileCta = page.getByRole("button", { name: /^message vendor$/i });
-  await expect(mobileCta).toBeVisible();
-  await mobileCta.click();
 }
 
 async function openDesktopCostumeThread(page: Page) {
@@ -37,7 +26,7 @@ test("renter message appears in vendor inbox", async ({ renterPage, vendorPage }
   await renterPage.setViewportSize(DESKTOP);
 
   const body = `e2e ping ${Date.now()}`;
-  const [costumeId] = await vendorCostumeIds(renterPage);
+  const costumeId = COSTUMES.raiden.id;
   await renterPage.goto(`/costumes/${costumeId}`);
   await expect(renterPage.getByRole("link", { name: "Log in" })).toHaveCount(0);
   await expect(renterPage.getByTestId("message-vendor")).toBeVisible();
@@ -49,7 +38,7 @@ test("renter message appears in vendor inbox", async ({ renterPage, vendorPage }
   await renterPage.getByTestId("messenger-send").click();
   await expect(renterPage.getByRole("log").getByText(body)).toBeVisible();
   await expect(renterPage.getByTestId("messenger-send")).toHaveText(/^send$/i);
-  await expect(renterPage.getByText("0/2000")).toBeVisible();
+  await expect(composer).toHaveValue("");
 
   await vendorPage.goto("/vendor/messages");
   await expect(vendorPage.getByRole("listitem").first()).toBeVisible({ timeout: 15_000 });
@@ -84,10 +73,10 @@ test("navbar messenger icon and costume banner appear on desktop", async ({ rent
   await expect(renterPage.getByTestId("messenger-popover")).toBeVisible();
 });
 
-test("approved vendor desktop console shows the message popover", async ({ vendorPage }) => {
+test("the shop header shows the message popover", async ({ vendorPage }) => {
   await vendorPage.setViewportSize(DESKTOP);
   await vendorPage.goto("/vendor");
-  const messages = vendorPage.getByRole("complementary").getByTestId("messenger-icon");
+  const messages = vendorPage.getByRole("banner").getByTestId("messenger-icon");
   await expect(messages).toBeVisible();
   await messages.click();
   await expect(vendorPage.getByTestId("messenger-popover")).toBeVisible();
@@ -98,7 +87,7 @@ test("counterpart menu opens the public vendor profile", async ({ renterPage }) 
 
   await expect(renterPage.getByTestId("counterpart-menu")).toBeVisible();
   await renterPage.getByRole("button", { name: "Conversation actions" }).click();
-  await renterPage.getByRole("menuitem", { name: /view profile/i }).click();
+  await renterPage.getByRole("menuitem", { name: "See the shop" }).click();
 
   await expect(renterPage).toHaveURL(new RegExp(`/vendors/${SEED_VENDOR_USER_ID}$`));
   await expect(renterPage.getByRole("heading", { name: /Alice's Wardrobe|Alice Wonderland/i })).toBeVisible();
@@ -145,11 +134,11 @@ test("typing indicator appears for the counterpart", async ({ renterPage, vendor
 test("mobile message-vendor routes to the inbox composer", async ({ renterPage }) => {
   await renterPage.setViewportSize(MOBILE);
   await gotoVendorCostume(renterPage);
-  await clickMessageVendor(renterPage);
+  await renterPage.getByTestId("message-vendor").click();
 
   await expect(renterPage).toHaveURL(/\/messages\?c=/);
   await expect(renterPage.getByTestId("messenger-composer")).toBeVisible();
-  await expect(renterPage.getByRole("complementary", { name: "Messages" })).toBeHidden();
+  await expect(renterPage.getByRole("complementary", { name: "Open chats" })).toBeHidden();
 });
 
 test("public vendor profile is visible without login", async ({ browser, baseURL }) => {
@@ -161,7 +150,7 @@ test("public vendor profile is visible without login", async ({ browser, baseURL
   try {
     const response = await page.goto(`/vendors/${SEED_VENDOR_USER_ID}`);
     expect(response?.status() ?? 200).toBeLessThan(400);
-    await expect(page.getByText("Vendor not found")).toHaveCount(0);
+    await expect(page.getByText(/can't find/i)).toHaveCount(0);
     await expect(page.getByRole("heading", { name: /Alice's Wardrobe|Alice Wonderland/i })).toBeVisible();
     await expect(page.getByText(/Alice's Wardrobe fits stage gowns and character looks/i)).toBeVisible();
     await expect(page.getByText(/^Offline$/)).toHaveCount(0);

@@ -76,6 +76,21 @@ export const upload = multer({
   limits: { fileSize: MAX_UPLOAD_BYTES }
 });
 
+const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
+
+/** Costume photos stay in memory until they are cleaned up, so the original never reaches the public folder. */
+export const uploadPhoto = multer({
+  storage: multer.memoryStorage(),
+  fileFilter(_req, file, cb) {
+    if (file.mimetype === "application/pdf" || !ALLOWED_MIME.has(file.mimetype)) {
+      cb(new Error("Only JPEG, PNG and WebP photos are allowed"));
+      return;
+    }
+    cb(null, true);
+  },
+  limits: { fileSize: MAX_PHOTO_BYTES, files: 1 }
+});
+
 /** Relative URL path under /uploads for a stored file (includes subdirectory). */
 export function uploadPublicPath(file: Express.Multer.File) {
   const relative = path.relative(env.fileUploadDir, file.path).split(path.sep).join("/");

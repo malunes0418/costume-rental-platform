@@ -19,7 +19,6 @@ export type AdminInventoryVendor = {
 
 export type AdminInventoryItem = CostumeAttributes & {
   vendor?: AdminInventoryVendor | null;
-  primary_image_url?: string | null;
 };
 
 export type AdminListInventoryResponse = PaginatedResult<AdminInventoryItem>;
@@ -39,35 +38,23 @@ export type AdminOverviewQueueCounts = {
   flaggedCostumes: number;
   openReports: number;
   openDisputes: number;
+  /** Payouts already made up, waiting to be sent. */
   pendingPayouts: number;
+  /** Shops with money ready that isn't in a payout yet. */
+  shopsToPay: number;
+  refundsToCheck: number;
 };
 
-export type AdminOverviewKpis = {
-  activeReservations: number;
-  totalReservations: number;
-  totalUsers: number;
-};
-
-export type AdminOverviewSeries = {
-  reservationsLast7Days: number[];
-  quotedValueLast7Days: number[];
-};
-
-export type AdminOverviewActivityItem = {
-  id: string;
-  label: string;
-  sub: string;
-  amount: number;
-  status: string;
-  date?: string;
+export type AdminOverviewWeek = {
+  /** Bookings a shop has said yes to that haven't come back yet. */
+  rentalsRunning: number;
+  newBookings: number;
+  newCostumes: number;
 };
 
 export type AdminOverviewResponse = {
   queues: AdminOverviewQueueCounts;
-  kpis: AdminOverviewKpis;
-  series: AdminOverviewSeries;
-  statusBreakdown: Record<string, number>;
-  recentActivity: AdminOverviewActivityItem[];
+  week: AdminOverviewWeek;
 };
 
 export type AdminBulkCostumeStatusRequest = {

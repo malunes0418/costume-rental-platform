@@ -1,5 +1,6 @@
 "use client";
 
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 type GoogleAuthLinkProps = {
@@ -28,10 +29,7 @@ export function GoogleAuthLink({ className, id, intent, label }: GoogleAuthLinkP
     <a
       href={href}
       id={id}
-      className={cn(
-        "flex w-full items-center justify-center gap-3 rounded-sm border border-border bg-transparent px-4 py-3 text-xs font-semibold uppercase tracking-widest text-foreground transition-colors hover:bg-muted",
-        className
-      )}
+      className={cn(buttonVariants({ variant: "secondary", size: "lg" }), "w-full gap-3 text-[17px]", className)}
     >
       <GoogleMark />
       {label}

@@ -1,31 +1,35 @@
 import { test, expect } from "@playwright/test";
-import { pickRentalDates } from "../helpers/seed";
+import { COSTUMES, pickWearDay } from "../helpers/seed";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("browse search opens a costume detail", async ({ page }) => {
+test("search opens a costume", async ({ page }) => {
   await page.goto("/");
-  const search = page.getByLabel("Search costumes").first();
-  await search.fill("a");
-  await search.press("Enter");
-  await expect(page).toHaveURL(/q=/);
-  const card = page.locator('a[href^="/costumes/"]').first();
-  await expect(card).toBeVisible();
-  await card.click();
+  await page.getByRole("searchbox", { name: "Who do you want to be?" }).fill("Raiden");
+  await page.getByRole("button", { name: "Find it" }).click();
+  await expect(page).toHaveURL(/q=Raiden/);
+  const tile = page.getByRole("link", { name: /Raiden Shogun/ }).first();
+  await expect(tile).toBeVisible();
+  await tile.click();
   await expect(page).toHaveURL(/\/costumes\/\d+/);
   await expect(page.getByTestId("reserve-cta")).toBeVisible();
 });
 
-test("guest reserve goes to login", async ({ page }) => {
+test("snapping swaps the costume in the header", async ({ page }) => {
   await page.goto("/");
-  await page.locator('a[href^="/costumes/"]').first().click();
-  await expect(page.getByTestId("reserve-cta")).toBeVisible();
-  await pickRentalDates(page);
+  const snap = page.getByRole("button", { name: "Snap for another costume" });
+  const photo = page.getByRole("img", { name: / costume$/ }).first();
+  await expect(photo).toBeVisible();
+  const before = await photo.getAttribute("alt");
+  await expect(async () => {
+    await snap.click();
+    await expect(photo).not.toHaveAttribute("alt", before!, { timeout: 2_000 });
+  }).toPass();
+});
+
+test("a guest who books goes to log in, then back to the same day", async ({ page }) => {
+  await page.goto(`/costumes/${COSTUMES.raiden.id}`);
+  await pickWearDay(page, 40);
   await page.getByTestId("reserve-cta").click();
-
-  if (!/\/login/.test(new URL(page.url()).pathname)) {
-    await page.getByRole("button", { name: "Log in" }).click();
-  }
-
-  await expect(page).toHaveURL(/\/login/);
+  await expect(page).toHaveURL(/\/login\?next=.*wear/);
 });

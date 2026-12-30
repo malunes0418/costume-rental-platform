@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import Link from "next/link";
-import { DotsHorizontalIcon, PersonIcon } from "@radix-ui/react-icons";
+import { DotsHorizontalIcon } from "@radix-ui/react-icons";
 
 import {
   DropdownMenu,
@@ -29,6 +29,8 @@ export function CounterpartMenu({ counterpart, children, className }: Counterpar
   const [open, setOpen] = useState(false);
   const profileHref = publicProfileHref(counterpart.profile_url);
 
+  const isShop = counterpart.profile_type === "vendor";
+
   function handleContextMenu(event: MouseEvent<HTMLDivElement>) {
     event.preventDefault();
     event.stopPropagation();
@@ -48,40 +50,23 @@ export function CounterpartMenu({ counterpart, children, className }: Counterpar
             type="button"
             aria-label="Conversation actions"
             aria-haspopup="menu"
-            className={cn(
-              "flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors",
-              "hover:bg-muted hover:text-foreground",
-              "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-              "data-[state=open]:bg-brand-coral-soft data-[state=open]:text-primary"
-            )}
+            className="grid size-11 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 text-inherit hover:bg-ink-soft"
           >
-            <DotsHorizontalIcon className="size-3.5" />
+            <DotsHorizontalIcon className="size-5" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
           align="end"
           sideOffset={6}
-          className="z-[220] min-w-[12rem] rounded-xl border-border bg-card p-1 shadow-coral"
+          className="z-[220] min-w-[12rem]"
         >
-          {profileHref ? (
-            <DropdownMenuItem
-              asChild
-              className="cursor-pointer gap-2 rounded-lg px-3 py-2 text-xs font-semibold uppercase tracking-widest"
-            >
-              <Link href={profileHref}>
-                <PersonIcon className="size-3.5 text-primary/80" />
-                View profile
-              </Link>
-            </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem
-              disabled
-              className="gap-2 rounded-lg px-3 py-2 text-xs font-semibold uppercase tracking-widest"
-            >
-              <PersonIcon className="size-3.5" />
-              View profile
-            </DropdownMenuItem>
-          )}
+          <DropdownMenuItem asChild={Boolean(profileHref)} disabled={!profileHref}>
+            {profileHref ? (
+              <Link href={profileHref}>{isShop ? "See the shop" : "See their profile"}</Link>
+            ) : (
+              <span>No profile to show</span>
+            )}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

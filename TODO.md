@@ -10,7 +10,13 @@
 - [x] Wire Pro Vendor membership through the same PayMongo Hosted Checkout. Subscribe charges ₱29 and activates the plan for 30 days. Paying again before the end extends it by another 30 days. Nothing is charged automatically.
 - [x] Add backend unit coverage for lifecycle rules, fulfillment domain helpers, payment guard helpers, and PayMongo checkout settlement (Vitest in `apps/backend`).
 - [x] Add E2E/browser coverage for receipt checkout and the main renter, vendor, and admin journeys. Playwright runs in CI from `apps/web` (`test:e2e`).
-- [ ] Cover PayMongo checkout and the physical handoff lifecycle in Playwright. The current suite is receipt checkout, booking approval and rejection, inventory, admin, messenger, wishlist, auth, and browse.
+- [x] Cover PayMongo checkout and the physical handoff lifecycle in Playwright. PayMongo is played by `apps/web/e2e/fixtures/fake-paymongo.mjs`.
+- [x] Let each shop choose PayMongo or receipts, charge deposits at checkout, and refund cancelled, declined and returned bookings.
+- [x] Let renters and shops open disputes, and let the team split the deposit.
+- [ ] Make one real PayMongo payment and refund, then turn on "Charge deposits at checkout" in the team settings.
+- [ ] Ask PayMongo which methods can be refunded, and in part: their guides disagree about QR Ph and GrabPay, and Maya allows partial refunds only from the next day.
+- [ ] Collect the 10% that receipt shops owe. It is recorded and shown, but nobody is charged.
+- [ ] Free the dates held by a checkout that was never paid.
 
 ## Product Experience Priority
 
@@ -20,15 +26,16 @@
 - [x] Redesign auth pages with stage theming.
 - [x] Add reservation chat for renters and vendors. Screens are `/messages` and `/vendor/messages`, with unread badges and live delivery.
 - [ ] Review reported chat messages. Listing reports exist (`COSTUME`, `USER`, `REVIEW`, `OTHER`); message-level moderation does not.
-- [ ] Expand the existing vendor earnings and admin dashboard surfaces with defined missing metrics, reporting periods, filters, and data validation. Earnings and admin ops pages exist; the reporting layer does not. Vendor earnings are still summed in the browser from the reservation list.
-- [ ] Polish the receipt checkout path that still sits beside PayMongo. PayMongo return, failure, and pending states live at `/payments/paymongo/return`.
+- [ ] Add reporting periods, filters and exports to earnings and the team pages. Shop earnings now come from the API.
+- [x] Rebuild the whole site to design H (`docs/superpowers/plans/2026-12-30-snapcos-h-redesign.md`).
+- [ ] Let an approved shop change its name and story. There is no endpoint for it yet.
 - [x] Transition the refined UI toward a lively modern SaaS design using Impeccable (marketplace, auth, account, and loading states landed; continue polish under Low Priority).
 
 ## Medium Priority
 
 - [x] Lock costume categories to a platform taxonomy so nav/filters stay in sync with stored `costume.category` strings. Vendors pick from an allowlist (including Other). Frontend and backend still duplicate `PLATFORM_CATEGORIES` rather than loading API-driven facets.
 - [ ] Integrate a third-party KYC provider for vendor verification.
-- [ ] Automate damage surcharge collection when a rented costume is returned damaged.
+- [ ] Charge for damage above the deposit. Today a dispute can award at most the deposit.
 
 ### Payment-Dependent Feature
 

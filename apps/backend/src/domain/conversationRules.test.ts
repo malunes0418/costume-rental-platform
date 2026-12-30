@@ -12,7 +12,8 @@ import {
   vendorOwnedCostumeIds,
   preferExistingOrFirstCostumeId,
   isPublicCostumeListing,
-  toCostumeSummary
+  toCostumeSummary,
+  toCounterpart
 } from "./conversationRules";
 
 describe("parseOpenConversationRequest", () => {
@@ -289,5 +290,18 @@ describe("toCostumeSummary", () => {
       price_or_status: "Unavailable",
       detail_url: null
     });
+  });
+});
+
+describe("who you are talking to", () => {
+  const shop = { id: 7, name: "Ana Cruz", VendorProfile: { business_name: "Hero Hub" } };
+
+  it("names a shop by its trading name", () => {
+    expect(toCounterpart(shop, 7, "vendor").name).toBe("Hero Hub");
+    expect(toCounterpart({ ...shop, VendorProfile: null }, 7, "vendor").name).toBe("Ana Cruz");
+  });
+
+  it("names a renter by their own name, even if they also run a shop", () => {
+    expect(toCounterpart(shop, 7, "renter").name).toBe("Ana Cruz");
   });
 });

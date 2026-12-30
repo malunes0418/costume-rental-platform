@@ -111,7 +111,26 @@ registry.registerPath({
             package_included_days: z.number().nullable().optional(),
             package_unused_day_discount: z.number().nullable().optional(),
             package_extra_day_charge: z.number().nullable().optional(),
-            images: z.array(z.string()).optional(),
+            deposit_amount: z.number().optional(),
+            stock: z.number().optional(),
+            height_min_cm: z.number().nullable().optional(),
+            height_max_cm: z.number().nullable().optional(),
+            chest_max_cm: z.number().nullable().optional(),
+            waist_max_cm: z.number().nullable().optional(),
+            runs_hot: z.boolean().nullable().optional(),
+            box_contents: z.array(z.string()).nullable().optional(),
+            condition_note: z.string().max(500).nullable().optional(),
+            images: z
+              .array(
+                z.union([
+                  z.string(),
+                  z.object({
+                    image_url: z.string(),
+                    slot: z.enum(["FRONT", "BACK", "CLOSE_UP", "EVERYTHING"]).nullable().optional()
+                  })
+                ])
+              )
+              .optional(),
             fulfillment_override: z.object({
               outbound_mode: z.enum(["PICKUP", "DELIVERY", "BOTH"]),
               return_mode: z.enum(["PICKUP", "DELIVERY", "BOTH"])
@@ -235,7 +254,19 @@ registry.registerPath({
   tags: ['Vendor'],
   summary: 'Dispatch costume to renter (optional photo proof)',
   security: [{ bearerAuth: [] }],
-  request: { params: z.object({ id: z.string() }) },
+  request: {
+    params: z.object({ id: z.string() }),
+    body: {
+      content: {
+        'multipart/form-data': {
+          schema: z.object({
+            proof: z.string().openapi({ type: 'string', format: 'binary' }).optional(),
+            by_hand: z.enum(['true', 'false']).optional().openapi({ description: "true skips Lalamove, for a shop that sends it itself" })
+          })
+        }
+      }
+    }
+  },
   responses: { 200: { description: 'Reservation dispatched' } },
 });
 

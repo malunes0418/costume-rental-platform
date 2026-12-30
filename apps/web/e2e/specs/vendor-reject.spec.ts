@@ -1,37 +1,29 @@
 import { test, expect } from "../fixtures/auth";
-import {
-  checkoutCartWithProof,
-  completeReservationWizard,
-  pickRentalDates,
-  renterReservations,
-  bookableVendorCostumeIds
-} from "../helpers/seed";
+import { COSTUMES, addToCart, bookingOf, payWithReceipt, pngFile } from "../helpers/seed";
 
-test("vendor can reject after payment is verified", async ({ renterPage, vendorPage }) => {
-  test.setTimeout(90_000);
+test("a shop that says no after being paid sends the money back", async ({ renterPage, vendorPage }) => {
+  const costume = COSTUMES.mandalorian;
+  await addToCart(renterPage, costume, 28);
+  const booking = await payWithReceipt(renterPage, costume);
 
-  const costumeIds = await bookableVendorCostumeIds(renterPage);
-  const costumeId = costumeIds[1] ?? costumeIds[0];
-  await renterPage.goto("/");
-  await renterPage.goto(`/costumes/${costumeId}`);
-  await expect(renterPage.getByTestId("reserve-cta")).toBeVisible();
-
-  await pickRentalDates(renterPage, 28);
-  await renterPage.getByTestId("reserve-cta").click();
-  await completeReservationWizard(renterPage);
-  await checkoutCartWithProof(renterPage);
-
-  await vendorPage.goto("/vendor/reservations");
-  await vendorPage.getByRole("button", { name: /^review$/i }).first().click();
+  await vendorPage.goto(`/vendor/reservations/${booking.id}`);
+  await vendorPage.getByRole("button", { name: "See the receipt" }).click();
   await vendorPage.getByTestId("vendor-review-approve").click();
-  await expect(vendorPage.getByText(/payment verified/i)).toBeVisible();
+  await vendorPage.getByTestId("vendor-reservation-reject").click();
+  await vendorPage.getByRole("button", { name: "Decline" }).last().click();
 
-  const reject = vendorPage.getByTestId("vendor-reservation-reject");
-  await expect(reject).toBeVisible();
-  await reject.scrollIntoViewIfNeeded();
-  await reject.click();
-  await expect(vendorPage.getByText(/reservation rejected/i)).toBeVisible();
+  // Declining leaves the shop with one job: send the money back and prove it.
+  await vendorPage.getByRole("button", { name: "I sent it" }).click();
+  const dialog = vendorPage.getByRole("dialog");
+  await dialog.getByTestId("refund-proof-input").setInputFiles(pngFile("refund.png"));
+  await dialog.getByRole("button", { name: "I sent it" }).click();
+  await expect(dialog).toBeHidden();
 
-  const rows = await renterReservations(renterPage);
-  expect(rows.some((row) => row.status === "REJECTED_BY_VENDOR")).toBeTruthy();
+  await renterPage.goto(`/reservations/${booking.id}`);
+  await renterPage.getByRole("button", { name: "Yes, it's here" }).click();
+  await expect(renterPage.getByText(/is back with you/)).toBeVisible();
+
+  const after = await bookingOf(renterPage, costume);
+  expect(after.status).toBe("REJECTED_BY_VENDOR");
+  expect(after.refunds?.map((refund) => refund.status)).toEqual(["SUCCEEDED"]);
 });

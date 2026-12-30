@@ -59,9 +59,10 @@ export function resolvePostLoginPath(user: RedirectUser | null | undefined, next
     }
   }
 
-  if (defaultPath !== "/") {
+  if (user?.role === "ADMIN") {
     return defaultPath;
   }
 
+  // Shops rent too: someone with a shop who was looking at a costume goes back to it.
   return sanitizeInternalNext(next, defaultPath);
 }

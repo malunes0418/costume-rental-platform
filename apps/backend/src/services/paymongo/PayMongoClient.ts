@@ -1,5 +1,5 @@
 import type { PayMongoEnvironmentConfig } from "./payMongoConfig";
-import { asRecord, PAYMONGO_PAYMENT_METHOD_TYPES, type PayMongoCheckoutRecord, type PayMongoPaymentRecord } from "./payMongoStatus";
+import { asRecord, PAYMONGO_PAYMENT_METHOD_TYPES, type PayMongoCheckoutRecord, type PayMongoPaymentRecord, type PayMongoRefundRecord } from "./payMongoStatus";
 
 export interface PayMongoCheckoutSession {
   checkoutId: string;
@@ -31,6 +31,15 @@ export interface PayMongoWebhookRegistration {
 }
 
 export const PAYMONGO_CHECKOUT_PAID_EVENT = "checkout_session.payment.paid";
+export const PAYMONGO_REFUND_EVENTS = ["payment.refunded", "payment.refund.updated"] as const;
+const REQUEST_TIMEOUT_MS = 20_000;
+
+export interface PayMongoRefundInput {
+  paymentId: string;
+  amount: number;
+  /** Our own reference. It is how an unclear attempt is recognised later. */
+  reference: string;
+}
 
 export class PayMongoApiError extends Error {
   constructor(
@@ -54,6 +63,17 @@ function normalizePayment(entry: unknown): PayMongoPaymentRecord {
     amount: Number(attributes.amount),
     currency: String(attributes.currency || "PHP"),
     status: String(attributes.status || "")
+  };
+}
+
+export function normalizeRefund(entry: unknown): PayMongoRefundRecord {
+  const refund = asRecord(entry);
+  const attributes = asRecord(refund.attributes);
+  return {
+    id: String(refund.id || ""),
+    amount: Number(attributes.amount),
+    status: String(attributes.status || "").toLowerCase(),
+    reference: String(asRecord(attributes.metadata).reference || attributes.notes || "")
   };
 }
 
@@ -117,12 +137,50 @@ export class PayMongoClient {
     return record;
   }
 
-  async ensurePaidWebhook(callbackUrl: string): Promise<{ created: boolean; secretKey: string }> {
-    const existing = await this.listWebhooks();
-    const already = existing.some(
-      (hook) => hook.url === callbackUrl && hook.events.includes(PAYMONGO_CHECKOUT_PAID_EVENT)
-    );
-    if (already) return { created: false, secretKey: "" };
+  /** Closes an unpaid checkout page so it can no longer take money. */
+  async expireCheckout(checkoutId: string): Promise<void> {
+    await this.request(`/v1/checkout_sessions/${encodeURIComponent(checkoutId)}/expire`, { method: "POST" });
+  }
+
+  async createRefund(input: PayMongoRefundInput): Promise<PayMongoRefundRecord> {
+    const payload = await this.request("/v1/refunds", {
+      method: "POST",
+      body: JSON.stringify({
+        data: {
+          attributes: {
+            amount: input.amount,
+            payment_id: input.paymentId,
+            reason: "requested_by_customer",
+            notes: input.reference,
+            metadata: { reference: input.reference }
+          }
+        }
+      })
+    });
+    return normalizeRefund(asRecord(payload).data);
+  }
+
+  async retrieveRefund(refundId: string): Promise<PayMongoRefundRecord> {
+    const payload = await this.request(`/v1/refunds/${encodeURIComponent(refundId)}`, { method: "GET" });
+    return normalizeRefund(asRecord(payload).data);
+  }
+
+  /** Every refund PayMongo holds for a payment, or null when its answer doesn't say. */
+  async listPaymentRefunds(paymentId: string): Promise<PayMongoRefundRecord[] | null> {
+    const payload = await this.request(`/v1/payments/${encodeURIComponent(paymentId)}`, { method: "GET" });
+    const { refunds } = asRecord(asRecord(asRecord(payload).data).attributes);
+    return Array.isArray(refunds) ? refunds.map(normalizeRefund) : null;
+  }
+
+  /** `missingEvents` lists refund events an older webhook doesn't have. Adding them is done in PayMongo's dashboard. */
+  async ensurePaidWebhook(
+    callbackUrl: string
+  ): Promise<{ created: boolean; secretKey: string; missingEvents: string[] }> {
+    const ours = (await this.listWebhooks()).filter((hook) => hook.url === callbackUrl);
+    if (ours.some((hook) => hook.events.includes(PAYMONGO_CHECKOUT_PAID_EVENT))) {
+      const missingEvents = PAYMONGO_REFUND_EVENTS.filter((event) => !ours.some((hook) => hook.events.includes(event)));
+      return { created: false, secretKey: "", missingEvents };
+    }
 
     const payload = await this.request("/v1/webhooks", {
       method: "POST",
@@ -130,14 +188,14 @@ export class PayMongoClient {
         data: {
           attributes: {
             url: callbackUrl,
-            events: [PAYMONGO_CHECKOUT_PAID_EVENT]
+            events: [PAYMONGO_CHECKOUT_PAID_EVENT, ...PAYMONGO_REFUND_EVENTS]
           }
         }
       })
     });
     const data = asRecord(payload?.data);
     const attributes = asRecord(data.attributes);
-    return { created: true, secretKey: String(attributes.secret_key || "") };
+    return { created: true, secretKey: String(attributes.secret_key || ""), missingEvents: [] };
   }
 
   private async listWebhooks(): Promise<PayMongoWebhookRegistration[]> {
@@ -169,7 +227,8 @@ export class PayMongoClient {
         Authorization: payMongoBasicAuthorization(this.config.secretKey),
         ...(init.body ? { "Content-Type": "application/json" } : {})
       },
-      body: init.body
+      body: init.body,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     });
 
     const text = await response.text();

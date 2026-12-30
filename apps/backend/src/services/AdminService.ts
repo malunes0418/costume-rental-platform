@@ -2,8 +2,8 @@ import { Op, type Order, type WhereOptions } from "sequelize";
 import {
   assertReservationTransition,
   deriveVendorReservationStatus,
-  isPreWithRenterStatus,
-  isReservationStatus
+  isReservationStatus,
+  type ReservationStatus
 } from "../domain/reservationLifecycle";
 import { presentFulfillmentHandoffProofs } from "../domain/handoffProofs";
 import { assertInitialPaymentApprovedForVendorReview } from "./reservationPaymentGuards";
@@ -13,8 +13,14 @@ import { CostumeImage } from "../models/CostumeImage";
 import { User } from "../models/User";
 import { VendorProfile } from "../models/VendorProfile";
 import { Reservation } from "../models/Reservation";
-import { pickPrimaryCostumeImageUrl, type CostumeImageRef } from "../domain/costumeImage";
 import { getPagination } from "../utils/pagination";
+import { HandoffService } from "./HandoffService";
+import { NotificationService } from "./NotificationService";
+import { paymentsForReservations } from "./reservationPayments";
+import { bookingCancellationService } from "./refunds/bookingCancellationSingleton";
+import { presentRefund } from "./refunds/RefundService";
+import { refundService } from "./refunds/refundServiceSingleton";
+import { shopIdForReservation } from "./reservationOwner";
 import { adminAuditService } from "./AdminAuditService";
 import type { AdminInventoryListQuery, AdminOverviewResponse } from "../dto/admin.dto";
 
@@ -35,7 +41,7 @@ const inventoryIncludes = [
   },
   {
     model: CostumeImage,
-    attributes: ["image_url", "is_primary"],
+    attributes: ["image_url", "is_primary", "slot", "width", "height"],
     required: false,
     separate: true
   }
@@ -50,14 +56,12 @@ function presentInventoryCostume(costume: Costume) {
       vendor_status?: string;
       VendorProfile?: { business_name?: string | null; bio?: string | null } | null;
     } | null;
-    CostumeImages?: CostumeImageRef[];
+    CostumeImages?: { image_url?: string | null; is_primary?: boolean | null }[];
   };
   const owner = json.owner;
-  const images = json.CostumeImages;
-  const { owner: _owner, CostumeImages: _images, ...rest } = json;
+  const { owner: _owner, ...rest } = json;
   return {
     ...rest,
-    primary_image_url: pickPrimaryCostumeImageUrl(images),
     vendor: owner
       ? {
           user_id: owner.id,
@@ -71,18 +75,8 @@ function presentInventoryCostume(costume: Costume) {
   };
 }
 
-function dayKey(date: Date) {
-  return date.toISOString().slice(0, 10);
-}
-
-function last7DayKeys() {
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setHours(12, 0, 0, 0);
-    d.setDate(d.getDate() - (6 - i));
-    return dayKey(d);
-  });
-}
+const RUNNING_STATUSES: ReservationStatus[] = ["CONFIRMED", "DELIVERY_SCHEDULED", "WITH_RENTER", "RETURN_PENDING"];
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export class AdminService {
   async getOverview(): Promise<AdminOverviewResponse> {
@@ -91,57 +85,30 @@ export class AdminService {
     const { disputeService } = require("./DisputeService") as typeof import("./DisputeService");
     const { payoutService } = require("./PayoutService") as typeof import("./PayoutService");
 
+    const lastWeek = { [Op.gte]: new Date(Date.now() - WEEK_MS) };
     const [
-      users,
-      reservations,
       pendingVendors,
       flaggedCostumes,
       openReports,
       openDisputes,
-      pendingPayouts
+      pendingPayouts,
+      shopsToPay,
+      refundsToCheck,
+      rentalsRunning,
+      newBookings,
+      newCostumes
     ] = await Promise.all([
-      User.count(),
-      Reservation.findAll({
-        attributes: ["id", "status", "total_price", "created_at", "start_date", "end_date"],
-        order: [["created_at", "DESC"]]
-      }),
       User.count({ where: { vendor_status: "PENDING" } }),
       Costume.count({ where: { status: "FLAGGED" } }),
       moderationService.countOpenReports(),
       disputeService.countOpen(),
-      payoutService.countPendingPayouts()
+      payoutService.countPendingPayouts(),
+      payoutService.countShopsToPay(),
+      refundService.countNeedingAttention(),
+      Reservation.count({ where: { status: { [Op.in]: RUNNING_STATUSES } } }),
+      Reservation.count({ where: { status: { [Op.ne]: "CART" }, created_at: lastWeek } }),
+      Costume.count({ where: { status: "ACTIVE", is_active: true, created_at: lastWeek } })
     ]);
-
-    const reservationRows = reservations.map((r) => r.toJSON());
-    const keys = last7DayKeys();
-
-    const reservationsLast7Days = keys.map(
-      (key) => reservationRows.filter((r) => r.created_at && dayKey(new Date(r.created_at)) === key).length
-    );
-
-    const quotedValueLast7Days = keys.map((key) =>
-      reservationRows
-        .filter((r) => r.created_at && dayKey(new Date(r.created_at)) === key)
-        .reduce((sum, r) => sum + Number(r.total_price || 0), 0)
-    );
-
-    const activeReservations = reservationRows.filter(
-      (r) => !["CART", "CANCELLED", "COMPLETED", "REJECTED_BY_VENDOR"].includes(r.status)
-    ).length;
-
-    const statusBreakdown = reservationRows.reduce<Record<string, number>>((acc, r) => {
-      acc[r.status] = (acc[r.status] || 0) + 1;
-      return acc;
-    }, {});
-
-    const recentActivity = reservationRows.slice(0, 8).map((r) => ({
-      id: `res-${r.id}`,
-      label: `Reservation #${r.id}`,
-      sub: `${r.start_date} → ${r.end_date}`,
-      amount: Number(r.total_price || 0),
-      status: r.status,
-      date: r.created_at ? new Date(r.created_at).toISOString() : undefined
-    }));
 
     return {
       queues: {
@@ -149,40 +116,70 @@ export class AdminService {
         flaggedCostumes,
         openReports,
         openDisputes,
-        pendingPayouts
+        pendingPayouts,
+        shopsToPay,
+        refundsToCheck
       },
-      kpis: {
-        activeReservations,
-        totalReservations: reservationRows.length,
-        totalUsers: users
-      },
-      series: {
-        reservationsLast7Days,
-        quotedValueLast7Days
-      },
-      statusBreakdown,
-      recentActivity
+      week: { rentalsRunning, newBookings, newCostumes }
     };
   }
 
-  async listReservations() {
+  listReservations() {
+    return this.presentReservations({ status: { [Op.ne]: "CART" } });
+  }
+
+  async getReservation(id: number) {
+    const [reservation] = await this.presentReservations({ id });
+    if (!reservation) throw new Error("Reservation not found");
+    return reservation;
+  }
+
+  private async presentReservations(where: WhereOptions) {
     const reservations = await Reservation.findAll({
+      where,
       include: [
-        { model: ReservationItem, as: "items", include: [Costume] },
+        {
+          model: ReservationItem,
+          as: "items",
+          include: [{ association: "Costume", include: inventoryIncludes }]
+        },
         { association: "fulfillment" },
         { association: "adjustments" },
-        { model: User, attributes: ["id", "email", "name", "avatar_url", "role", "vendor_status"] }
+        { association: "refunds" },
+        { association: "disputes", attributes: ["id", "subject", "status", "created_at", "decided_at"] },
+        { model: User, attributes: ["id", "email", "name"] }
       ],
       order: [["created_at", "DESC"]]
     });
+    const paymentsFor = await paymentsForReservations(reservations);
 
     return reservations.map((reservation) => {
-      const json = reservation.toJSON();
+      const json = reservation.toJSON() as any;
+      const owner = json.items?.[0]?.Costume?.owner;
       return {
         ...json,
-        fulfillment: presentFulfillmentHandoffProofs(reservation.id, json.fulfillment)
+        shop: owner ? { id: owner.id, name: owner.VendorProfile?.business_name || owner.name, email: owner.email } : null,
+        fulfillment: presentFulfillmentHandoffProofs(reservation.id, json.fulfillment),
+        refunds: (json.refunds ?? []).map(presentRefund),
+        payments: paymentsFor(reservation.id)
       };
     });
+  }
+
+  private handoffService = new HandoffService();
+  private notificationService = new NotificationService();
+
+  private async notifyBothSidesOfCancel(reservation: Reservation) {
+    const shopId = await shopIdForReservation(reservation.id);
+    for (const userId of [reservation.user_id, shopId]) {
+      if (!userId) continue;
+      await this.notificationService.create(
+        userId,
+        "RESERVATION_CANCELLED",
+        "Reservation cancelled",
+        `SnapCos cancelled reservation #${reservation.id}. Anything paid goes back to the renter.`
+      );
+    }
   }
 
   async updateReservationStatus(reservationId: number, status: string, actorId: number, reason?: string) {
@@ -190,10 +187,6 @@ export class AdminService {
     if (!reservation) throw new Error("Reservation not found");
     if (!isReservationStatus(status)) {
       throw new Error("Invalid reservation status");
-    }
-
-    if (status === "CANCELLED" && !isPreWithRenterStatus(reservation.status)) {
-      throw new Error("Admin can only cancel reservations before the costume is with the renter");
     }
 
     if (reservation.status === "PENDING_PAYMENT" && status === "PENDING_VENDOR_REVIEW") {
@@ -205,10 +198,22 @@ export class AdminService {
       vendor_status: reservation.vendor_status
     };
 
-    assertReservationTransition(reservation.status, status, "Reservation");
-    reservation.status = status;
-    reservation.vendor_status = deriveVendorReservationStatus(status, reservation.vendor_status);
-    await reservation.save();
+    if (status === "CANCELLED") {
+      // Ending a booking also returns its money, so it goes through the same path as a renter's cancel.
+      const ended = await bookingCancellationService.cancelByAdmin(actorId, reservationId);
+      reservation.set({ status: ended.reservation.status, vendor_status: ended.reservation.vendor_status });
+      await this.notifyBothSidesOfCancel(ended.reservation);
+    } else if (status === "REJECTED_BY_VENDOR") {
+      throw new Error("Only the shop can decline a booking. Cancel it instead, and the renter is refunded.");
+    } else if (status === "COMPLETED") {
+      const completed = await this.handoffService.completeReturned(reservationId, actorId);
+      reservation.set({ status: completed.status, vendor_status: completed.vendor_status });
+    } else {
+      assertReservationTransition(reservation.status, status, "Reservation");
+      reservation.status = status;
+      reservation.vendor_status = deriveVendorReservationStatus(status, reservation.vendor_status);
+      await reservation.save();
+    }
 
     await adminAuditService.record({
       actorId,
@@ -345,6 +350,15 @@ export class AdminService {
     profile.review_note = reviewNote || null;
     profile.reviewed_at = new Date();
     await profile.save();
+
+    await this.notificationService.create(
+      userId,
+      status === "APPROVED" ? "SHOP_APPROVED" : "SHOP_TURNED_DOWN",
+      status === "APPROVED" ? "Your shop is approved" : "Your shop isn't approved yet",
+      status === "APPROVED"
+        ? "Add the account your money goes to, then list your costumes."
+        : `${reviewNote?.trim() || "Something in your application needs another look."} Change it and send it again.`
+    );
 
     await adminAuditService.record({
       actorId,

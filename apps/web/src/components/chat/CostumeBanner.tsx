@@ -1,89 +1,38 @@
-"use client";
-
 import Link from "next/link";
 
-import { resolveApiAsset } from "@/lib/assets";
+import { CostumePhoto } from "@/components/snap/CostumePhoto";
 import type { ConversationCostumeSummary } from "@/lib/conversations";
 import { cn } from "@/lib/utils";
 
-export type CostumeBannerProps = {
-  costume: ConversationCostumeSummary;
-  compact?: boolean;
-};
+const COSTUME_PAGE = /^\/costumes\/\d+$/;
 
-function CostumeThumb({ costume, compact }: { costume: ConversationCostumeSummary; compact?: boolean }) {
-  const src = costume.primary_image ? resolveApiAsset(costume.primary_image) : "";
-  const box = compact ? "size-9" : "size-11";
-
-  if (src) {
-    return <img src={src} alt="" className={cn(box, "shrink-0 rounded-lg object-cover")} />;
-  }
-
-  return (
-    <span
-      className={cn(
-        box,
-        "flex shrink-0 items-center justify-center rounded-lg bg-brand-coral-soft text-xs font-bold uppercase tracking-wider text-primary"
-      )}
-    >
-      {costume.name.trim().charAt(0) || "C"}
-    </span>
+/** What the chat is about. It sits on the near-black top of the conversation. */
+export function CostumeBanner({ costume, compact = false }: { costume: ConversationCostumeSummary; compact?: boolean }) {
+  const href = costume.detail_url && COSTUME_PAGE.test(costume.detail_url) ? costume.detail_url : null;
+  const box = cn(
+    "grid items-center gap-x-4 bg-ink-soft text-white no-underline",
+    compact ? "grid-cols-[36px_minmax(0,1fr)_auto] px-3 py-2" : "grid-cols-[52px_minmax(0,1fr)_auto] px-3.5 py-2.5"
   );
-}
-
-const COSTUME_DETAIL_HREF = /^\/costumes\/\d+$/;
-
-function costumeDetailHref(costume: ConversationCostumeSummary): string | null {
-  if (costume.detail_url && COSTUME_DETAIL_HREF.test(costume.detail_url)) {
-    return costume.detail_url;
-  }
-  if (costume.detail_url == null) return null;
-  const built = `/costumes/${costume.id}`;
-  return COSTUME_DETAIL_HREF.test(built) ? built : null;
-}
-
-export function CostumeBanner({ costume, compact = false }: CostumeBannerProps) {
-  const detailUrl = costumeDetailHref(costume);
   const body = (
     <>
-      <CostumeThumb costume={costume} compact={compact} />
-      <span className="min-w-0 flex-1">
-        <span className={cn("block truncate font-medium text-foreground", compact ? "text-xs" : "text-sm")}>
+      <CostumePhoto photo={{ image_url: costume.primary_image ?? "" }} alt="" className="rounded-lg" />
+      <span className="min-w-0">
+        <span className={cn("font-display block truncate", compact ? "text-lg" : "text-[23px] leading-tight")}>
           {costume.name}
         </span>
-        <span className={cn("mt-0.5 block truncate text-muted-foreground", compact ? "text-[10px]" : "text-xs")}>
-          {detailUrl ? costume.price_or_status : "Unavailable"}
-        </span>
+        <span className="block truncate text-[15px] text-on-ink">{href ? costume.price_or_status : "No longer listed"}</span>
       </span>
+      {href ? <span className="font-bold underline underline-offset-4">See it</span> : null}
     </>
   );
 
-  if (!detailUrl) {
-    return (
-      <div
-        data-testid="costume-banner"
-        aria-disabled="true"
-        className={cn(
-          "flex items-center gap-3 border-b border-border bg-muted/30 text-muted-foreground",
-          compact ? "px-3 py-2" : "px-4 py-2.5"
-        )}
-      >
-        {body}
-      </div>
-    );
-  }
-
-  return (
-    <Link
-      href={detailUrl}
-      data-testid="costume-banner"
-      aria-label={costume.name}
-      className={cn(
-        "flex items-center gap-3 border-b border-border bg-brand-coral-soft/35 transition-colors hover:bg-brand-coral-soft/55",
-        compact ? "px-3 py-2" : "px-4 py-2.5"
-      )}
-    >
+  return href ? (
+    <Link href={href} data-testid="costume-banner" aria-label={costume.name} className={box}>
       {body}
     </Link>
+  ) : (
+    <div data-testid="costume-banner" aria-disabled="true" className={box}>
+      {body}
+    </div>
   );
 }

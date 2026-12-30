@@ -6,6 +6,7 @@ import { createPayMongoCheckoutService, createPayMongoSubscriptionService } from
 import { readPayMongoConfig } from "../services/paymongo/payMongoConfig";
 import { HttpError } from "../services/paymongo/httpError";
 import { verifyPayMongoSignature } from "../services/paymongo/payMongoWebhookAuth";
+import { refundService } from "../services/refunds/refundServiceSingleton";
 
 const router = Router();
 const lalamoveWebhookService = new LalamoveWebhookService();
@@ -80,6 +81,10 @@ router.post("/paymongo", async (req: Request, res: Response) => {
   }
 
   try {
+    if (await refundService.handleWebhook(req.body)) {
+      res.status(200).json({ ok: true });
+      return;
+    }
     const handledPayment = await payMongoCheckoutService.handleWebhook(req.body);
     if (!handledPayment) {
       await payMongoSubscriptionService.handleWebhook(req.body);

@@ -1,4 +1,4 @@
-import type { PayMongoReturnView } from "@/components/payments/PayMongoReturnStage";
+export type PaymentView = "confirming" | "paid" | "failed" | "pending" | "cancelled";
 
 export type PayMongoReturnSyncStatus = "PAID" | "FAILED" | "PENDING" | "error";
 
@@ -6,7 +6,7 @@ export function settlePayMongoReturn(input: {
   result: string | null;
   status: PayMongoReturnSyncStatus;
   canRetry: boolean;
-}): { view: PayMongoReturnView; retry: boolean } {
+}): { view: PaymentView; retry: boolean } {
   if (input.status === "PAID") return { view: "paid", retry: false };
   if (input.status === "FAILED") {
     return { view: input.result === "cancel" ? "cancelled" : "failed", retry: false };

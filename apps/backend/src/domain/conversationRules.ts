@@ -240,6 +240,7 @@ export function toCounterpart(
     name?: string | null;
     avatar_url?: string | null;
     last_active_at?: string | Date | null;
+    VendorProfile?: { business_name?: string | null } | null;
   } | null | undefined,
   fallbackId: number,
   profileType: "vendor" | "renter",
@@ -248,7 +249,8 @@ export function toCounterpart(
   const id = Number(user?.id ?? fallbackId);
   return {
     id,
-    name: user?.name ?? null,
+    // Renters know a shop by its trading name, not by whoever runs it.
+    name: (profileType === "vendor" && user?.VendorProfile?.business_name?.trim()) || user?.name || null,
     avatar_url: user?.avatar_url ?? null,
     profile_type: profileType,
     profile_url: profileType === "vendor" ? `/vendors/${id}` : `/users/${id}`,

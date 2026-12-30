@@ -20,6 +20,14 @@ export class ReviewController {
     }
   }
 
+  async listMine(req: Request, res: Response) {
+    try {
+      ApiResponse.ok(res, await reviewService.listMine(req.user!.id));
+    } catch (e: unknown) {
+      ApiResponse.failFromError(res, e);
+    }
+  }
+
   async listCostumeReviews(req: Request, res: Response) {
     try {
       const reviews = await reviewService.listCostumeReviews(req.params);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { sumEarningBuckets } from "./PayoutService";
+import { shareForReservation, sumEarningBuckets } from "./PayoutService";
 
 const { findByPk } = vi.hoisted(() => ({
   findByPk: vi.fn()
@@ -31,6 +31,8 @@ vi.mock("../models/ReservationItem", () => ({
   ReservationItem: {}
 }));
 
+vi.mock("../models/Dispute", () => ({ Dispute: {} }));
+vi.mock("../models/CostumeImage", () => ({ CostumeImage: {} }));
 vi.mock("../models/Costume", () => ({
   Costume: {}
 }));
@@ -124,5 +126,30 @@ describe("sumEarningBuckets", () => {
       ]
     );
     expect(buckets.get(11)?.available).toBeCloseTo(136.8);
+  });
+});
+
+describe("shareForReservation", () => {
+  const booking = {
+    total_price: "1740.00",
+    fulfillment: { outbound_fee: "120.00", return_fee: "120.00" },
+    adjustments: [
+      { status: "PAID", amount: "100.00" },
+      { status: "WAIVED", amount: "900.00" }
+    ],
+    refunds: [{ purpose: "DEPOSIT", amount: "500.00" }],
+    deliveryOrders: []
+  };
+
+  it("keeps deposits and waived extras out of the shop's earnings", () => {
+    expect(shareForReservation(booking, 0.1)).toMatchObject({ rental: 1500, extras: 100, courier: 240, fee: 160, net: 1680 });
+  });
+
+  it("keeps back courier money only for legs SnapCos really booked", () => {
+    const deliveryOrders = [
+      { leg: "OUTBOUND", status: "COMPLETED" },
+      { leg: "RETURN", status: "CANCELED" }
+    ];
+    expect(shareForReservation({ ...booking, deliveryOrders }, 0.1)).toMatchObject({ courier: 120, platformCourier: 120 });
   });
 });

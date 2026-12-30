@@ -21,6 +21,7 @@ async function pageFromStorage(
 export const test = base.extend<{
   renterPage: import("@playwright/test").Page;
   vendorPage: import("@playwright/test").Page;
+  paidShopPage: import("@playwright/test").Page;
   adminPage: import("@playwright/test").Page;
 }>({
   renterPage: async ({ browser, baseURL }, use) => {
@@ -28,6 +29,9 @@ export const test = base.extend<{
   },
   vendorPage: async ({ browser, baseURL }, use) => {
     await pageFromStorage(browser, "vendor.json", baseURL, use);
+  },
+  paidShopPage: async ({ browser, baseURL }, use) => {
+    await pageFromStorage(browser, "paid-shop.json", baseURL, use);
   },
   adminPage: async ({ browser, baseURL }, use) => {
     await pageFromStorage(browser, "admin.json", baseURL, use);

@@ -76,4 +76,16 @@ describe("buildCostumeListWhere", () => {
       owner_id: 9
     });
   });
+
+  it.each([{ priceMin: 500 }, { wearDate: "2027-01-23" }])("keeps a single raw condition intact: %o", (query) => {
+    const parts = (buildCostumeListWhere(query) as Record<symbol, unknown[]>)[Op.and];
+    expect(parts).toHaveLength(1);
+  });
+
+  it("lists taken costumes too when asked", () => {
+    expect(buildCostumeListWhere({ wearDate: "2027-01-23", includeBooked: true })).toEqual({
+      is_active: true,
+      status: "ACTIVE"
+    });
+  });
 });

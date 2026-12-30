@@ -20,9 +20,15 @@ vi.mock("./PayoutService", () => ({
 vi.mock("../middleware/uploadMiddleware", () => ({
   uploadPublicPath: vi.fn(() => "/uploads/handoff/a.png")
 }));
-vi.mock("./reservationPaymentGuards", () => ({
-  assertNoBlockingPaymentForRenterCancel: vi.fn(async () => undefined)
+const lockTx = vi.hoisted(() => ({ LOCK: { UPDATE: "UPDATE" } }));
+vi.mock("../config/db", () => ({
+  sequelize: { transaction: vi.fn(async (work: (t: typeof lockTx) => Promise<unknown>) => work(lockTx)) }
 }));
+vi.mock("./refunds/refundServiceSingleton", () => ({
+  refundService: { planDepositRefund: vi.fn(async () => []), deliver: vi.fn(async () => undefined) }
+}));
+vi.mock("./disputes/BookingDisputeService", () => ({ assertNoOpenDispute: vi.fn(async () => undefined) }));
+vi.mock("./disputes/bookingDisputeSingleton", () => ({ bookingDisputeService: { open: vi.fn(async () => ({ id: 1 })) } }));
 vi.mock("../models/Reservation", () => ({
   Reservation: { findOne: vi.fn(), findByPk: vi.fn() }
 }));
@@ -42,7 +48,9 @@ import { Reservation } from "../models/Reservation";
 import { ReservationFulfillment } from "../models/ReservationFulfillment";
 import { ReservationItem } from "../models/ReservationItem";
 import { HandoffService } from "./HandoffService";
-import { assertNoBlockingPaymentForRenterCancel } from "./reservationPaymentGuards";
+import { assertNoOpenDispute } from "./disputes/BookingDisputeService";
+import { bookingDisputeService } from "./disputes/bookingDisputeSingleton";
+import { refundService } from "./refunds/refundServiceSingleton";
 
 const proof = {
   path: "/tmp/a.png",
@@ -108,6 +116,16 @@ describe("HandoffService", () => {
     expect(result.reservation.status).toBe("DELIVERY_SCHEDULED");
   });
 
+  it("skips the courier when the shop sends it by hand", async () => {
+    vi.mocked(Reservation.findByPk).mockResolvedValue(reservationForVendor("CONFIRMED") as never);
+    vi.mocked(ReservationFulfillment.findOne).mockResolvedValue(fulfillment() as never);
+    const courier = vi.spyOn(service as never as { lalamoveSettingsFor: () => Promise<null> }, "lalamoveSettingsFor");
+    const result = await service.dispatchReservation(7, 55, proof, { byHand: true });
+    expect(courier).not.toHaveBeenCalled();
+    expect(result.delivery_order).toBeNull();
+    expect(result.reservation.status).toBe("DELIVERY_SCHEDULED");
+  });
+
   it("confirmRenterReceived moves DELIVERY_SCHEDULED to WITH_RENTER", async () => {
     vi.mocked(Reservation.findOne).mockResolvedValue(reservationForRenter("DELIVERY_SCHEDULED") as never);
     vi.mocked(ReservationFulfillment.findOne).mockResolvedValue(fulfillment() as never);
@@ -124,6 +142,31 @@ describe("HandoffService", () => {
     expect(result.reservation.status).toBe("RETURN_PENDING");
   });
 
+  it("still takes the return when the courier can't be booked", async () => {
+    const place = { latitude: 14.6, longitude: 121 };
+    vi.mocked(Reservation.findOne).mockResolvedValue(reservationForRenter("WITH_RENTER") as never);
+    vi.mocked(ReservationFulfillment.findOne).mockResolvedValue({
+      ...fulfillment(),
+      delivery_provider: "LALAMOVE",
+      return_method: "DELIVERY",
+      return_location_snapshot: place
+    } as never);
+    const inner = service as never as {
+      lalamoveOrderService: { getLalamoveSettings: ReturnType<typeof vi.fn>; bookReturn: ReturnType<typeof vi.fn> };
+      notificationService: { create: ReturnType<typeof vi.fn> };
+    };
+    inner.lalamoveOrderService.getLalamoveSettings.mockResolvedValue({ primary_location: place });
+    inner.lalamoveOrderService.bookReturn.mockRejectedValue(new Error("Lalamove is down"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const result = await service.initiateReturn(4, 55, proof);
+
+    expect(result.reservation.status).toBe("RETURN_PENDING");
+    expect(result.delivery_order).toBeNull();
+    expect(inner.notificationService.create.mock.calls[0][3]).toContain("arrange a courier");
+    logged.mockRestore();
+  });
+
   it("confirmVendorReturn moves RETURN_PENDING to RETURNED", async () => {
     vi.mocked(Reservation.findByPk).mockResolvedValue(reservationForVendor("RETURN_PENDING") as never);
     vi.mocked(ReservationFulfillment.findOne).mockResolvedValue(fulfillment() as never);
@@ -131,10 +174,34 @@ describe("HandoffService", () => {
     expect(result.status).toBe("RETURNED");
   });
 
-  it("completeReservation moves RETURNED to COMPLETED", async () => {
+  it("completeReservation moves RETURNED to COMPLETED and sends the deposit back", async () => {
     vi.mocked(Reservation.findByPk).mockResolvedValue(reservationForVendor("RETURNED") as never);
+    vi.mocked(refundService.planDepositRefund).mockResolvedValue([{ id: 3 }] as never);
     const result = await service.completeReservation(7, 55);
     expect(result.status).toBe("COMPLETED");
+    expect(refundService.planDepositRefund).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 55 }),
+      { reason: "RETURNED_OK", actorId: 7 },
+      lockTx
+    );
+    expect(refundService.deliver).toHaveBeenCalledWith([{ id: 3 }]);
+  });
+
+  it("won't complete while a problem is open", async () => {
+    vi.mocked(Reservation.findByPk).mockResolvedValue(reservationForVendor("RETURNED") as never);
+    vi.mocked(assertNoOpenDispute).mockRejectedValueOnce(new Error("open problem"));
+    await expect(service.completeReservation(7, 55)).rejects.toThrow("open problem");
+    expect(refundService.planDepositRefund).not.toHaveBeenCalled();
+  });
+
+  it("reportDamage records the return with its photo and opens a dispute", async () => {
+    const reservation = reservationForVendor("RETURN_PENDING");
+    vi.mocked(Reservation.findByPk).mockResolvedValue(reservation as never);
+    vi.mocked(ReservationFulfillment.findOne).mockResolvedValue(fulfillment() as never);
+    await expect(service.reportDamage(7, 55, "Scratched")).rejects.toThrow("Add a photo");
+    await service.reportDamage(7, 55, "Scratched", proof);
+    expect(reservation.status).toBe("RETURNED");
+    expect(bookingDisputeService.open).toHaveBeenCalledWith(7, 55, "Scratched");
   });
 
   it("rejects dispatch from CART", async () => {
@@ -142,18 +209,16 @@ describe("HandoffService", () => {
     await expect(service.dispatchReservation(7, 55)).rejects.toThrow(/cannot move from CART/);
   });
 
-  it("cancels an unpaid PENDING_PAYMENT reservation", async () => {
-    vi.mocked(Reservation.findOne).mockResolvedValue(reservationForRenter("PENDING_PAYMENT") as never);
-    vi.mocked(Reservation.findByPk).mockResolvedValue(reservationForVendor("PENDING_PAYMENT") as never);
-    const result = await service.cancelReservationByRenter(4, 55);
-    expect(result.status).toBe("CANCELLED");
-    expect(assertNoBlockingPaymentForRenterCancel).toHaveBeenCalled();
-  });
-
-  it("refuses renter cancel from CONFIRMED", async () => {
-    vi.mocked(Reservation.findOne).mockResolvedValue(reservationForRenter("CONFIRMED") as never);
-    await expect(service.cancelReservationByRenter(4, 55)).rejects.toThrow(
-      "Only unpaid reservations can be cancelled by the renter"
-    );
+  it("shows handoff photos to the renter, the shop and admins only", async () => {
+    vi.mocked(Reservation.findByPk).mockResolvedValue({
+      user_id: 4,
+      items: [{ Costume: { owner_id: 7 } }],
+      fulfillment: { renter_received_proof_url: "/uploads/proofs/1.jpg" }
+    } as never);
+    const open = (id: number, role = "USER") => service.getHandoffProofFileForViewer({ id, role }, 55, "renter_received");
+    await expect(open(4)).resolves.toBe("/uploads/proofs/1.jpg");
+    await expect(open(7)).resolves.toBe("/uploads/proofs/1.jpg");
+    await expect(open(99, "ADMIN")).resolves.toBe("/uploads/proofs/1.jpg");
+    await expect(open(99)).rejects.toThrow("Handoff proof not found");
   });
 });

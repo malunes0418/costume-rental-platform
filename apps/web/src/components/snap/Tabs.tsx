@@ -1,0 +1,51 @@
+"use client";
+
+import { Swoosh } from "@/components/snap/art";
+import { cn } from "@/lib/utils";
+
+export type TabOption<T extends string> = { value: T; label: string; count?: number; testId?: string };
+
+type TabsProps<T extends string> = {
+  /** Names the list below for screen readers, when it has no heading of its own. */
+  heading?: boolean;
+  label: string;
+  options: readonly TabOption<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  className?: string;
+};
+
+/** Written in the display face with a hand-cut underline, for picking what a list shows. */
+export function Tabs<T extends string>({ heading = false, label, options, value, onChange, className }: TabsProps<T>) {
+  return (
+    <>
+      <div
+        role="group"
+        aria-label={label}
+        className={cn("no-scrollbar font-display flex gap-x-7 overflow-x-auto text-xl", className)}
+      >
+        {options.map((option) => {
+          const on = option.value === value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={on}
+              data-testid={option.testId}
+              onClick={() => onChange(option.value)}
+              className={cn(
+                "min-h-11 whitespace-nowrap border-0 bg-transparent px-0 pt-2 -outline-offset-2",
+                on ? "text-ink" : "text-muted-foreground hover:text-ink"
+              )}
+            >
+              {option.label}
+              {option.count ? `, ${option.count}` : ""}
+              <Swoosh className={on ? undefined : "invisible"} />
+            </button>
+          );
+        })}
+      </div>
+      {heading ? <h2 className="sr-only">{options.find((option) => option.value === value)?.label}</h2> : null}
+    </>
+  );
+}

@@ -1,3 +1,4 @@
+import { sequelize } from "../config/db";
 import { Op } from "sequelize";
 import {
   assertReservationTransition,
@@ -16,8 +17,10 @@ import { ReservationFulfillment } from "../models/ReservationFulfillment";
 import { ReservationItem } from "../models/ReservationItem";
 import { VendorFulfillmentSettings } from "../models/VendorFulfillmentSettings";
 import { User } from "../models/User";
+import { assertNoOpenDispute } from "./disputes/BookingDisputeService";
+import { refundService } from "./refunds/refundServiceSingleton";
+import { bookingDisputeService } from "./disputes/bookingDisputeSingleton";
 import { NotificationService } from "./NotificationService";
-import { assertNoBlockingPaymentForRenterCancel } from "./reservationPaymentGuards";
 import { LalamoveOrderService, type BookedDeliveryResult } from "./lalamove/LalamoveOrderService";
 import { PayoutService } from "./PayoutService";
 import { uploadPublicPath } from "../middleware/uploadMiddleware";
@@ -97,6 +100,12 @@ export class HandoffService {
     fulfillment[column] = this.proofStoragePath(file);
   }
 
+  /** The renter paid for the courier chosen at booking, so a later settings change doesn't apply to it. */
+  private async lalamoveSettingsFor(fulfillment: ReservationFulfillment, vendorId: number) {
+    if (fulfillment.delivery_provider !== "LALAMOVE") return null;
+    return this.lalamoveOrderService.getLalamoveSettings(vendorId);
+  }
+
   async quoteDispatch(vendorId: number, reservationId: number): Promise<{
     provider: string;
     quote: import("./lalamove/LalamoveOrderService").DispatchQuoteResult | null;
@@ -104,7 +113,7 @@ export class HandoffService {
     const reservation = await this.findReservationForVendor(reservationId, vendorId);
     const fulfillment = await this.requireFulfillment(reservation.id);
 
-    const settings = await this.lalamoveOrderService.getLalamoveSettings(vendorId);
+    const settings = await this.lalamoveSettingsFor(fulfillment, vendorId);
     if (!settings || fulfillment.outbound_method !== "DELIVERY") {
       return { provider: "MANUAL", quote: null };
     }
@@ -121,7 +130,13 @@ export class HandoffService {
     return { provider: "LALAMOVE", quote };
   }
 
-  async dispatchReservation(vendorId: number, reservationId: number, file?: Express.Multer.File): Promise<{
+  /** `byHand` skips the courier booking, for a shop that sends this one itself. */
+  async dispatchReservation(
+    vendorId: number,
+    reservationId: number,
+    file?: Express.Multer.File,
+    { byHand = false }: { byHand?: boolean } = {}
+  ): Promise<{
     reservation: Reservation;
     delivery_order: BookedDeliveryResult | null;
   }> {
@@ -132,7 +147,7 @@ export class HandoffService {
 
     // Attempt Lalamove booking when the vendor is configured for LALAMOVE delivery
     let deliveryOrder: BookedDeliveryResult | null = null;
-    const settings = await this.lalamoveOrderService.getLalamoveSettings(vendorId);
+    const settings = byHand ? null : await this.lalamoveSettingsFor(fulfillment, vendorId);
     if (settings && fulfillment.outbound_method === "DELIVERY") {
       const vendorLoc = settings.primary_location as LocationSnapshot | null;
       const renterLoc = fulfillment.outbound_location_snapshot as LocationSnapshot | null;
@@ -210,23 +225,29 @@ export class HandoffService {
 
     // Attempt Lalamove booking for the return leg
     let deliveryOrder: BookedDeliveryResult | null = null;
+    let courierFailed = false;
     const vendorId = await this.resolveVendorId(reservation.id);
     if (vendorId) {
-      const settings = await this.lalamoveOrderService.getLalamoveSettings(vendorId);
+      const settings = await this.lalamoveSettingsFor(fulfillment, vendorId);
       if (settings && fulfillment.return_method === "DELIVERY") {
         const renterLoc = fulfillment.return_location_snapshot as LocationSnapshot | null;
         const vendorLoc = settings.primary_location as LocationSnapshot | null;
         const serviceType = settings.lalamove_service_type ?? "MOTORCYCLE";
 
         if (renterLoc?.latitude && renterLoc?.longitude && vendorLoc?.latitude && vendorLoc?.longitude) {
-          // Throws on 402 or other API errors — surface to renter
-          deliveryOrder = await this.lalamoveOrderService.bookReturn(
-            reservation.id,
-            renterLoc,
-            vendorLoc,
-            serviceType,
-            Number(fulfillment.return_fee)
-          );
+          // A courier problem must not keep the costume with the renter: they and the shop arrange it instead.
+          try {
+            deliveryOrder = await this.lalamoveOrderService.bookReturn(
+              reservation.id,
+              renterLoc,
+              vendorLoc,
+              serviceType,
+              Number(fulfillment.return_fee)
+            );
+          } catch (error) {
+            courierFailed = true;
+            console.error(`Could not book the return courier for reservation ${reservation.id}`, error);
+          }
         }
       }
     }
@@ -243,7 +264,9 @@ export class HandoffService {
     if (vendorId) {
       const notificationBody = deliveryOrder
         ? `The renter initiated a return for reservation #${reservation.id} via Lalamove. You will be notified when the delivery arrives.`
-        : `The renter initiated a return for reservation #${reservation.id}.`;
+        : courierFailed
+          ? `The renter is sending back reservation #${reservation.id}, but Lalamove couldn't take the job. Message them to arrange a courier.`
+          : `The renter initiated a return for reservation #${reservation.id}.`;
       await this.notificationService.create(
         vendorId,
         "RESERVATION_FULFILLMENT_UPDATED",
@@ -278,14 +301,53 @@ export class HandoffService {
     return reservation;
   }
 
-  async completeReservation(vendorId: number, reservationId: number) {
+  /** "All good": the costume is back and fine, so the return is recorded and the booking closed together. */
+  async acceptReturn(vendorId: number, reservationId: number, file?: Express.Multer.File) {
+    await assertNoOpenDispute(reservationId);
     const reservation = await this.findReservationForVendor(reservationId, vendorId);
-    assertReservationTransition(reservation.status, "COMPLETED", "Reservation");
+    if (reservation.status === "RETURN_PENDING") {
+      await this.confirmVendorReturn(vendorId, reservationId, file);
+    }
+    return this.completeReturned(reservationId, vendorId);
+  }
 
-    reservation.status = "COMPLETED";
-    reservation.vendor_status = deriveVendorReservationStatus(reservation.status, reservation.vendor_status);
-    await reservation.save();
+  /** The costume is back but damaged: record it with the photo, then open the dispute. */
+  async reportDamage(vendorId: number, reservationId: number, message: unknown, file?: Express.Multer.File) {
+    if (!String(message ?? "").trim()) throw new Error("Tell us what's wrong");
+    const reservation = await this.findReservationForVendor(reservationId, vendorId);
+    if (reservation.status === "RETURN_PENDING") {
+      if (!file) throw new Error("Add a photo of the damage");
+      await this.confirmVendorReturn(vendorId, reservationId, file);
+    } else if (reservation.status !== "RETURNED") {
+      throw new Error("Report damage once the costume is back with you");
+    }
+    return bookingDisputeService.open(vendorId, reservationId, message);
+  }
 
+  async completeReservation(vendorId: number, reservationId: number) {
+    await this.findReservationForVendor(reservationId, vendorId);
+    return this.completeReturned(reservationId, vendorId);
+  }
+
+  /** Closes a returned booking: the deposit goes back and the shop's earnings are recorded. */
+  async completeReturned(reservationId: number, actorId: number) {
+    const { reservation, refunds } = await sequelize.transaction(async (transaction) => {
+      const reservation = await Reservation.findByPk(reservationId, { transaction, lock: transaction.LOCK.UPDATE });
+      if (!reservation) throw new Error("Reservation not found");
+      assertReservationTransition(reservation.status, "COMPLETED", "Reservation");
+      await assertNoOpenDispute(reservationId, transaction);
+      reservation.status = "COMPLETED";
+      reservation.vendor_status = deriveVendorReservationStatus(reservation.status, reservation.vendor_status);
+      await reservation.save({ transaction });
+      const refunds = await refundService.planDepositRefund(
+        reservation,
+        { reason: "RETURNED_OK", actorId },
+        transaction
+      );
+      return { reservation, refunds };
+    });
+
+    await refundService.deliver(refunds);
     await this.payoutService.syncEligibleEntries();
 
     await this.notificationService.create(
@@ -298,33 +360,7 @@ export class HandoffService {
     return reservation;
   }
 
-  async cancelReservationByRenter(userId: number, reservationId: number) {
-    const reservation = await this.findReservationForRenter(reservationId, userId);
-    if (reservation.status !== "PENDING_PAYMENT") {
-      throw new Error("Only unpaid reservations can be cancelled by the renter");
-    }
-
-    await assertNoBlockingPaymentForRenterCancel(reservation);
-    assertReservationTransition(reservation.status, "CANCELLED", "Reservation");
-
-    reservation.status = "CANCELLED";
-    reservation.vendor_status = deriveVendorReservationStatus(reservation.status, reservation.vendor_status);
-    await reservation.save();
-
-    const vendorId = await this.resolveVendorId(reservation.id);
-    if (vendorId) {
-      await this.notificationService.create(
-        vendorId,
-        "RESERVATION_CANCELLED",
-        "Reservation cancelled",
-        `Reservation #${reservation.id} was cancelled by the renter before payment completed.`
-      );
-    }
-
-    return reservation;
-  }
-
-  async getHandoffProofFileForViewer(userId: number, reservationId: number, type: string) {
+  async getHandoffProofFileForViewer(viewer: { id: number; role: string }, reservationId: number, type: string) {
     if (!isHandoffProofType(type)) {
       throw new Error("Handoff proof not found");
     }
@@ -354,11 +390,11 @@ export class HandoffService {
       throw new Error("Handoff proof not found");
     }
 
-    const isRenter = Number(reservation.user_id) === Number(userId);
+    const isRenter = Number(reservation.user_id) === Number(viewer.id);
     const items = ((reservation as any).items || []) as Array<ReservationItem & { Costume?: Costume }>;
-    const isVendor = items.some((item) => Number(item.Costume?.owner_id) === Number(userId));
+    const isVendor = items.some((item) => Number(item.Costume?.owner_id) === Number(viewer.id));
 
-    if (!isRenter && !isVendor) {
+    if (!isRenter && !isVendor && viewer.role !== "ADMIN") {
       throw new Error("Handoff proof not found");
     }
 

@@ -1,103 +1,66 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChatBubbleIcon, ChevronLeftIcon } from "@radix-ui/react-icons";
-import { toast } from "sonner";
+import { Suspense, useEffect, useState } from "react";
 
 import { ConversationThread } from "@/components/chat/ConversationThread";
+import { CostumeBanner } from "@/components/chat/CostumeBanner";
 import { CounterpartMenu } from "@/components/chat/CounterpartMenu";
+import { InboxItem } from "@/components/chat/InboxItem";
 import { MessageAvatar } from "@/components/chat/MessageAvatar";
 import { ReservationCostumePicker } from "@/components/chat/ReservationCostumePicker";
+import { CurvedHem } from "@/components/snap/art";
+import { EmptyState } from "@/components/snap/EmptyState";
+import { ArrowIcon } from "@/components/snap/icons";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { myReservations } from "@/lib/account";
 import { useAuth } from "@/lib/auth";
-import {
-  counterpartDisplayName,
-  formatActivityStatus,
-  markConversationRead,
-  openConversation
-} from "@/lib/conversations";
+import { counterpartDisplayName, formatActivityStatus, markConversationRead } from "@/lib/conversations";
 import { useMessenger } from "@/lib/MessengerContext";
-import { relativeNotificationTime } from "@/lib/notificationDisplay";
-import {
-  collectReservationPickerCostumes,
-  type ReservationPickerCostume
-} from "@/lib/reservationChatMeta";
+import { useReservationThread } from "@/lib/useReservationThread";
 import { cn } from "@/lib/utils";
-import { listVendorReservations } from "@/lib/vendor";
-
-const actionLabelClass = "text-[10px] font-semibold uppercase tracking-widest";
 
 export type ConversationInboxProps = {
   basePath: "/messages" | "/vendor/messages";
 };
 
+const LAYOUT = "shell shell-narrow grid gap-7 pb-6 pt-2 lg:grid-cols-[372px_minmax(0,1fr)] lg:pb-12";
+
 function parsePositiveInt(value: string | null): number | null {
-  if (!value) return null;
   const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed <= 0) return null;
-  return parsed;
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
-function previewText(content: string | undefined) {
-  if (!content) return "No messages yet";
-  const trimmed = content.trim();
-  if (!trimmed) return "No messages yet";
-  return trimmed;
-}
-
-function InboxSkeleton({ isVendor }: { isVendor: boolean }) {
+function InboxSkeleton() {
   return (
-    <div className={cn("min-h-screen", !isVendor && "account-page-shell")}>
-      <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-10">
-        <Skeleton className="h-3 w-40" />
-        <Skeleton className="mt-4 h-10 w-56" />
-        <Skeleton className="mt-3 h-4 w-full max-w-md" />
-        <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)]">
-          <div className="panel-card divide-y divide-border overflow-hidden">
-            {Array.from({ length: 5 }).map((_, index) => (
-              <div key={index} className="space-y-2 px-5 py-4">
-                <Skeleton className="h-4 w-32" />
-                <Skeleton className="h-3 w-full" />
-              </div>
-            ))}
-          </div>
-          <Skeleton className="h-[70vh] w-full rounded-xl" />
-        </div>
+    <div aria-busy="true" className={LAYOUT}>
+      <div className="grid content-start gap-2">
+        <h1 className="m-0 mb-2 text-[40px] leading-none sm:text-[44px]">Messages</h1>
+        {[0, 1, 2, 3].map((index) => (
+          <Skeleton key={index} className="h-[95px] rounded-[20px]" />
+        ))}
       </div>
+      <Skeleton className="hidden h-[560px] rounded-3xl lg:block" />
     </div>
   );
 }
 
-function ConversationInboxInner({ basePath }: ConversationInboxProps) {
-  const isVendor = basePath === "/vendor/messages";
+function Inbox({ basePath }: ConversationInboxProps) {
+  const asShop = basePath === "/vendor/messages";
   const { user } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
   const { inbox, refreshInbox, socketConnected } = useMessenger();
-
   const conversationId = parsePositiveInt(searchParams.get("c"));
   const reservationId = parsePositiveInt(searchParams.get("reservation"));
-
-  const [opening, setOpening] = useState(Boolean(reservationId));
-  const [inboxReady, setInboxReady] = useState(inbox.length > 0);
-  const [reservationPicker, setReservationPicker] = useState<{
-    bookingId: number;
-    costumes: ReservationPickerCostume[];
-    as: "renter" | "vendor";
-    renterUserId?: number;
-  } | null>(null);
-  const openedReservationRef = useRef<number | null>(null);
-  const inboxCountRef = useRef(inbox.length);
-  inboxCountRef.current = inbox.length;
+  const thread = useReservationThread(reservationId, user?.id, basePath);
+  const [ready, setReady] = useState(inbox.length > 0);
 
   useEffect(() => {
     let cancelled = false;
     void refreshInbox().finally(() => {
-      if (!cancelled) setInboxReady(true);
+      if (!cancelled) setReady(true);
     });
     return () => {
       cancelled = true;
@@ -119,379 +82,123 @@ function ConversationInboxInner({ basePath }: ConversationInboxProps) {
     };
   }, [conversationId, refreshInbox]);
 
-  const openInboxFromCostume = useCallback(
-    async (
-      payload: {
-        bookingId: number;
-        as: "renter" | "vendor";
-        renterUserId?: number;
-      },
-      costume: ReservationPickerCostume
-    ) => {
-      if (payload.as === "vendor") {
-        if (!payload.renterUserId || payload.renterUserId <= 0) {
-          throw new Error("Unable to open this conversation.");
-        }
-        const opened = await openConversation({
-          as: "vendor",
-          renter_user_id: payload.renterUserId,
-          reservation_id: payload.bookingId,
-          costume_id: costume.id
-        });
-        await refreshInbox();
-        router.replace(`${basePath}?c=${opened.conversation.id}`);
-        return;
-      }
-      const opened = await openConversation({
-        as: "renter",
-        vendor_user_id: costume.ownerId,
-        reservation_id: payload.bookingId,
-        costume_id: costume.id
-      });
-      await refreshInbox();
-      router.replace(`${basePath}?c=${opened.conversation.id}`);
-    },
-    [basePath, refreshInbox, router]
-  );
-
-  useEffect(() => {
-    if (!user || !reservationId) {
-      setOpening(false);
-      if (!reservationId) {
-        setReservationPicker(null);
-        openedReservationRef.current = null;
-      }
-      return;
-    }
-    const vendorOwnerId = user.id;
-    if (openedReservationRef.current === reservationId) return;
-
-    let cancelled = false;
-    openedReservationRef.current = reservationId;
-    setOpening(true);
-    setReservationPicker(null);
-
-    function failOpen() {
-      openedReservationRef.current = null;
-      setReservationPicker(null);
-      if (inboxCountRef.current === 0) {
-        toast.error("Unable to open this conversation.");
-      }
-      router.replace(basePath);
-    }
-
-    async function openFromReservation() {
-      try {
-        if (isVendor) {
-          const rows = await listVendorReservations();
-          if (cancelled) return;
-          const reservation = rows.find((row) => Number(row.id) === reservationId);
-          const renterUserId = Number(reservation?.user_id);
-          const bookingId = Number(reservation?.id);
-          if (!reservation || !Number.isFinite(renterUserId) || renterUserId <= 0 || !Number.isFinite(bookingId) || bookingId <= 0) {
-            failOpen();
-            return;
-          }
-          const costumes = collectReservationPickerCostumes(reservation.items, vendorOwnerId);
-          if (costumes.length === 0) {
-            failOpen();
-            return;
-          }
-          if (costumes.length > 1) {
-            if (cancelled) return;
-            setReservationPicker({
-              bookingId,
-              costumes,
-              as: "vendor",
-              renterUserId
-            });
-            return;
-          }
-          await openInboxFromCostume({ bookingId, as: "vendor", renterUserId }, costumes[0]);
-          return;
-        }
-
-        const rows = await myReservations();
-        if (cancelled) return;
-        const reservation = rows.find((row) => Number(row.id) === reservationId);
-        const bookingId = Number(reservation?.id);
-        if (!reservation || !Number.isFinite(bookingId) || bookingId <= 0) {
-          failOpen();
-          return;
-        }
-        const costumes = collectReservationPickerCostumes(reservation.items);
-        if (costumes.length === 0) {
-          failOpen();
-          return;
-        }
-        if (costumes.length > 1) {
-          if (cancelled) return;
-          setReservationPicker({ bookingId, costumes, as: "renter" });
-          return;
-        }
-        await openInboxFromCostume({ bookingId, as: "renter" }, costumes[0]);
-      } catch {
-        if (cancelled) return;
-        failOpen();
-      } finally {
-        if (!cancelled) setOpening(false);
-      }
-    }
-
-    void openFromReservation();
-    return () => {
-      cancelled = true;
-      openedReservationRef.current = null;
-    };
-  }, [basePath, isVendor, openInboxFromCostume, reservationId, router, user]);
-
-  const selectedRow = useMemo(
-    () => (conversationId ? inbox.find((row) => Number(row.id) === conversationId) ?? null : null),
-    [conversationId, inbox]
-  );
-
-  const emptyCopy = isVendor
-    ? "Inquiries from renters will show up here."
-    : "Browse costumes to message a house.";
-
-  async function handleReservationCostumePicked(costumeId: number) {
-    const pending = reservationPicker;
-    if (!pending) return;
-    const costume = pending.costumes.find((item) => item.id === costumeId);
-    setReservationPicker(null);
-    if (!costume) return;
-    try {
-      await openInboxFromCostume(pending, costume);
-    } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "Unable to open this conversation.");
-      router.replace(basePath);
-    }
-  }
-
   if (!user) return null;
 
-  return (
-    <div className={cn("min-h-screen", !isVendor && "account-page-shell")}>
-      <ReservationCostumePicker
-        open={Boolean(reservationPicker)}
-        items={reservationPicker?.costumes ?? []}
-        onSelect={(costumeId) => void handleReservationCostumePicked(costumeId)}
-        onClose={() => {
-          setReservationPicker(null);
-          openedReservationRef.current = null;
-          router.replace(basePath);
-        }}
-      />
-      <div className="mx-auto w-full max-w-[1200px] px-6 pb-24 pt-10">
-        <header className="relative mb-10 overflow-hidden rounded-2xl border border-border bg-card px-6 py-8 sm:px-8 sm:py-10">
-          <div
-            className="pointer-events-none absolute inset-0 notifications-hero-glow"
-            aria-hidden="true"
-          />
-          <div className="relative max-w-xl space-y-3">
-            <p className="animate-fade-up text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              {isVendor ? "House · Call board" : "Your account · House calls"}
-            </p>
-            <h1 className="animate-fade-up-delay-1 font-display text-4xl font-semibold tracking-tight text-foreground md:text-5xl">
-              Messages
-            </h1>
-            <p className="animate-fade-up-delay-2 max-w-md text-sm leading-relaxed text-muted-foreground md:text-base">
-              {isVendor
-                ? "Questions about looks and bookings land here — one thread per costume."
-                : "Talk with costume houses about looks, fittings, and bookings."}
-            </p>
-          </div>
-        </header>
-
-        {(opening || !inboxReady) && inbox.length === 0 && !conversationId ? (
-          <div className="grid gap-6 lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)]">
-            <div className="panel-card divide-y divide-border overflow-hidden">
-              {Array.from({ length: 5 }).map((_, index) => (
-                <div key={index} className="space-y-2 px-5 py-4">
-                  <Skeleton className="h-4 w-32" />
-                  <Skeleton className="h-3 w-full" />
-                </div>
-              ))}
-            </div>
-            <Skeleton className="h-[70vh] w-full rounded-xl" />
-          </div>
-        ) : inbox.length === 0 && !conversationId ? (
-          <div className="panel-card flex flex-col items-center gap-6 px-8 py-20 text-center animate-fade-up">
-            <div className="rounded-full border border-border bg-brand-gold-soft/50 p-5 text-accent-foreground/40">
-              <ChatBubbleIcon className="size-10" />
-            </div>
-            <div className="max-w-sm space-y-2">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-primary">
-                Quiet house
-              </p>
-              <p className="font-display text-2xl font-semibold text-foreground">No conversations yet</p>
-              <p className="text-sm leading-relaxed text-muted-foreground">{emptyCopy}</p>
-            </div>
-            {!isVendor ? (
-              <Link
-                href="/"
-                className={cn(buttonVariants({ size: "lg" }), "h-10 px-6 hover-snap", actionLabelClass)}
-              >
-                Browse costumes
+  if (inbox.length === 0 && !conversationId) {
+    if (thread.opening || !ready) return <InboxSkeleton />;
+    return (
+      <div className="shell shell-narrow pb-12 pt-2">
+        <h1 className="m-0 mb-5 text-[40px] leading-none sm:text-[44px]">Messages</h1>
+        <EmptyState
+          title="No messages yet"
+          action={
+            asShop ? null : (
+              <Link href="/" className={buttonVariants()}>
+                Find a costume
               </Link>
-            ) : null}
-          </div>
-        ) : (
-          <div className="grid gap-6 lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)] animate-fade-up-delay-1">
-            <aside
-              className={cn(
-                "panel-card overflow-hidden shadow-coral-hover",
-                conversationId ? "hidden lg:block" : "block"
-              )}
-            >
-              <div className="border-b border-border bg-muted/25 px-5 py-4">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-                  Threads · {inbox.length}
-                </p>
-              </div>
-              <div className="divide-y divide-border" role="list">
-                {inbox.map((row) => {
-                  const unread = row.unread_count > 0;
-                  const isActive = Number(row.id) === conversationId;
-                  const name = counterpartDisplayName(row.counterpart);
-                  const costumeTitle = row.costume?.name ?? "General";
-                  const preview = previewText(row.last_message?.content);
-                  const when = relativeNotificationTime(row.last_message?.created_at ?? row.updated_at);
-                  const activity = formatActivityStatus(row.counterpart);
+            )
+          }
+        >
+          {asShop
+            ? "When a renter asks about a costume, it shows up here."
+            : "Ask a shop anything from its costume page. The answers show up here."}
+        </EmptyState>
+      </div>
+    );
+  }
 
-                  return (
-                    <button
-                      key={row.id}
-                      type="button"
-                      role="listitem"
-                      onClick={() => router.push(`${basePath}?c=${row.id}`)}
-                      aria-current={isActive ? "page" : undefined}
-                      aria-label={
-                        unread ? `Conversation with ${name}, ${row.unread_count} unread` : `Conversation with ${name}`
-                      }
-                      className={cn(
-                        "group flex w-full items-start gap-3 px-5 py-4 text-left transition-colors",
-                        isActive && "bg-brand-coral-soft/40",
-                        !isActive && unread && "bg-muted/30",
-                        !isActive && !unread && "bg-transparent",
-                        "hover:bg-muted/45"
-                      )}
-                    >
-                      <MessageAvatar
-                        name={name}
-                        avatarUrl={row.counterpart.avatar_url}
-                        isOnline={row.counterpart.is_online}
-                        size="md"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-3">
-                          <p
-                            className={cn(
-                              "truncate text-sm text-foreground",
-                              unread ? "font-semibold" : "font-medium text-foreground/80"
-                            )}
-                          >
-                            {name}
-                          </p>
-                          {when ? (
-                            <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">{when}</span>
-                          ) : null}
-                        </div>
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground">{costumeTitle}</p>
-                        <p className="mt-1 truncate text-xs text-muted-foreground">{preview}</p>
-                        <p className="mt-1 text-[10px] text-muted-foreground">{activity}</p>
-                      </div>
-                      {unread ? (
-                        <span
-                          aria-hidden="true"
-                          className="mt-0.5 flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-bold tabular-nums text-primary-foreground"
-                        >
-                          {row.unread_count > 9 ? "9+" : row.unread_count}
-                        </span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
-            </aside>
+  const row = conversationId ? (inbox.find((item) => Number(item.id) === conversationId) ?? null) : null;
+  const name = counterpartDisplayName(row?.counterpart);
 
-            <div className={cn(!conversationId && "hidden lg:block")}>
-              {conversationId ? (
-                <div className="space-y-4">
-                  <button
-                    type="button"
-                    onClick={() => router.push(basePath)}
-                    className={cn(
-                      "inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground lg:hidden",
-                      actionLabelClass
-                    )}
-                  >
-                    <ChevronLeftIcon className="size-3.5" />
-                    All messages
-                  </button>
-                  <div className="panel-card flex h-[min(70vh,40rem)] min-h-[24rem] flex-col overflow-hidden shadow-coral">
-                    {selectedRow ? (
-                      <header className="flex items-center gap-2 border-b border-border px-4 py-3">
-                        <CounterpartMenu counterpart={selectedRow.counterpart} className="min-w-0 flex-1">
-                          <MessageAvatar
-                            name={counterpartDisplayName(selectedRow.counterpart)}
-                            avatarUrl={selectedRow.counterpart.avatar_url}
-                            isOnline={selectedRow.counterpart.is_online}
-                            size="md"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <h2 className="truncate font-display text-xl font-semibold text-foreground md:text-2xl">
-                              {counterpartDisplayName(selectedRow.counterpart)}
-                            </h2>
-                            <p className="truncate text-xs text-muted-foreground">
-                              {formatActivityStatus(selectedRow.counterpart)}
-                            </p>
-                          </div>
-                        </CounterpartMenu>
-                      </header>
-                    ) : (
-                      <header className="border-b border-border px-4 py-3">
-                        <h2 className="font-display text-xl font-semibold text-foreground md:text-2xl">Conversation</h2>
-                      </header>
-                    )}
-                    <ConversationThread
-                      key={conversationId}
-                      conversationId={conversationId}
-                      currentUserId={user.id}
-                      counterpartName={counterpartDisplayName(selectedRow?.counterpart, "Conversation")}
-                      counterpart={selectedRow?.counterpart}
-                      density="inbox"
-                      costume={selectedRow?.costume ?? null}
-                      costumeId={selectedRow?.costume?.id ?? selectedRow?.costume_id ?? null}
-                      reservationId={reservationId}
-                      pausePoll={socketConnected}
-                    />
-                  </div>
-                </div>
+  return (
+    <div className={LAYOUT}>
+      <ReservationCostumePicker
+        open={thread.costumes.length > 0}
+        items={thread.costumes}
+        onSelect={thread.pick}
+        onClose={thread.dismiss}
+      />
+      <aside className={cn("min-w-0", conversationId && "hidden lg:block")}>
+        <h1 className="m-0 mb-4 text-[40px] leading-none sm:text-[44px]">Messages</h1>
+        <div role="list" className="grid gap-1 lg:max-h-[calc(100dvh-220px)] lg:min-h-[480px] lg:content-start lg:overflow-y-auto">
+          {inbox.map((item) => (
+            <InboxItem
+              key={item.id}
+              row={item}
+              userId={user.id}
+              active={Number(item.id) === conversationId}
+              onOpen={() => router.push(`${basePath}?c=${item.id}`)}
+            />
+          ))}
+        </div>
+      </aside>
+      {conversationId ? (
+        <section
+          aria-label={`Chat with ${name}`}
+          className="flex h-[calc(100dvh-196px)] min-h-[420px] min-w-0 flex-col gap-4 lg:h-[calc(100dvh-170px)] lg:min-h-[560px]"
+        >
+          <div className="overflow-hidden rounded-3xl bg-ink text-white">
+            <div className="flex items-center gap-1 py-1.5 pl-2 pr-3 lg:pl-3">
+              <button
+                type="button"
+                aria-label="All messages"
+                onClick={() => router.push(basePath)}
+                className="grid size-11 shrink-0 place-items-center border-0 bg-transparent p-0 lg:hidden"
+              >
+                <ArrowIcon back className="size-6" />
+              </button>
+              {row ? (
+                <CounterpartMenu counterpart={row.counterpart} className="min-w-0 flex-1">
+                  <MessageAvatar
+                    name={name}
+                    avatarUrl={row.counterpart.avatar_url}
+                    isOnline={row.counterpart.is_online}
+                    size="md"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <strong className="block truncate leading-tight">{name}</strong>
+                    <span className="block truncate text-[15px] leading-tight text-on-ink">
+                      {formatActivityStatus(row.counterpart)}
+                    </span>
+                  </span>
+                </CounterpartMenu>
               ) : (
-                <div className="panel-card flex min-h-[70vh] flex-col items-center justify-center gap-3 px-8 py-20 text-center">
-                  <div className="rounded-full border border-border bg-muted/40 p-5 text-muted-foreground/40">
-                    <ChatBubbleIcon className="size-8" />
-                  </div>
-                  <p className="font-display text-2xl font-semibold text-foreground">Select a conversation</p>
-                  <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
-                    Choose a thread from the list to keep chatting.
-                  </p>
-                </div>
+                <strong className="px-2 py-2.5">Your conversation</strong>
               )}
             </div>
+            {row?.costume ? <CostumeBanner costume={row.costume} /> : null}
           </div>
-        )}
-      </div>
+          <ConversationThread
+            key={conversationId}
+            conversationId={conversationId}
+            currentUserId={user.id}
+            counterpartName={name}
+            counterpart={row?.counterpart}
+            density="inbox"
+            costumeId={row?.costume?.id ?? row?.costume_id ?? null}
+            reservationId={reservationId}
+            pausePoll={socketConnected}
+            placeholder={asShop ? "Write to the renter" : "Write to the shop"}
+          />
+        </section>
+      ) : (
+        <div className="hidden min-h-[560px] place-content-center rounded-3xl bg-tile p-10 text-center lg:grid">
+          <p className="font-display m-0 text-[30px]">Pick a conversation</p>
+        </div>
+      )}
     </div>
   );
 }
 
 export function ConversationInbox({ basePath }: ConversationInboxProps) {
-  const isVendor = basePath === "/vendor/messages";
   return (
-    <Suspense fallback={<InboxSkeleton isVendor={isVendor} />}>
-      <ConversationInboxInner basePath={basePath} />
-    </Suspense>
+    <>
+      <CurvedHem tone={basePath === "/vendor/messages" ? "ink" : "coral"} />
+      <main>
+        <Suspense fallback={<InboxSkeleton />}>
+          <Inbox basePath={basePath} />
+        </Suspense>
+      </main>
+    </>
   );
 }

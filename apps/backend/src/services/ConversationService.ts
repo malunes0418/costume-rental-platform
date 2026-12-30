@@ -26,6 +26,7 @@ import { CostumeImage } from "../models/CostumeImage";
 import { Message } from "../models/Message";
 import { Reservation } from "../models/Reservation";
 import { User } from "../models/User";
+import { VendorProfile } from "../models/VendorProfile";
 
 const MESSAGE_MAX_LENGTH = 2000;
 
@@ -100,6 +101,7 @@ export type InboxRow = {
 };
 
 const COUNTERPART_ATTRIBUTES = ["id", "name", "avatar_url", "last_active_at"] as const;
+const SHOP_NAME = { model: VendorProfile, attributes: ["business_name"], required: false };
 
 type CostumeWithImages = CostumeForSummary & {
   owner_id?: number | string | null;
@@ -182,7 +184,8 @@ export class ConversationService {
     assertNotSelf(renterUserId, vendorUserId);
 
     const counterpart = await User.findByPk(counterpartUserId, {
-      attributes: [...COUNTERPART_ATTRIBUTES]
+      attributes: [...COUNTERPART_ATTRIBUTES],
+      include: [SHOP_NAME]
     });
     if (!counterpart) {
       throw new Error("User not found");
@@ -224,7 +227,7 @@ export class ConversationService {
       order: [["updated_at", "DESC"]],
       include: [
         { model: User, as: "renter", attributes: [...COUNTERPART_ATTRIBUTES] },
-        { model: User, as: "vendor", attributes: [...COUNTERPART_ATTRIBUTES] },
+        { model: User, as: "vendor", attributes: [...COUNTERPART_ATTRIBUTES], include: [SHOP_NAME] },
         { model: Costume, as: "costume", include: [{ model: CostumeImage }] }
       ]
     });
@@ -237,7 +240,8 @@ export class ConversationService {
       if (!counterpart) {
         counterpart =
           ((await User.findByPk(counterpartId, {
-            attributes: [...COUNTERPART_ATTRIBUTES]
+            attributes: [...COUNTERPART_ATTRIBUTES],
+            include: [SHOP_NAME]
           })) as User | null) ?? undefined;
       }
 
@@ -323,7 +327,8 @@ export class ConversationService {
     const isRenter = asNumber(conversation.renter_user_id) === asNumber(userId);
     const counterpartId = isRenter ? conversation.vendor_user_id : conversation.renter_user_id;
     const counterpart = await User.findByPk(counterpartId, {
-      attributes: [...COUNTERPART_ATTRIBUTES]
+      attributes: [...COUNTERPART_ATTRIBUTES],
+      include: [SHOP_NAME]
     });
     const costume = await this.loadCostumeSummary(asNumberOrNull(conversation.costume_id));
     return {

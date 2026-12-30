@@ -1,10 +1,16 @@
 import fs from "fs";
 import path from "path";
-import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+
+export const API = process.env.E2E_API_URL || "http://localhost:4000";
+const PAYMONGO = process.env.E2E_PAYMONGO_URL || "http://localhost:4010";
 
 export const ACCOUNTS = {
   renter: { email: "customer1@example.com", password: "password123" },
+  /** Gets paid straight into its own account, and checks receipts. */
   vendor: { email: "vendor1@example.com", password: "password123" },
+  /** Gets paid through SnapCos and PayMongo. */
+  paidShop: { email: "vendor2@example.com", password: "password123" },
   admin: { email: "admin@admin.com", password: "admin" },
   pendingVendor: { email: "vendor13@example.com", password: "password123" }
 } as const;
@@ -28,144 +34,114 @@ export async function loginViaUi(page: Page, email: string, password: string) {
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
 }
 
-export async function apiLogin(request: APIRequestContext, email: string, password: string) {
-  const response = await request.post("http://localhost:4000/api/auth/login", {
-    data: { email, password }
-  });
-  if (!response.ok()) {
-    throw new Error(`API login failed for ${email}: ${response.status()} ${await response.text()}`);
-  }
-  return response;
-}
-
 export function ensureAuthDir() {
   fs.mkdirSync(AUTH_DIR, { recursive: true });
 }
 
-const DATE_LOCALE = "en-US";
-const VENDOR1_USER_ID = 2;
+/** The seeded costumes each spec books, so two specs never fight over the same dates. */
+export const COSTUMES = {
+  raiden: { id: 1, name: "Raiden Shogun", shop: "Alice's Wardrobe" },
+  harry: { id: 13, name: "Harry Potter Robes", shop: "Alice's Wardrobe" },
+  mandalorian: { id: 25, name: "Mandalorian Armor", shop: "Alice's Wardrobe" },
+  miles: { id: 2, name: "Spider-Man Miles Morales", shop: "Cosplay Crafters" },
+  captain: { id: 14, name: "Captain America", shop: "Cosplay Crafters" },
+  deadpool: { id: 26, name: "Deadpool Mercenary", shop: "Cosplay Crafters" }
+} as const;
 
-export function futureRange(daysOut = 21, length = 2) {
-  const start = new Date();
-  start.setDate(start.getDate() + daysOut);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(end.getDate() + length);
-  return { start, end };
+type SeedCostume = (typeof COSTUMES)[keyof typeof COSTUMES];
+
+/** A day counted from today in Manila, where every booking is dated. */
+export function manilaDay(daysOut: number) {
+  return new Date(Date.now() + 8 * 3_600_000 + daysOut * 86_400_000).toISOString().slice(0, 10);
 }
 
-async function selectCalendarDay(page: Page, date: Date) {
-  const calendar = page.locator("[data-slot=calendar]");
-  await expect(calendar).toBeVisible();
-
-  const targetMonth = date.toLocaleDateString(DATE_LOCALE, { month: "long", year: "numeric" });
-  for (let i = 0; i < 3; i++) {
-    if (await calendar.getByText(targetMonth).isVisible()) break;
-    await calendar.getByRole("button", { name: /next month/i }).click();
+export async function pickWearDay(page: Page, daysOut: number) {
+  const panel = page.locator("#book");
+  const day = panel.locator(`[data-day="${manilaDay(daysOut)}"]`);
+  for (let i = 0; i < 12 && !(await day.isVisible()); i++) {
+    await panel.getByRole("button", { name: "Next month" }).click();
   }
-
-  await calendar.locator(`[data-day="${date.toLocaleDateString(DATE_LOCALE)}"]`).click();
+  await day.click();
+  await expect(day).toHaveAttribute("aria-pressed", "true");
 }
 
-export async function pickRentalDates(page: Page, daysOut = 21) {
-  const { start, end } = futureRange(daysOut);
+export type Booking = {
+  id: number;
+  status: string;
+  total_price: string;
+  deposit_amount: string;
+  deposit_status: string;
+  items?: Array<{ costume_id: number }>;
+  refunds?: Array<{ purpose: string; status: string; amount: string }>;
+};
 
-  await page.getByRole("button", { name: "Start date" }).click();
-  await selectCalendarDay(page, start);
-  await page.getByRole("button", { name: "End date" }).click();
-  await selectCalendarDay(page, end);
+export async function renterReservations(page: Page): Promise<Booking[]> {
+  const response = await page.request.get(`${API}/api/reservations/my`);
+  expect(response.ok(), `GET /api/reservations/my: ${response.status()}`).toBeTruthy();
+  return (await response.json()) as Booking[];
 }
 
-export async function firstActiveCostumeId(page: Page): Promise<number> {
-  const response = await page.request.get("http://localhost:4000/api/costumes?page=1");
-  const body = (await response.json()) as { data: Array<{ id: number }> };
-  const match = body.data?.[0];
-  if (!match) throw new Error("No costumes in GET /api/costumes data[]");
-  return Number(match.id);
+/** The newest booking of a costume. */
+export async function bookingOf(page: Page, costume: SeedCostume): Promise<Booking> {
+  const found = (await renterReservations(page))
+    .filter((row) => row.items?.some((item) => Number(item.costume_id) === costume.id))
+    .sort((a, b) => b.id - a.id)[0];
+  expect(found, `a booking of ${costume.name}`).toBeTruthy();
+  return found;
 }
 
-export async function vendorCostumeIds(page: Page, ownerId = VENDOR1_USER_ID): Promise<number[]> {
-  const response = await page.request.get("http://localhost:4000/api/costumes?page=1&pageSize=50");
-  const body = (await response.json()) as { data: Array<{ id: number; owner_id?: number }> };
-  const ids = (body.data || [])
-    .filter((row) => Number(row.owner_id) === ownerId)
-    .map((row) => Number(row.id));
-  if (ids.length === 0) {
-    throw new Error(`No costumes for owner_id=${ownerId} in GET /api/costumes`);
-  }
-  return ids;
+/** Picks a day on the costume's page and adds it to the cart in one tap. */
+export async function addToCart(page: Page, costume: SeedCostume, daysOut: number) {
+  await page.goto(`/costumes/${costume.id}`);
+  await expect(page.getByTestId("costume-name")).toHaveText(costume.name);
+  await pickWearDay(page, daysOut);
+  await page.getByTestId("reserve-cta").click();
+  await expect(page.getByRole("link", { name: /in your cart/i })).toBeVisible();
 }
 
-export async function renterReservations(
-  page: Page
-): Promise<Array<{ id: number; status: string; items?: Array<{ costume_id: number }> }>> {
-  const response = await page.request.get("http://localhost:4000/api/reservations/my");
-  if (!response.ok()) {
-    throw new Error(`GET /api/reservations/my failed: ${response.status()} ${await response.text()}`);
-  }
-  const body: unknown = await response.json();
-  if (!Array.isArray(body)) {
-    throw new Error("GET /api/reservations/my did not return a raw array");
-  }
-  return body as Array<{ id: number; status: string; items?: Array<{ costume_id: number }> }>;
+async function startPaying(page: Page, costume: SeedCostume) {
+  await page.goto("/cart");
+  await page.getByRole("region", { name: costume.shop, exact: true }).getByTestId("cart-checkout").click();
 }
 
-export async function bookableVendorCostumeIds(page: Page): Promise<number[]> {
-  const [vendorIds, reservations] = await Promise.all([vendorCostumeIds(page), renterReservations(page)]);
-  const inCart = new Set(
-    reservations
-      .filter((row) => row.status === "CART")
-      .flatMap((row) => (row.items ?? []).map((item) => Number(item.costume_id)))
-  );
-  const available = vendorIds.filter((id) => !inCart.has(id));
-  return available.length > 0 ? available : vendorIds;
-}
-
-async function chooseSavedLocationIfAsked(dialog: Locator, page: Page) {
-  const savedLocation = dialog.getByRole("button", { name: /saved location/i });
-  if (!(await savedLocation.isVisible())) return;
-  await savedLocation.click();
-  const trigger = dialog.locator("[data-slot=select-trigger]").first();
-  if (!(await trigger.isVisible())) return;
-  const value = (await trigger.innerText()).trim();
-  if (!value || /choose location/i.test(value)) {
-    await trigger.click();
-    await page.getByRole("option").first().click();
-  }
-}
-
-export async function completeReservationWizard(page: Page) {
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible();
-  const confirm = dialog.getByRole("button", { name: /confirm reservation|add to cart/i });
-
-  for (let step = 0; step < 4; step++) {
-    if (await confirm.isVisible()) break;
-    await chooseSavedLocationIfAsked(dialog, page);
-    await dialog.getByRole("button", { name: /^next$/i }).click();
-    await expect(confirm.or(dialog.getByRole("button", { name: /^next$/i }))).toBeVisible();
-  }
-
-  await expect(confirm).toBeVisible();
-  await confirm.click();
-  await expect(page.getByText(/added to cart|already in your cart/i).first()).toBeVisible();
-  await expect(dialog).toBeHidden();
-}
-
-export async function checkoutCartWithProof(page: Page) {
-  const toast = page.locator("[data-sonner-toast]").first();
-  if (await toast.isVisible()) await toast.click();
-
-  const checkout = page.locator('[data-testid="cart-checkout"]:not([disabled])').first();
-  try {
-    await expect(checkout).toBeVisible({ timeout: 8_000 });
-  } catch {
-    await page.getByRole("button", { name: /open cart/i }).click();
-    await expect(checkout).toBeVisible();
-  }
-  await checkout.click();
+/** Pays a shop's own account and shows the receipt. */
+export async function payWithReceipt(page: Page, costume: SeedCostume) {
+  await startPaying(page, costume);
   await page.getByTestId("payment-proof-input").setInputFiles(pngFile());
   await page.getByTestId("payment-proof-submit").click();
-  // Sonner keeps an empty role="alert" live region; do not treat that as payment failure.
   await expect(page.getByTestId("checkout-success")).toBeVisible();
+  return bookingOf(page, costume);
+}
+
+/** Pays on the stand-in for PayMongo's page. */
+export async function payWithPayMongo(page: Page, costume: SeedCostume) {
+  await startPaying(page, costume);
+  await expect(page.getByRole("heading", { name: "Test payment page" })).toBeVisible();
+  await page.getByRole("button", { name: "Pay" }).click();
+  await expect(page.getByRole("heading", { name: /it's paid/i })).toBeVisible();
+  return bookingOf(page, costume);
+}
+
+/** What PayMongo was asked to send back so far, in centavos. */
+export async function payMongoRefunds(page: Page): Promise<Array<{ amount: number; status: string }>> {
+  const response = await page.request.get(`${PAYMONGO}/_test/refunds`);
+  return (await response.json()) as Array<{ amount: number; status: string }>;
+}
+
+export async function setDeposits(adminPage: Page, on: boolean) {
+  await adminPage.goto("/admin/settings");
+  const box = adminPage.getByRole("checkbox", { name: /charge deposits at checkout/i });
+  await expect(box).toBeVisible();
+  if ((await box.isChecked()) === on) return;
+  await box.click();
+  await adminPage.getByRole("button", { name: /^save/i }).click();
+  await expect(adminPage.getByText(/^saved/i).first()).toBeVisible();
+}
+
+/** Fills in the photo step that is open. */
+export async function sendSnap(page: Page) {
+  const dialog = page.getByRole("dialog");
+  await dialog.getByTestId("snap-input").setInputFiles(pngFile("snap.png"));
+  await dialog.getByTestId("snap-submit").click();
+  await expect(dialog).toBeHidden();
 }

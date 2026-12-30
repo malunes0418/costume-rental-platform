@@ -85,11 +85,13 @@ describe("PayMongoClient", () => {
 
     const result = await client.ensurePaidWebhook(callbackUrl);
 
-    expect(result).toEqual({ created: true, secretKey: "whsk_new" });
+    expect(result).toEqual({ created: true, secretKey: "whsk_new", missingEvents: [] });
     const posts = fetchImpl.mock.calls.filter((call) => (call[1] as RequestInit).method === "POST");
     expect(posts[0]?.[0]).toBe("https://api.paymongo.com/v1/webhooks");
     expect(JSON.parse(String((posts[0]?.[1] as RequestInit).body)).data.attributes.events).toEqual([
-      "checkout_session.payment.paid"
+      "checkout_session.payment.paid",
+      "payment.refunded",
+      "payment.refund.updated"
     ]);
   });
 
@@ -104,7 +106,11 @@ describe("PayMongoClient", () => {
 
     const result = await client.ensurePaidWebhook(callbackUrl);
 
-    expect(result).toEqual({ created: false, secretKey: "" });
+    expect(result).toEqual({
+      created: false,
+      secretKey: "",
+      missingEvents: ["payment.refunded", "payment.refund.updated"]
+    });
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });

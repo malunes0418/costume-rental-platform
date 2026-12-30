@@ -15,7 +15,6 @@ import { useJsApiLoader } from "@react-google-maps/api";
 import { Loader2, MapPin, Search } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 
 const PLACES_LIBRARIES: ("places")[] = ["places"];
@@ -108,8 +107,8 @@ function mapPlaceToFields(place: google.maps.places.PlaceResult): ResolvedAddres
 export function AddressAutocompleteInput({
   onResolved,
   className,
-  label = "Search address",
-  placeholder = "Start typing a street, building, or landmark…",
+  label = "Find the address",
+  placeholder = "Street, building or landmark",
   defaultQuery = "",
 }: AddressAutocompleteInputProps) {
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "";
@@ -288,10 +287,10 @@ export function AddressAutocompleteInput({
   }
 
   const helperText = useMemo(() => {
-    if (loadError) return "Google Places failed to load. Enter the address manually instead.";
+    if (loadError) return "Address search isn't loading. Type the address in yourself.";
     if (!apiKey) return null;
-    if (!isLoaded) return "Loading address search…";
-    return "Philippines addresses only. Pick a suggestion to pin coordinates for live delivery quotes.";
+    if (!isLoaded) return "Getting address search ready";
+    return "Pick a match so the courier's price is exact.";
   }, [apiKey, isLoaded, loadError]);
 
   if (!apiKey) {
@@ -304,7 +303,7 @@ export function AddressAutocompleteInput({
           <ul
             id={listboxId}
             role="listbox"
-            className="fixed z-[130] max-h-60 overflow-auto rounded-xl border border-border bg-card shadow-lg"
+            className="fixed z-[130] max-h-60 overflow-auto rounded-2xl bg-white p-2 shadow-[var(--shadow-pop)]"
             style={{
               top: menuBox.top,
               left: menuBox.left,
@@ -316,18 +315,18 @@ export function AddressAutocompleteInput({
                 <button
                   type="button"
                   className={cn(
-                    "flex w-full items-start gap-2 px-3 py-2.5 text-left text-sm transition-colors",
-                    index === activeIndex ? "bg-muted" : "hover:bg-muted/70"
+                    "flex w-full items-start gap-2.5 rounded-xl border-0 px-3 py-2.5 text-left",
+                    index === activeIndex ? "bg-tile" : "bg-transparent hover:bg-tile"
                   )}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => resolvePlace(prediction)}
                 >
-                  <MapPin className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                  <MapPin className="mt-1 size-4 shrink-0" />
                   <span>
-                    <span className="block font-medium text-foreground">
+                    <span className="block font-semibold">
                       {prediction.structured_formatting.main_text}
                     </span>
-                    <span className="block text-xs text-muted-foreground">
+                    <span className="block text-[15px] text-muted-foreground">
                       {prediction.structured_formatting.secondary_text}
                     </span>
                   </span>
@@ -340,11 +339,14 @@ export function AddressAutocompleteInput({
       : null;
 
   return (
-    <div className={cn("space-y-2", className)}>
-      <Label className="text-xs uppercase tracking-widest text-muted-foreground">{label}</Label>
+    <div className={className}>
+      <label htmlFor={`${listboxId}-input`} className="mb-[7px] block font-bold">
+        {label}
+      </label>
       <div ref={inputWrapRef} className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Search className="pointer-events-none absolute left-[18px] top-1/2 size-5 -translate-y-1/2" />
         <Input
+          id={`${listboxId}-input`}
           value={query}
           onChange={(event) => handleQueryChange(event.target.value)}
           onKeyDown={handleKeyDown}
@@ -360,18 +362,18 @@ export function AddressAutocompleteInput({
           aria-expanded={open}
           aria-controls={listboxId}
           aria-autocomplete="list"
-          className="h-11 rounded-xl border-border bg-background pl-10 pr-10"
+          className="px-12"
           autoComplete="off"
         />
         {(isSearching || isResolving) && (
-          <Loader2 className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+          <Loader2 className="absolute right-[18px] top-1/2 size-5 -translate-y-1/2 animate-spin text-muted-foreground" />
         )}
       </div>
 
       {suggestionList}
 
-      {helperText ? <p className="text-xs text-muted-foreground">{helperText}</p> : null}
-      {error ? <p className="text-xs text-destructive">{error}</p> : null}
+      {helperText ? <p className="m-0 mt-1.5 text-[15px] text-muted-foreground">{helperText}</p> : null}
+      {error ? <p role="alert" className="m-0 mt-1.5 text-[15px] font-bold text-danger">{error}</p> : null}
 
       <div ref={attributionRef} className="hidden" aria-hidden="true" />
     </div>

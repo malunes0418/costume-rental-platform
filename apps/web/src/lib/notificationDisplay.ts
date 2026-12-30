@@ -1,72 +1,41 @@
+import { manilaToday, snapTime } from "./wearDate";
+
 export function relativeNotificationTime(iso?: string): string {
   if (!iso) return "";
 
-  const diff = Date.now() - new Date(iso).getTime();
-  const minutes = Math.floor(diff / 60_000);
-
+  const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
   if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes}m ago`;
-
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
-
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} hr ago`;
+  return snapTime(iso, manilaToday()) ?? "";
 }
 
-export function fullNotificationDate(iso?: string): string {
-  if (!iso) return "No timestamp";
+/** Types that are always about someone renting from your shop. */
+const SHOP_TYPES = new Set([
+  "PAYMENT_PROOF_UPLOADED",
+  "SURCHARGE_PAYMENT_PROOF_UPLOADED",
+  "SURCHARGE_PAYMENT_APPROVED",
+  "RESERVATION_CHECKED_OUT",
+  "RESERVATION_VENDOR_REVIEW",
+  "REFUND_TO_SEND"
+]);
 
-  return new Date(iso).toLocaleString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
+const TEAM_PAGES: [RegExp, string][] = [
+  [/REFUND/, "/admin/refunds"],
+  [/DISPUTE/, "/admin/disputes"]
+];
 
-export function notificationTypeLabel(type: string): string {
-  return type.replace(/_/g, " ").replace(/\b\w/g, (character) => character.toUpperCase());
-}
+type Reader = { role?: string; vendor_status?: string } | null;
 
-export function getNotificationTypeMeta(type: string) {
-  const normalized = type.toLowerCase();
-
-  if (normalized.includes("payment") || normalized.includes("surcharge")) {
-    return {
-      label: notificationTypeLabel(type),
-      chipClassName: "border-accent/35 bg-brand-gold-soft text-accent-foreground",
-      tone: "gold" as const,
-    };
+/** Where a notification takes you, or null when there is nothing to open. */
+export function notificationHref(type: string, reader: Reader): string | null {
+  if (reader?.role === "ADMIN") return TEAM_PAGES.find(([kind]) => kind.test(type))?.[1] ?? "/admin";
+  const isShop = reader?.vendor_status === "APPROVED";
+  const shopSide = isShop && SHOP_TYPES.has(type);
+  if (/^SHOP_/.test(type)) return isShop ? "/vendor" : "/vendor/apply";
+  if (/MESSAGE/.test(type) && !/DISPUTE/.test(type)) return isShop ? "/vendor/messages" : "/messages";
+  if (/RESERVATION|PAYMENT|REFUND|SURCHARGE|DISPUTE|RETURN/.test(type)) {
+    return shopSide ? "/vendor/reservations" : "/reservations";
   }
-
-  if (
-    normalized.includes("reservation") ||
-    normalized.includes("booking") ||
-    normalized.includes("delivery") ||
-    normalized.includes("return")
-  ) {
-    return {
-      label: notificationTypeLabel(type),
-      chipClassName: "border-primary/30 bg-brand-coral-soft text-primary",
-      tone: "coral" as const,
-    };
-  }
-
-  if (normalized.includes("vendor") || normalized.includes("review")) {
-    return {
-      label: notificationTypeLabel(type),
-      chipClassName: "border-border bg-muted/60 text-foreground",
-      tone: "neutral" as const,
-    };
-  }
-
-  return {
-    label: notificationTypeLabel(type),
-    chipClassName: "border-border bg-muted/40 text-muted-foreground",
-    tone: "neutral" as const,
-  };
+  return null;
 }

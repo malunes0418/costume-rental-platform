@@ -1,6 +1,5 @@
-import path from "path";
 import { Request, Response } from "express";
-import { env } from "../config/env";
+import { resolveUploadAbsolutePath } from "../utils/fileStorage";
 import { ReservationService } from "../services/ReservationService";
 import { VendorService } from "../services/VendorService";
 import {
@@ -139,11 +138,11 @@ export class ReservationController {
   async handoffProof(req: Request, res: Response) {
     try {
       const proofPath = await reservationService.getHandoffProofFileForViewer(
-        req.user!.id,
+        req.user!,
         Number(req.params.id),
         String(req.params.type)
       );
-      res.sendFile(path.basename(proofPath), { root: env.fileUploadDir });
+      res.sendFile(resolveUploadAbsolutePath(proofPath));
     } catch (e: unknown) {
       ApiResponse.failFromError(res, e, 404);
     }

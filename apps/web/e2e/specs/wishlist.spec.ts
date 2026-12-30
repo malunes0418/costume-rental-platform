@@ -1,28 +1,22 @@
 import { test, expect } from "../fixtures/auth";
-import { vendorCostumeIds } from "../helpers/seed";
+import { COSTUMES } from "../helpers/seed";
 
-test("renter can add a costume to the wishlist", async ({ renterPage }) => {
-  const costumeIds = await vendorCostumeIds(renterPage);
-  let savedId: number | null = null;
-
-  for (const id of costumeIds) {
-    await renterPage.goto(`/costumes/${id}`);
-    await expect(renterPage.getByTestId("reserve-cta")).toBeVisible();
-
-    const save = renterPage.getByRole("button", { name: "Save to wishlist" }).first();
-    const remove = renterPage.getByRole("button", { name: "Remove from wishlist" }).first();
-    await expect(save.or(remove)).toBeVisible();
-    if (await save.isVisible()) {
-      await save.click();
-      await expect(renterPage.getByText("Saved to wishlist.")).toBeVisible();
-      savedId = id;
-      break;
-    }
+test("renter saves a costume and finds it again", async ({ renterPage }) => {
+  const { id, name } = COSTUMES.raiden;
+  const loaded = renterPage.waitForResponse((res) => res.url().endsWith("/api/wishlist") && res.ok());
+  await renterPage.goto(`/costumes/${id}`);
+  await loaded;
+  const save = renterPage.getByRole("button", { name: "Save it" });
+  const saved = renterPage.getByRole("button", { name: "Saved", exact: true });
+  await expect(save.or(saved)).toBeVisible();
+  // The demo data may have saved it already.
+  if (await saved.isVisible()) {
+    await saved.click();
+    await expect(save).toBeVisible();
   }
-
-  expect(savedId, "expected a costume whose wishlist button still says Save").toBeTruthy();
+  await save.click();
+  await expect(saved).toBeVisible();
 
   await renterPage.goto("/wishlist");
-  await expect(renterPage.locator(`a[href="/costumes/${savedId}"]`).first()).toBeVisible();
-  await expect(renterPage.getByText("Nothing saved yet")).toHaveCount(0);
+  await expect(renterPage.getByRole("main").getByRole("link", { name: new RegExp(name) }).first()).toBeVisible();
 });

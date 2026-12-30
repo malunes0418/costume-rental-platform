@@ -5,6 +5,7 @@ import type {
   LocationSnapshot,
   ReservationFulfillmentApprovalStatus
 } from "../domain/fulfillment";
+import type { DeliveryProvider } from "./VendorFulfillmentSettings";
 
 export interface ReservationFulfillmentAttributes {
   id: number;
@@ -24,6 +25,7 @@ export interface ReservationFulfillmentAttributes {
   outbound_fee: number;
   return_fee: number;
   return_fee_is_estimate: boolean;
+  delivery_provider: DeliveryProvider;
   outside_service_area: boolean;
   vendor_approval_status: ReservationFulfillmentApprovalStatus;
   vendor_approval_note?: string | null;
@@ -54,6 +56,7 @@ export interface ReservationFulfillmentCreationAttributes
     | "return_window_start"
     | "return_window_end"
     | "return_fee_is_estimate"
+    | "delivery_provider"
     | "vendor_approval_note"
     | "outbound_dispatched_at"
     | "outbound_dispatch_proof_url"
@@ -86,6 +89,7 @@ export class ReservationFulfillment
   public outbound_fee!: number;
   public return_fee!: number;
   public return_fee_is_estimate!: boolean;
+  public delivery_provider!: DeliveryProvider;
   public outside_service_area!: boolean;
   public vendor_approval_status!: ReservationFulfillmentApprovalStatus;
   public vendor_approval_note!: string | null;
@@ -120,6 +124,7 @@ ReservationFulfillment.init(
     outbound_fee: { type: DataTypes.DECIMAL(10, 2), allowNull: false, defaultValue: 0 },
     return_fee: { type: DataTypes.DECIMAL(10, 2), allowNull: false, defaultValue: 0 },
     return_fee_is_estimate: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
+    delivery_provider: { type: DataTypes.ENUM("MANUAL", "LALAMOVE"), allowNull: false, defaultValue: "MANUAL" },
     outside_service_area: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
     vendor_approval_status: {
       type: DataTypes.ENUM("PENDING_VENDOR_REVIEW", "APPROVED", "REJECTED"),

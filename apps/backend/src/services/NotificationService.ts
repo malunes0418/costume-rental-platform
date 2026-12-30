@@ -3,6 +3,7 @@ import { env } from "../config/env";
 import { mailer } from "../config/mailer";
 import { Notification } from "../models/Notification";
 import { User } from "../models/User";
+import { UserNotificationPreferences } from "../models/UserNotificationPreferences";
 
 export function shouldAttemptNotificationEmail(host: string) {
   return !/(^|\.)example\.com$/i.test(host);
@@ -19,6 +20,16 @@ async function sendNotificationEmail(to: string, subject: string, text: string) 
   }
 }
 
+/** Which of the person's email choices covers a notification. */
+export function emailPreferenceFor(type: string) {
+  return /PAYMENT|REFUND|SURCHARGE/.test(type) ? "payments_email" : "reservations_email";
+}
+
+async function wantsEmail(userId: number, type: string) {
+  const preferences = await UserNotificationPreferences.findOne({ where: { user_id: userId } });
+  return preferences?.[emailPreferenceFor(type)] ?? true;
+}
+
 export class NotificationService {
   async create(userId: number, type: string, title: string, message: string) {
     const notification = await Notification.create({
@@ -28,7 +39,7 @@ export class NotificationService {
       message
     });
     const user = await User.findByPk(userId);
-    if (user && user.email) {
+    if (user?.email && (await wantsEmail(userId, type))) {
       await sendNotificationEmail(user.email, title, message);
     }
     return notification;
