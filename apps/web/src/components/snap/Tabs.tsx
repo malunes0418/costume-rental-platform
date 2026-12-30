@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+
 import { Swoosh } from "@/components/snap/art";
 import { cn } from "@/lib/utils";
 
@@ -17,9 +19,21 @@ type TabsProps<T extends string> = {
 
 /** Written in the display face with a hand-cut underline, for picking what a list shows. */
 export function Tabs<T extends string>({ heading = false, label, options, value, onChange, className }: TabsProps<T>) {
+  const strip = useRef<HTMLDivElement>(null);
+
+  // On a phone the chosen tab can sit past the edge of the strip.
+  useEffect(() => {
+    const row = strip.current;
+    const chosen = row?.querySelector<HTMLElement>('[aria-pressed="true"]')?.getBoundingClientRect();
+    if (!row || !chosen) return;
+    const edge = row.getBoundingClientRect();
+    if (chosen.left < edge.left || chosen.right > edge.right) row.scrollLeft += chosen.left - edge.left - 16;
+  }, [value]);
+
   return (
     <>
       <div
+        ref={strip}
         role="group"
         aria-label={label}
         className={cn("no-scrollbar font-display flex gap-x-7 overflow-x-auto text-xl", className)}

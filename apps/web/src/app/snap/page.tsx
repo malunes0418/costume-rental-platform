@@ -113,7 +113,13 @@ function Snap() {
               </span>
             </p>
           ) : (
-            <p className="m-0 min-h-[54px] text-on-ink">{nobody ? "Close this and pick another day." : "Looking for someone who's free."}</p>
+            <p className="m-0 min-h-[54px] text-on-ink">
+              {failed
+                ? "Check your connection, then snap again."
+                : nobody
+                  ? "Close this and pick another day."
+                  : "Looking for someone who's free."}
+            </p>
           )}
           <div className="mt-4 grid grid-cols-2 gap-2.5">
             <Button variant="paper" size="lg" className={cn("px-4", busy && "disabled:opacity-100")} onClick={snap} disabled={busy || nobody}>

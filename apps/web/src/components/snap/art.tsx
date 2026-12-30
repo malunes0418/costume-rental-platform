@@ -73,13 +73,14 @@ export function CurvedHem({ tone = "coral", className }: { tone?: "coral" | "ink
 }
 
 /** Hand-cut underline for the chosen tab. */
+/** Always as wide as its word, never wider. */
 export function Swoosh({ className }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 100 12"
       preserveAspectRatio="none"
       aria-hidden="true"
-      className={cn("block h-[9px] w-full", className)}
+      className={cn("block h-[9px] w-0 min-w-full", className)}
     >
       <path d="M0 2C28 12 70 13 100 0C72 8 30 8 0 2Z" fill="var(--coral)" stroke="var(--coral)" />
     </svg>

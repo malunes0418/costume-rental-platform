@@ -59,11 +59,11 @@ function SnapTile({ onSnap, href }: { onSnap: () => void; href: string }) {
   const router = useRouter();
   const inside = (
     <>
-      <strong className="font-display max-w-[6em] text-[32px] font-normal leading-none sm:text-[38px]">
-        Can&apos;t decide? Snap your fingers.
+      <strong className="font-display max-w-[6em] sm:max-[1099px]:max-w-[9em] text-[32px] font-normal leading-none sm:text-[38px]">
+        Can&apos;t decide? <span className="inline-block">Snap your fingers.</span>
       </strong>
-      <span className="max-w-[13em] pt-3">We&apos;ll pick one that&apos;s free that day.</span>
-      <span className="mt-6 inline-flex min-h-[50px] items-center self-start rounded-full bg-coral px-7 text-lg font-bold text-ink md:mt-auto">
+      <span className="max-w-[13em] text-balance pb-6 pt-3">We&apos;ll pick one that&apos;s free that day.</span>
+      <span className="mt-auto inline-flex min-h-[50px] items-center self-start rounded-full bg-coral px-7 text-lg font-bold text-ink">
         Snap
       </span>
       <Sparkle className="absolute right-[142px] top-[22px] size-[54px] text-gold" />
@@ -74,7 +74,7 @@ function SnapTile({ onSnap, href }: { onSnap: () => void; href: string }) {
     </>
   );
   const look =
-    "group relative flex-col items-stretch overflow-hidden rounded-xl border-0 bg-ink p-7 text-left text-white no-underline";
+    "group relative flex-col items-stretch overflow-hidden rounded-xl sm:max-[1099px]:min-h-[340px] border-0 bg-ink p-7 text-left text-white no-underline";
   // Phones have no hero to snap back up to, so the tile opens the full-screen version.
   return (
     <div className="rack-wide deal grid" style={{ "--deal": WIDE_AFTER } as CSSProperties}>
@@ -186,6 +186,7 @@ function Explore() {
         busy={snap.busy}
         winding={snap.winding}
         nobody={snap.nobody}
+        failed={snap.failed}
         onSnap={snap.snap}
       />
       <section aria-label="Find a costume" className="relative z-[6] bg-coral px-4 pb-1 pt-1 md:hidden">
@@ -221,7 +222,7 @@ function Explore() {
           options={categoryFilters}
           value={category}
           onChange={(value) => update({ category: value })}
-          className="pt-3 md:pt-8"
+          className="-mx-4 scroll-px-4 px-4 pt-3 sm:-mx-10 sm:scroll-px-10 sm:px-10 md:pt-8"
         />
 
         <div ref={results} className="flex scroll-mt-4 flex-wrap items-center justify-between gap-x-6 gap-y-1 pb-5 pt-4 md:pt-6">
@@ -252,11 +253,13 @@ function Explore() {
           <LoadFailure message={browse.error} onRetry={browse.retry} />
         ) : browse.total === 0 ? (
           <EmptyState
-            title={narrowed ? "Nobody by that name is free" : "Everything is out that day"}
+            title={q ? "Nobody by that name is free" : narrowed ? "Nothing like that is free" : "Everything is out that day"}
             action={
               <>
                 {narrowed ? (
-                  <Button onClick={() => router.replace(`/?wear=${wear}`, { scroll: false })}>Clear the search</Button>
+                  <Button onClick={() => router.replace(`/?wear=${wear}`, { scroll: false })}>
+                    {q ? "Clear the search" : "Clear the filters"}
+                  </Button>
                 ) : null}
                 {booked ? null : (
                   <Button variant={narrowed ? "paper" : "default"} onClick={() => update({ booked: "1" })}>
@@ -266,7 +269,7 @@ function Explore() {
               </>
             }
           >
-            Try another day, or see what else is free on {day}.
+            {narrowed ? `Try another day, or see what else is free on ${day}.` : "Try the day before or after."}
           </EmptyState>
         ) : (
           <>

@@ -122,7 +122,7 @@ The idea: the spark opens a new look.
 - **The door, on phones.** The hand button in the tab bar opens the same spark across the whole screen and grows into the big hand. Close sends it back into the button, faster than it opened.
 - **The curtain.** On the first load only, the solid coral screen lifts to the gold hem. The first snap waits for it.
 - **Small answers.** Buttons press in slightly. The tab underline draws itself, a saved spark pops, new content rises 8px. On phones the tab bar hand snaps once per visit.
-- Nothing loops, and nothing moves out of the way when a longer name lands: the heading keeps room for three lines on desktop and on the phone snap page.
+- Nothing loops, and nothing moves out of the way when a longer name lands: the home page and the phone snap page keep room for a three-line name.
 - With "reduce motion" on, nothing travels. A new look, the curtain and the door change with a short fade.
 
 Only the opening spark uses `clip-path`, and it stays inside the photo except for the door.

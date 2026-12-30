@@ -16,10 +16,10 @@ type SnapPrintProps = {
 /** The held-up print. On every snap a gold spark opens at the fingertips and the new look is behind it. */
 export function SnapPrint({ costume, last, turn, className }: SnapPrintProps) {
   // Keyed by turn, so the photo on show is the same element the next one opens over.
-  const looks = [
-    ...(turn > 0 ? [{ turn: turn - 1, look: last, under: true }] : []),
-    { turn, look: costume, under: false }
-  ];
+  // With nobody to show, the frame goes back to empty.
+  const looks = costume
+    ? [...(turn > 0 ? [{ turn: turn - 1, look: last, under: true }] : []), { turn, look: costume, under: false }]
+    : [];
 
   return (
     <div

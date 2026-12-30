@@ -13,6 +13,7 @@ import { useAuth, type AuthUser } from "@/lib/auth";
 import { useCart } from "@/lib/CartContext";
 import { useMessenger } from "@/lib/MessengerContext";
 import { useSaved } from "@/lib/SavedContext";
+import { cn } from "@/lib/utils";
 
 /** Pages that bring their own header, or none. */
 function hasOwnHeader(pathname: string) {
@@ -78,14 +79,27 @@ export function RenterShell({ children }: { children: React.ReactNode }) {
               <NotificationBell />
               <AccountMenu links={accountLinks} />
             </>
-          ) : isLoading ? null : (
+          ) : isLoading ? (
+            // Holds the space, so the links beside it don't jump when we know who this is.
+            <span aria-hidden="true" className="invisible px-2">
+              Log in
+            </span>
+          ) : (
             <Link href="/login" className="inline-flex min-h-11 items-center px-2 underline underline-offset-[5px]">
               Log in
             </Link>
           )
         }
       />
-      <div className={showTabs ? "flex flex-1 flex-col pb-[104px] lg:pb-0" : "flex flex-1 flex-col"}>{children}</div>
+      {/* Clears the phone tabs. A footer does that itself, so its colour runs behind them. */}
+      <div
+        className={cn(
+          "flex flex-1 flex-col",
+          showTabs && "max-lg:not-has-[>footer]:pb-[104px] max-lg:[&>footer]:pb-[76px]"
+        )}
+      >
+        {children}
+      </div>
       {showTabs ? (
         <PhoneTabBar
           tabs={[
